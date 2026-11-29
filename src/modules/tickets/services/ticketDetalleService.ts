@@ -472,7 +472,10 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
     const transicionesSupervisor: Record<number, number[]> = { ...transicionesTecnico, 1: [2, 3, 7], 2: [3, 7], 3: [4, 5, 7], 4: [3, 7] };
     const permitidos = esTecnico ? transicionesTecnico[actual.id_estado] || [] : esSupervisor ? transicionesSupervisor[actual.id_estado] || [] : [];
     if (esSolicitante) {
-      if (!(actual.id_estado === 5 && estadoDestino === 6)) {
+      // El solicitante solo confirma el cierre (5 -> 6) o reabre (5 -> 3); la reapertura se valida más abajo.
+      const confirmaCierre = actual.id_estado === 5 && estadoDestino === 6;
+      const reabre = actual.id_estado === 5 && estadoDestino === 3 && body.es_reapertura === true;
+      if (!confirmaCierre && !reabre) {
         throw new ErrorDominio("Transición no permitida para el solicitante.", 403);
       }
     } else if (!permitidos.includes(estadoDestino)) {
@@ -521,198 +524,72 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
   }
 
   let nuevoEstado = body.id_estado !== undefined ? body.id_estado : actual.id_estado;
-  let nuevoAsignado = body.id_usuario_asignado !== undefined ? body.id_usuario_asignado : actual.id_usuario_asignado;
-  let nuevoDepto = body.id_departamento !== undefined ? body.id_departamento : actual.id_departamento;
-  let nuevoPasoActual = body.id_paso_actual !== undefined ? body.id_paso_actual : actual.id_paso_actual;
-  let nuevoMotivoEspera = body.id_motivo_espera !== undefined ? body.id_motivo_espera : actual.id_motivo_espera;
-  let nuevaSolucion = body.solucion_aplicada !== undefined ? body.solucion_aplicada : actual.solucion_aplicada;
-  let nuevaCategoriaResolucion = body.categoria_resolucion !== undefined ? body.categoria_resolucion : actual.categoria_resolucion;
-  let nuevoMotivoCancelacion = body.motivo_cancelacion !== undefined ? body.motivo_cancelacion : actual.motivo_cancelacion;
+  const nuevoAsignado = body.id_usuario_asignado !== undefined ? body.id_usuario_asignado : actual.id_usuario_asignado;
+  const nuevoDepto = body.id_departamento !== undefined ? body.id_departamento : actual.id_departamento;
+  const nuevoMotivoEspera = body.id_motivo_espera !== undefined ? body.id_motivo_espera : actual.id_motivo_espera;
+  const nuevaSolucion = body.solucion_aplicada !== undefined ? body.solucion_aplicada : actual.solucion_aplicada;
+  const nuevaCategoriaResolucion = body.categoria_resolucion !== undefined ? body.categoria_resolucion : actual.categoria_resolucion;
+  const nuevoMotivoCancelacion = body.motivo_cancelacion !== undefined ? body.motivo_cancelacion : actual.motivo_cancelacion;
 
-  let fechaPrimeraRespuesta = actual.fecha_primera_respuesta;
-  let fechaResolucion = actual.fecha_resolucion;
-  let fechaCierre = actual.fecha_cierre;
-  let slaCumplido = actual.sla_cumplido;
-  let tiempoPausado = actual.tiempo_pausado_minutos || 0;
-  let fechaUltimaPausa = actual.fecha_ultima_pausa;
-  let fechaLimiteSla = actual.fecha_limite_sla;
-  let fechaReapertura = actual.fecha_reapertura;
-  let motivoReapertura = actual.motivo_reapertura;
-  let conteoReaperturas = actual.conteo_reaperturas || 0;
-
+  // Reapertura: el ticket regresa a En progreso (3)
   if (esAccionReapertura) {
-    nuevoEstado = 3; // Regresa a EN PROCESO
-    fechaReapertura = new Date().toISOString();
-    motivoReapertura = body.motivo_reapertura?.trim() || "Reapertura solicitada";
-    conteoReaperturas += 1;
+    nuevoEstado = 3;
   }
 
   // Regla ITIL: Si se asigna técnico por primera vez y estaba Abierto (1), pasa a Asignado (2)
   if (nuevoAsignado && !actual.id_usuario_asignado && nuevoEstado === 1) {
-    nuevoEstado = 2; // ASIGNADO
+    nuevoEstado = 2;
   }
 
-  // Regla ITIL: Al pasar a En Proceso (3), si no había primera respuesta, marcar now()
-  if (nuevoEstado === 3 && !fechaPrimeraRespuesta) {
-    fechaPrimeraRespuesta = new Date().toISOString();
-  }
-
-  // CONTROL EXACTO DE PAUSA Y REANUDACIÓN DE SLA
-  if (nuevoEstado === 4) { // EN ESPERA
-    if (!nuevoMotivoEspera) {
-      throw new ErrorDominio(
-        "Según ITIL 4, al pausar el ticket en 'En espera' es obligatorio seleccionar el motivo de pausa del SLA"
-      );
-    }
-    if (actual.id_estado !== 4) {
-      fechaUltimaPausa = new Date().toISOString();
-    }
-  } else {
-    // Reanudar reloj de SLA si venía de En Espera (4)
-    if (actual.id_estado === 4 && actual.fecha_ultima_pausa) {
-      const msPausado = Date.now() - new Date(actual.fecha_ultima_pausa).getTime();
-      const minPausados = Math.max(1, Math.round(msPausado / 60000));
-      tiempoPausado += minPausados;
-
-      // Extender fecha límite de SLA por los minutos que estuvo pausado
-      const nuevaFechaLimiteMs = new Date(fechaLimiteSla).getTime() + minPausados * 60000;
-      fechaLimiteSla = new Date(nuevaFechaLimiteMs).toISOString();
-      fechaUltimaPausa = null;
-    }
-    nuevoMotivoEspera = null;
-  }
-
-  // Regla ITIL: Al pasar a Resuelto (5), la solución aplicada y categoría de resolución son obligatorias
-  if (nuevoEstado === 5) {
-    if (!nuevaSolucion || nuevaSolucion.trim().length === 0) {
-      throw new ErrorDominio(
-        "Según ITIL 4, al resolver un ticket es obligatorio documentar la solución o workaround aplicado"
-      );
-    }
-    fechaResolucion = new Date().toISOString();
-    const limiteMs = new Date(fechaLimiteSla).getTime();
-    slaCumplido = Date.now() <= limiteMs;
-  }
-
-  // Regla ITIL: Al pasar a Cerrado (6), marcar fecha de cierre
-  if (nuevoEstado === 6) {
-    fechaCierre = new Date().toISOString();
-    if (!fechaResolucion) {
-      fechaResolucion = fechaCierre;
-    }
-  }
-
-  // Cancelación (7)
-  if (nuevoEstado === 7) {
-    if (!nuevoMotivoCancelacion || nuevoMotivoCancelacion.trim().length === 0) {
-      throw new ErrorDominio("Debe indicar el motivo de la cancelación del ticket");
-    }
-  }
-
-  // Actualizar registro con todos los atributos ITIL 4
-  const sqlUpdate = `
-    UPDATE ticket SET
-      id_estado = $1,
-      id_usuario_asignado = $2,
-      id_departamento = $3,
-      id_motivo_espera = $4,
-      solucion_aplicada = $5,
-      categoria_resolucion = $6,
-      motivo_cancelacion = $7,
-      fecha_primera_respuesta = $8,
-      fecha_resolucion = $9,
-      fecha_cierre = $10,
-      sla_cumplido = $11,
-      tiempo_pausado_minutos = $12,
-      fecha_ultima_pausa = $13,
-      fecha_limite_sla = $14,
-      id_ci = COALESCE($15, id_ci),
-      fecha_reapertura = $16,
-      motivo_reapertura = $17,
-      conteo_reaperturas = $18,
-      usuario_modificacion = $19,
-      fecha_modificacion = now()
-    WHERE id_ticket = $20
-  `;
-
-  await query(sqlUpdate, [
-    nuevoEstado,
-    nuevoAsignado,
-    nuevoDepto,
-    nuevoMotivoEspera,
-    nuevaSolucion,
-    nuevaCategoriaResolucion,
-    nuevoMotivoCancelacion,
-    fechaPrimeraRespuesta,
-    fechaResolucion,
-    fechaCierre,
-    slaCumplido,
-    tiempoPausado,
-    fechaUltimaPausa,
-    fechaLimiteSla,
-    body.id_ci || null,
-    fechaReapertura,
-    motivoReapertura,
-    conteoReaperturas,
-    sesion.id_usuario,
-    idTicket,
-  ]);
-
-  if (actual.id_tipo_ticket === 2 && body.id_paso_actual !== undefined) {
-    await query(
-      `UPDATE ticket_solicitud SET id_paso_actual = $1 WHERE id_ticket = $2`,
-      [nuevoPasoActual, idTicket]
+  // Datos obligatorios según el estado de destino (ITIL 4)
+  if (nuevoEstado === 4 && !nuevoMotivoEspera) {
+    throw new ErrorDominio(
+      "Según ITIL 4, al pausar el ticket en 'En espera' es obligatorio seleccionar el motivo de pausa del SLA"
     );
   }
-
-  if (actual.id_tipo_ticket === 1 && body.id_problema !== undefined) {
-    await query(
-      `UPDATE ticket_incidente SET id_problema = $1 WHERE id_ticket = $2`,
-      [body.id_problema || null, idTicket]
+  if (nuevoEstado === 5 && (!nuevaSolucion || nuevaSolucion.trim().length === 0)) {
+    throw new ErrorDominio(
+      "Según ITIL 4, al resolver un ticket es obligatorio documentar la solución o workaround aplicado"
     );
   }
+  if (nuevoEstado === 7 && (!nuevoMotivoCancelacion || nuevoMotivoCancelacion.trim().length === 0)) {
+    throw new ErrorDominio("Debe indicar el motivo de la cancelación del ticket");
+  }
+
+  // Stored Procedure sp_cambiar_estado_ticket: en una sola operación actualiza el ticket,
+  // calcula pausas y SLA, resolución, cierre y reapertura, paso del workflow, problema
+  // vinculado y deja la nota en la bitácora. Los 6 NULL finales son sus parámetros OUT.
+  await query(
+    `CALL sp_cambiar_estado_ticket(
+      $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
+      NULL, NULL, NULL, NULL, NULL, NULL
+    )`,
+    [
+      idTicket,
+      sesion.id_usuario,
+      nuevoEstado,
+      nuevoAsignado,
+      nuevoDepto,
+      nuevoMotivoEspera,
+      nuevaSolucion,
+      nuevaCategoriaResolucion,
+      nuevoMotivoCancelacion,
+      body.id_ci || null,
+      esAccionReapertura,
+      body.motivo_reapertura?.trim() || null,
+      body.id_paso_actual !== undefined,
+      body.id_paso_actual ?? null,
+      body.id_problema !== undefined,
+      body.id_problema || null,
+      body.nota_cambio?.trim() || null,
+      body.es_nota_interna ?? false,
+    ]
+  );
 
   const ticketActualizado = await queryRow<Ticket>(
     "SELECT * FROM vista_ticket WHERE id_ticket = $1",
     [idTicket]
   );
-
-  // Registro en auditoría / comentarios
-  if (esAccionReapertura) {
-    await query(
-      `INSERT INTO comentario_ticket (id_ticket, id_usuario, comentario, es_interno, id_estado_cambiado)
-       VALUES ($1, $2, $3, false, 3)`,
-      [
-        idTicket,
-        sesion.id_usuario,
-        `Ticket reabierto por el solicitante dentro de la ventana de reapertura. Motivo de reapertura: "${motivoReapertura}"`
-      ]
-    );
-  } else if (body.nota_cambio && body.nota_cambio.trim().length > 0) {
-    await query(
-      `INSERT INTO comentario_ticket (id_ticket, id_usuario, comentario, es_interno, id_estado_cambiado)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [
-        idTicket,
-        sesion.id_usuario,
-        body.nota_cambio.trim(),
-        body.es_nota_interna ?? false,
-        nuevoEstado !== actual.id_estado ? nuevoEstado : null,
-      ]
-    );
-  } else if (nuevoEstado !== actual.id_estado) {
-    const estInfo = await queryRow<{ nombre: string }>("SELECT nombre FROM estado_ticket WHERE id_estado = $1", [nuevoEstado]);
-    await query(
-      `INSERT INTO comentario_ticket (id_ticket, id_usuario, comentario, es_interno, id_estado_cambiado)
-       VALUES ($1, $2, $3, false, $4)`,
-      [
-        idTicket,
-        sesion.id_usuario,
-        `Estado actualizado a: ${estInfo?.nombre || nuevoEstado}`,
-        nuevoEstado,
-      ]
-    );
-  }
 
   return { ticket: ticketActualizado };
 }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verificarTokenSesion, COOKIE_SESION } from "@/shared/lib/auth";
 import { CAPACIDADES, sesionTieneCapacidad } from "@/shared/lib/capacidades";
-import { query, queryRow, transaccion } from "@/shared/lib/db";
+import { query, queryRow } from "@/shared/lib/db";
 import { ErrorDominio, respuestaError } from "@/shared/lib/errores";
 
 export const dynamic = "force-dynamic";
@@ -235,54 +235,18 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 4. Ejecución atómica del dictamen
-    const resultado = await transaccion(async (client) => {
-      const comentarioAprob = comentario || `Decisión de aprobación: ${decision} por ${sesion.nombres}.`;
-
-      // 4.1 Registrar auditoría formal en ticket_aprobacion
-      await client.query(
-        `INSERT INTO ticket_aprobacion (
-          id_ticket, id_usuario_aprobador, id_paso_workflow, estado_decision, comentario
-        ) VALUES ($1, $2, $3, $4, $5)`,
-        [idTicket, sesion.id_usuario, actual.id_paso_actual, decision, comentarioAprob]
-      );
-
-      // 4.2 Actualizar tabla de extensión ticket_solicitud
-      await client.query(
-        `UPDATE ticket_solicitud
-         SET estado_aprobacion = $1
-         WHERE id_ticket = $2`,
-        [decision, idTicket]
-      );
-
-      // 4.3 Actualizar estado de ticket: 2 (Asignado/Listo para TI) si aprobó, 7 (Cancelado/Rechazado) si rechazó
-      const nuevoEstadoTicket = decision === "APROBADO" ? 2 : 7;
-      await client.query(
-        `UPDATE ticket
-         SET id_estado = $1,
-             usuario_modificacion = $2,
-             fecha_modificacion = now()
-         WHERE id_ticket = $3`,
-        [nuevoEstadoTicket, sesion.id_usuario, idTicket]
-      );
-
-      // 4.4 Bitácora de trazabilidad en comentario_ticket
-      const notaTrazabilidad = decision === "APROBADO"
-        ? `Solicitud autorizada formalmente por la Jefatura de Área (${sesion.nombres}). Derivada a la Mesa de TI para atención técnica.`
-        : `Solicitud denegada formalmente por la Jefatura de Área (${sesion.nombres}). Motivo: ${comentario}`;
-
-      await client.query(
-        `INSERT INTO comentario_ticket (id_ticket, id_usuario, comentario, es_interno, id_estado_cambiado)
-         VALUES ($1, $2, $3, false, $4)`,
-        [idTicket, sesion.id_usuario, notaTrazabilidad, nuevoEstadoTicket]
-      );
-
-      return {
-        id_ticket: idTicket,
-        decision,
-        nuevo_estado_ticket: nuevoEstadoTicket,
-      };
-    });
+    // 4. Stored Procedure sp_resolver_aprobacion_ticket: registra el dictamen con su paso
+    // del workflow, actualiza la solicitud y el ticket (2 si aprobó, 7 si rechazó) y deja
+    // la bitácora en una sola operación. Los 4 NULL finales son sus parámetros OUT.
+    const dictamen = await queryRow<{ nuevo_estado_ticket: number }>(
+      `CALL sp_resolver_aprobacion_ticket($1, $2, $3, $4, NULL, NULL, NULL, NULL)`,
+      [idTicket, sesion.id_usuario, decision, comentario || null]
+    );
+    const resultado = {
+      id_ticket: idTicket,
+      decision,
+      nuevo_estado_ticket: dictamen?.nuevo_estado_ticket,
+    };
 
     return NextResponse.json({
       ok: true,

@@ -232,12 +232,16 @@ DECLARE
     v_nuevo_estado INT;
     v_nuevo_aprob VARCHAR(30);
     v_nota TEXT;
+    v_estado_aprob_actual VARCHAR(30);
+    v_id_paso INT;
 BEGIN
+    -- Bloquea el ticket: dos aprobadores no pueden dictaminar a la vez
     SELECT t.id_estado, t.id_tipo_ticket, CONCAT(u.nombres, ' ', u.apellido_paterno)
     INTO v_estado_actual, v_tipo, v_nombre_aprobador
     FROM ticket t
     JOIN usuario u ON u.id_usuario = p_id_usuario_aprobador
-    WHERE t.id_ticket = p_id_ticket;
+    WHERE t.id_ticket = p_id_ticket
+    FOR UPDATE OF t;
 
     IF v_estado_actual IS NULL THEN
         RAISE EXCEPTION 'Ticket % no encontrado', p_id_ticket;
@@ -247,11 +251,19 @@ BEGIN
         RAISE EXCEPTION 'Decisión inválida: %. Debe ser APROBADO o RECHAZADO', p_decision;
     END IF;
 
-    -- Registrar en tabla de auditoría ticket_aprobacion
+    SELECT ts.estado_aprobacion, ts.id_paso_actual
+    INTO v_estado_aprob_actual, v_id_paso
+    FROM ticket_solicitud ts WHERE ts.id_ticket = p_id_ticket;
+
+    IF v_estado_aprob_actual IS DISTINCT FROM 'PENDIENTE_APROBACION' THEN
+        RAISE EXCEPTION 'La solicitud % ya no está pendiente de aprobación (%).', p_id_ticket, COALESCE(v_estado_aprob_actual, 'sin compuerta');
+    END IF;
+
+    -- Registrar en tabla de auditoría ticket_aprobacion (con el paso del workflow dictaminado)
     INSERT INTO ticket_aprobacion (
-        id_ticket, id_usuario_aprobador, estado_decision, comentario, fecha_decision
+        id_ticket, id_usuario_aprobador, id_paso_workflow, estado_decision, comentario, fecha_decision
     ) VALUES (
-        p_id_ticket, p_id_usuario_aprobador, p_decision, p_comentario, now()
+        p_id_ticket, p_id_usuario_aprobador, v_id_paso, p_decision, p_comentario, now()
     );
 
     IF p_decision = 'RECHAZADO' THEN
@@ -303,17 +315,32 @@ $$ LANGUAGE plpgsql;
 
 -- ----------------------------------------------------------------------------
 -- 4. PROCEDIMIENTO ALMACENADO: sp_cambiar_estado_ticket
--- Maneja transiciones de estado, cálculo de pausas de SLA en minutos y cumplimiento
+-- Aplica en una sola operación la actualización de un ticket desde su detalle:
+-- estado, técnico, departamento, solución, pausas y reanudación del SLA,
+-- resolución, cierre, reapertura, paso del workflow, problema vinculado y la
+-- nota de bitácora. Los permisos por perfil y las validaciones de negocio los
+-- hace la aplicación antes de llamarlo; aquí se calculan las fechas y el SLA.
 -- ----------------------------------------------------------------------------
 DROP ROUTINE IF EXISTS sp_cambiar_estado_ticket;
 CREATE OR REPLACE PROCEDURE sp_cambiar_estado_ticket(
     p_id_ticket INT,
-    p_id_nuevo_estado INT,
     p_id_usuario INT,
-    p_solucion TEXT,
-    p_motivo_cancelacion TEXT,
+    p_id_estado INT,                  -- estado final decidido por la aplicación
+    p_id_usuario_asignado INT,
+    p_id_departamento INT,
     p_id_motivo_espera INT,
-    p_comentario TEXT,
+    p_solucion TEXT,
+    p_categoria_resolucion VARCHAR,
+    p_motivo_cancelacion TEXT,
+    p_id_ci INT,                      -- NULL = no cambia
+    p_es_reapertura BOOLEAN,
+    p_motivo_reapertura TEXT,
+    p_actualizar_paso BOOLEAN,
+    p_id_paso_actual INT,
+    p_actualizar_problema BOOLEAN,
+    p_id_problema INT,
+    p_nota TEXT,
+    p_nota_interna BOOLEAN,
     OUT id_ticket INT,
     OUT id_estado_anterior INT,
     OUT id_estado_nuevo INT,
@@ -321,109 +348,133 @@ CREATE OR REPLACE PROCEDURE sp_cambiar_estado_ticket(
     OUT fecha_resolucion TIMESTAMPTZ,
     OUT fecha_cierre TIMESTAMPTZ
 ) AS $$
-#variable_conflict use_column
 DECLARE
-    v_est_ant INT;
-    v_fecha_limite TIMESTAMPTZ;
-    v_pausa_ant TIMESTAMPTZ;
-    v_tiempo_pausado INT;
-    v_minutos_pausa INT := 0;
-    v_fecha_res TIMESTAMPTZ := NULL;
-    v_fecha_cie TIMESTAMPTZ := NULL;
-    v_sla_ok BOOLEAN := NULL;
-    v_nombre_estado_nuevo VARCHAR;
+    v_t ticket%ROWTYPE;
+    v_minutos INT;
+    v_motivo_espera INT := p_id_motivo_espera;
+    v_primera_resp TIMESTAMPTZ;
+    v_pausa TIMESTAMPTZ;
+    v_pausado INT;
+    v_limite TIMESTAMPTZ;
+    v_resolucion TIMESTAMPTZ;
+    v_cierre TIMESTAMPTZ;
+    v_sla BOOLEAN;
+    v_reapertura TIMESTAMPTZ;
+    v_motivo_reap TEXT;
+    v_conteo_reap INT;
     v_nota TEXT;
 BEGIN
-    SELECT t.id_estado, t.fecha_limite_sla, t.fecha_ultima_pausa, COALESCE(t.tiempo_pausado_minutos, 0)
-    INTO v_est_ant, v_fecha_limite, v_pausa_ant, v_tiempo_pausado
-    FROM ticket t WHERE t.id_ticket = p_id_ticket;
-
-    IF v_est_ant IS NULL THEN
+    -- Bloquea la fila: dos cambios simultáneos no se pisan
+    SELECT * INTO v_t FROM ticket t WHERE t.id_ticket = p_id_ticket FOR UPDATE;
+    IF NOT FOUND THEN
         RAISE EXCEPTION 'Ticket % no encontrado', p_id_ticket;
     END IF;
 
-    SELECT et.nombre INTO v_nombre_estado_nuevo FROM estado_ticket et WHERE et.id_estado = p_id_nuevo_estado;
+    v_primera_resp := v_t.fecha_primera_respuesta;
+    v_pausa        := v_t.fecha_ultima_pausa;
+    v_pausado      := COALESCE(v_t.tiempo_pausado_minutos, 0);
+    v_limite       := v_t.fecha_limite_sla;
+    v_resolucion   := v_t.fecha_resolucion;
+    v_cierre       := v_t.fecha_cierre;
+    v_sla          := v_t.sla_cumplido;
+    v_reapertura   := v_t.fecha_reapertura;
+    v_motivo_reap  := v_t.motivo_reapertura;
+    v_conteo_reap  := COALESCE(v_t.conteo_reaperturas, 0);
 
-    -- Si estaba en espera (4) y ahora se reanuda, sumar tiempo transcurrido al SLA
-    IF v_est_ant = 4 AND p_id_nuevo_estado <> 4 AND v_pausa_ant IS NOT NULL THEN
-        v_minutos_pausa := ROUND(EXTRACT(EPOCH FROM (now() - v_pausa_ant)) / 60)::INT;
-        v_tiempo_pausado := v_tiempo_pausado + v_minutos_pausa;
-        v_fecha_limite := v_fecha_limite + (v_minutos_pausa || ' minutes')::INTERVAL;
+    IF p_es_reapertura THEN
+        v_reapertura  := now();
+        v_motivo_reap := COALESCE(NULLIF(trim(p_motivo_reapertura), ''), 'Reapertura solicitada');
+        v_conteo_reap := v_conteo_reap + 1;
     END IF;
 
-    -- Transición a En Espera (4)
-    IF p_id_nuevo_estado = 4 THEN
-        UPDATE ticket
-        SET id_estado = 4,
-            id_motivo_espera = p_id_motivo_espera,
-            fecha_ultima_pausa = now(),
-            usuario_modificacion = p_id_usuario,
-            fecha_modificacion = now()
-        WHERE ticket.id_ticket = p_id_ticket;
-    -- Transición a Resuelto (5)
-    ELSIF p_id_nuevo_estado = 5 THEN
-        v_fecha_res := now();
-        v_sla_ok := (now() <= v_fecha_limite);
-        UPDATE ticket
-        SET id_estado = 5,
-            solucion_aplicada = COALESCE(p_solucion, solucion_aplicada),
-            fecha_resolucion = v_fecha_res,
-            sla_cumplido = v_sla_ok,
-            tiempo_pausado_minutos = v_tiempo_pausado,
-            fecha_ultima_pausa = NULL,
-            fecha_limite_sla = v_fecha_limite,
-            usuario_modificacion = p_id_usuario,
-            fecha_modificacion = now()
-        WHERE ticket.id_ticket = p_id_ticket;
-    -- Transición a Cerrado (6)
-    ELSIF p_id_nuevo_estado = 6 THEN
-        v_fecha_cie := now();
-        IF v_fecha_res IS NULL THEN v_fecha_res := now(); END IF;
-        v_sla_ok := (now() <= v_fecha_limite);
-        UPDATE ticket
-        SET id_estado = 6,
-            fecha_cierre = v_fecha_cie,
-            fecha_resolucion = COALESCE(fecha_resolucion, v_fecha_res),
-            sla_cumplido = COALESCE(sla_cumplido, v_sla_ok),
-            tiempo_pausado_minutos = v_tiempo_pausado,
-            fecha_ultima_pausa = NULL,
-            fecha_limite_sla = v_fecha_limite,
-            usuario_modificacion = p_id_usuario,
-            fecha_modificacion = now()
-        WHERE ticket.id_ticket = p_id_ticket;
-    -- Transición a Cancelado (7)
-    ELSIF p_id_nuevo_estado = 7 THEN
-        UPDATE ticket
-        SET id_estado = 7,
-            motivo_cancelacion = COALESCE(p_motivo_cancelacion, 'Cancelado por el usuario o soporte'),
-            usuario_modificacion = p_id_usuario,
-            fecha_modificacion = now()
-        WHERE ticket.id_ticket = p_id_ticket;
-    -- Otros estados (1=Abierto, 2=Asignado, 3=En Progreso)
+    -- Primera respuesta: la primera vez que el ticket pasa a En progreso (3)
+    IF p_id_estado = 3 AND v_primera_resp IS NULL THEN
+        v_primera_resp := now();
+    END IF;
+
+    -- Pausa y reanudación del reloj del SLA
+    IF p_id_estado = 4 THEN
+        IF v_t.id_estado <> 4 THEN
+            v_pausa := now();
+        END IF;
     ELSE
-        UPDATE ticket
-        SET id_estado = p_id_nuevo_estado,
-            tiempo_pausado_minutos = v_tiempo_pausado,
-            fecha_ultima_pausa = CASE WHEN p_id_nuevo_estado = 4 THEN now() ELSE NULL END,
-            fecha_limite_sla = v_fecha_limite,
-            usuario_modificacion = p_id_usuario,
-            fecha_modificacion = now()
-        WHERE ticket.id_ticket = p_id_ticket;
+        IF v_t.id_estado = 4 AND v_t.fecha_ultima_pausa IS NOT NULL THEN
+            v_minutos := GREATEST(1, ROUND(EXTRACT(EPOCH FROM (now() - v_t.fecha_ultima_pausa)) / 60)::INT);
+            v_pausado := v_pausado + v_minutos;
+            v_limite  := v_limite + make_interval(mins => v_minutos);
+            v_pausa   := NULL;
+        END IF;
+        v_motivo_espera := NULL;
     END IF;
 
-    v_nota := COALESCE(p_comentario, 'Transición de estado a: ' || COALESCE(v_nombre_estado_nuevo, p_id_nuevo_estado::TEXT));
-    INSERT INTO comentario_ticket (
-        id_ticket, id_usuario, comentario, es_interno, id_estado_cambiado
-    ) VALUES (
-        p_id_ticket, p_id_usuario, v_nota, false, p_id_nuevo_estado
-    );
+    -- Resuelto (5): fecha de resolución y cumplimiento del SLA
+    IF p_id_estado = 5 AND v_t.id_estado <> 5 THEN
+        v_resolucion := now();
+        v_sla := (now() <= v_limite);
+    END IF;
 
-    id_ticket := p_id_ticket;
-    id_estado_anterior := v_est_ant;
-    id_estado_nuevo := p_id_nuevo_estado;
-    sla_cumplido := v_sla_ok;
-    fecha_resolucion := v_fecha_res;
-    fecha_cierre := v_fecha_cie;
+    -- Cerrado (6): fecha de cierre
+    IF p_id_estado = 6 AND v_t.id_estado <> 6 THEN
+        v_cierre := now();
+        IF v_resolucion IS NULL THEN
+            v_resolucion := v_cierre;
+        END IF;
+    END IF;
+
+    UPDATE ticket t SET
+        id_estado               = p_id_estado,
+        id_usuario_asignado     = p_id_usuario_asignado,
+        id_departamento         = p_id_departamento,
+        id_motivo_espera        = v_motivo_espera,
+        solucion_aplicada       = p_solucion,
+        categoria_resolucion    = p_categoria_resolucion,
+        motivo_cancelacion      = p_motivo_cancelacion,
+        fecha_primera_respuesta = v_primera_resp,
+        fecha_resolucion        = v_resolucion,
+        fecha_cierre            = v_cierre,
+        sla_cumplido            = v_sla,
+        tiempo_pausado_minutos  = v_pausado,
+        fecha_ultima_pausa      = v_pausa,
+        fecha_limite_sla        = v_limite,
+        id_ci                   = COALESCE(p_id_ci, t.id_ci),
+        fecha_reapertura        = v_reapertura,
+        motivo_reapertura       = v_motivo_reap,
+        conteo_reaperturas      = v_conteo_reap,
+        usuario_modificacion    = p_id_usuario,
+        fecha_modificacion      = now()
+    WHERE t.id_ticket = p_id_ticket;
+
+    IF p_actualizar_paso AND v_t.id_tipo_ticket = 2 THEN
+        UPDATE ticket_solicitud ts SET id_paso_actual = p_id_paso_actual WHERE ts.id_ticket = p_id_ticket;
+    END IF;
+
+    IF p_actualizar_problema AND v_t.id_tipo_ticket = 1 THEN
+        UPDATE ticket_incidente ti SET id_problema = p_id_problema WHERE ti.id_ticket = p_id_ticket;
+    END IF;
+
+    -- Bitácora
+    IF p_es_reapertura THEN
+        INSERT INTO comentario_ticket (id_ticket, id_usuario, comentario, es_interno, id_estado_cambiado)
+        VALUES (p_id_ticket, p_id_usuario,
+                'Ticket reabierto por el solicitante dentro de la ventana de reapertura. Motivo de reapertura: "' || v_motivo_reap || '"',
+                false, 3);
+    ELSIF NULLIF(trim(p_nota), '') IS NOT NULL THEN
+        INSERT INTO comentario_ticket (id_ticket, id_usuario, comentario, es_interno, id_estado_cambiado)
+        VALUES (p_id_ticket, p_id_usuario, trim(p_nota), COALESCE(p_nota_interna, false),
+                CASE WHEN p_id_estado <> v_t.id_estado THEN p_id_estado END);
+    ELSIF p_id_estado <> v_t.id_estado THEN
+        SELECT 'Estado actualizado a: ' || COALESCE(et.nombre, p_id_estado::TEXT) INTO v_nota
+        FROM (SELECT 1) x LEFT JOIN estado_ticket et ON et.id_estado = p_id_estado;
+        INSERT INTO comentario_ticket (id_ticket, id_usuario, comentario, es_interno, id_estado_cambiado)
+        VALUES (p_id_ticket, p_id_usuario, v_nota, false, p_id_estado);
+    END IF;
+
+    id_ticket          := p_id_ticket;
+    id_estado_anterior := v_t.id_estado;
+    id_estado_nuevo    := p_id_estado;
+    sla_cumplido       := v_sla;
+    fecha_resolucion   := v_resolucion;
+    fecha_cierre       := v_cierre;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -543,117 +594,11 @@ DROP FUNCTION IF EXISTS prevenir_modificacion_log_auditoria();
 
 
 -- ----------------------------------------------------------------------------
--- 8. PROCEDIMIENTO ALMACENADO: sp_registrar_usuario_cliente
--- Registro atómico de clientes/trabajadores mediante API externa (SoD + Perfil 3)
+-- Procedimientos retirados: la aplicación no los usa (los clientes del
+-- Equipo 10 se importan con su propio proceso y los usuarios se editan desde
+-- Identidades). Se eliminan para no dejar código sin uso en la base.
 -- ----------------------------------------------------------------------------
 DROP ROUTINE IF EXISTS sp_registrar_usuario_cliente;
-CREATE OR REPLACE PROCEDURE sp_registrar_usuario_cliente(
-    p_dni VARCHAR,
-    p_nombres VARCHAR,
-    p_apellido_paterno VARCHAR,
-    p_apellido_materno VARCHAR,
-    p_correo VARCHAR,
-    p_celular VARCHAR,
-    p_clave_hash VARCHAR,
-    p_id_departamento INT,
-    OUT id_usuario INT,
-    OUT dni VARCHAR,
-    OUT nombres VARCHAR,
-    OUT apellido_paterno VARCHAR,
-    OUT apellido_materno VARCHAR,
-    OUT correo_electronico VARCHAR,
-    OUT celular VARCHAR,
-    OUT fecha_creacion TIMESTAMPTZ
-) AS $$
-#variable_conflict use_column
-DECLARE
-    v_nuevo_id INT;
-    v_fecha TIMESTAMPTZ := now();
-BEGIN
-    IF EXISTS (SELECT 1 FROM usuario u WHERE u.dni = p_dni AND u.estado_registro = true) THEN
-        RAISE EXCEPTION 'DNI_DUPLICADO: El DNI % ya se encuentra registrado.', p_dni;
-    END IF;
-
-    IF EXISTS (SELECT 1 FROM usuario u WHERE LOWER(u.correo_electronico) = LOWER(p_correo) AND u.estado_registro = true) THEN
-        RAISE EXCEPTION 'CORREO_DUPLICADO: El correo % ya se encuentra registrado.', p_correo;
-    END IF;
-
-    INSERT INTO usuario (
-        dni, nombres, apellido_paterno, apellido_materno, celular,
-        correo_electronico, clave, id_departamento_empresa, estado_registro,
-        debe_cambiar_clave, fecha_creacion, fecha_modificacion
-    ) VALUES (
-        p_dni, p_nombres, p_apellido_paterno, p_apellido_materno, p_celular,
-        LOWER(p_correo), p_clave_hash, p_id_departamento, true,
-        true, v_fecha, v_fecha
-    ) RETURNING usuario.id_usuario INTO v_nuevo_id;
-
-    INSERT INTO usuario_perfiles (id_usuario, id_perfil, estado_registro)
-    VALUES (v_nuevo_id, 3, true)
-    ON CONFLICT (id_usuario, id_perfil) DO UPDATE SET estado_registro = true;
-
-    id_usuario := v_nuevo_id;
-    dni := p_dni;
-    nombres := p_nombres;
-    apellido_paterno := p_apellido_paterno;
-    apellido_materno := p_apellido_materno;
-    correo_electronico := LOWER(p_correo);
-    celular := p_celular;
-    fecha_creacion := v_fecha;
-END;
-$$ LANGUAGE plpgsql;
-
-
--- ----------------------------------------------------------------------------
--- 9. PROCEDIMIENTO ALMACENADO: sp_actualizar_usuario_cliente
--- Actualización atómica de datos de usuario con control de unicidad de correo
--- ----------------------------------------------------------------------------
 DROP ROUTINE IF EXISTS sp_actualizar_usuario_cliente;
-CREATE OR REPLACE PROCEDURE sp_actualizar_usuario_cliente(
-    p_id_usuario INT,
-    p_nombres VARCHAR,
-    p_apellido_paterno VARCHAR,
-    p_apellido_materno VARCHAR,
-    p_correo VARCHAR,
-    p_celular VARCHAR,
-    p_id_departamento INT,
-    p_estado_registro BOOLEAN,
-    OUT id_usuario INT,
-    OUT actualizado BOOLEAN
-) AS $$
-#variable_conflict use_column
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM usuario WHERE usuario.id_usuario = p_id_usuario) THEN
-        RAISE EXCEPTION 'USUARIO_NO_ENCONTRADO: Usuario % no existe.', p_id_usuario;
-    END IF;
-
-    IF p_correo IS NOT NULL THEN
-        IF EXISTS (
-            SELECT 1 FROM usuario u 
-            WHERE LOWER(u.correo_electronico) = LOWER(p_correo) 
-              AND u.id_usuario <> p_id_usuario 
-              AND u.estado_registro = true
-        ) THEN
-            RAISE EXCEPTION 'CORREO_DUPLICADO: El correo % ya está en uso por otro usuario.', p_correo;
-        END IF;
-    END IF;
-
-    UPDATE usuario
-    SET
-        nombres = COALESCE(p_nombres, nombres),
-        apellido_paterno = COALESCE(p_apellido_paterno, apellido_paterno),
-        apellido_materno = COALESCE(p_apellido_materno, apellido_materno),
-        correo_electronico = COALESCE(LOWER(p_correo), correo_electronico),
-        celular = COALESCE(p_celular, celular),
-        id_departamento_empresa = COALESCE(p_id_departamento, id_departamento_empresa),
-        estado_registro = COALESCE(p_estado_registro, estado_registro),
-        fecha_modificacion = now()
-    WHERE usuario.id_usuario = p_id_usuario;
-
-    id_usuario := p_id_usuario;
-    actualizado := true;
-END;
-$$ LANGUAGE plpgsql;
-
 
 COMMIT;
