@@ -356,7 +356,7 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
     // Delegar compuerta de aprobación al Stored Procedure: sp_resolver_aprobacion_ticket
     // Registra ticket_aprobacion, actualiza ticket_solicitud, transiciona ticket y bitácora en una llamada atómica.
     await queryRow(
-      `SELECT * FROM sp_resolver_aprobacion_ticket($1, $2, $3, $4)`,
+      `CALL sp_resolver_aprobacion_ticket($1, $2, $3, $4, NULL, NULL, NULL, NULL)`,
       [idTicket, sesion.id_usuario, decision, body.comentario_aprobacion?.trim() || null]
     );
 
@@ -375,7 +375,7 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
 
     // Delegar evaluación de satisfacción al Stored Procedure: sp_evaluar_csat_ticket
     await queryRow(
-      `SELECT * FROM sp_evaluar_csat_ticket($1, $2, $3, $4)`,
+      `CALL sp_evaluar_csat_ticket($1, $2, $3, $4, NULL, NULL, NULL, NULL)`,
       [idTicket, sesion.id_usuario, estrellas, comentCsat]
     );
 

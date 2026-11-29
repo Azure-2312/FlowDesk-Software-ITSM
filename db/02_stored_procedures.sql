@@ -1,8 +1,21 @@
 -- ============================================================================
 -- PROCEDIMIENTOS ALMACENADOS, FUNCIONES Y TRIGGERS DE FLOWDESK ITSM v2.0
--- Motor: PostgreSQL (Supabase / Local)
+-- Motor: PostgreSQL 14+ (Supabase / Local)
 -- Estándar: ITIL v4 / ISO 20000 / OWASP API Security
+--
+-- Convención:
+--   sp_  -> PROCEDURE (CREATE PROCEDURE). Ejecuta una operación de negocio que
+--           modifica datos. Se invoca con CALL y entrega su resultado en
+--           parámetros OUT (en el CALL se pasa NULL en su lugar).
+--   fn_  -> FUNCTION. Calcula y devuelve un valor, o es la función que ejecuta
+--           un trigger (RETURNS trigger).
+--   trg_ -> TRIGGER. Se dispara solo ante INSERT/UPDATE/DELETE en una tabla.
+--
+-- Idempotente: se puede volver a ejecutar sobre una base existente. Todo corre
+-- en una transacción, así que si algo falla no queda ningún cambio a medias.
 -- ============================================================================
+
+BEGIN;
 
 -- ----------------------------------------------------------------------------
 -- 1. FUNCIÓN MATRIZ ITIL: fn_calcular_prioridad_itil
@@ -39,7 +52,8 @@ $$ LANGUAGE plpgsql;
 -- Centraliza generación de correlativo (INC-YYYY-XXXX / SOL-YYYY-XXXX), cálculo de SLA,
 -- compuertas de aprobación, inserción atómica e historial de auditoría.
 -- ----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION sp_crear_ticket(
+DROP ROUTINE IF EXISTS sp_crear_ticket;
+CREATE OR REPLACE PROCEDURE sp_crear_ticket(
     p_titulo VARCHAR,
     p_descripcion TEXT,
     p_id_tipo_ticket INT,
@@ -53,16 +67,14 @@ CREATE OR REPLACE FUNCTION sp_crear_ticket(
     p_id_departamento INT,
     p_id_ci INT,
     p_campos_adicionales JSONB,
-    p_usuario_creacion INT
-)
-RETURNS TABLE (
-    id_ticket INT,
-    codigo_ticket VARCHAR,
-    id_prioridad INT,
-    id_estado INT,
-    estado_aprobacion VARCHAR,
-    fecha_limite_sla TIMESTAMPTZ,
-    fecha_limite_respuesta_sla TIMESTAMPTZ
+    p_usuario_creacion INT,
+    OUT id_ticket INT,
+    OUT codigo_ticket VARCHAR,
+    OUT id_prioridad INT,
+    OUT id_estado INT,
+    OUT estado_aprobacion VARCHAR,
+    OUT fecha_limite_sla TIMESTAMPTZ,
+    OUT fecha_limite_respuesta_sla TIMESTAMPTZ
 ) AS $$
 DECLARE
     v_prefijo VARCHAR(10);
@@ -187,14 +199,13 @@ BEGIN
     INSERT INTO comentario_ticket (id_ticket, id_usuario, comentario, es_interno)
     VALUES (v_nuevo_id, p_usuario_creacion, v_comentario_inicial, false);
 
-    RETURN QUERY SELECT
-        v_nuevo_id,
-        v_nuevo_codigo,
-        v_id_prio,
-        v_id_estado_inicial,
-        v_estado_aprob,
-        v_fecha_limite,
-        v_fecha_limite_resp;
+    id_ticket := v_nuevo_id;
+    codigo_ticket := v_nuevo_codigo;
+    id_prioridad := v_id_prio;
+    id_estado := v_id_estado_inicial;
+    estado_aprobacion := v_estado_aprob;
+    fecha_limite_sla := v_fecha_limite;
+    fecha_limite_respuesta_sla := v_fecha_limite_resp;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -203,17 +214,16 @@ $$ LANGUAGE plpgsql;
 -- 3. PROCEDIMIENTO ALMACENADO: sp_resolver_aprobacion_ticket
 -- Procesa el dictamen de un Gestor/Aprobador (APROBADO / RECHAZADO)
 -- ----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION sp_resolver_aprobacion_ticket(
+DROP ROUTINE IF EXISTS sp_resolver_aprobacion_ticket;
+CREATE OR REPLACE PROCEDURE sp_resolver_aprobacion_ticket(
     p_id_ticket INT,
     p_id_usuario_aprobador INT,
     p_decision VARCHAR,
-    p_comentario TEXT
-)
-RETURNS TABLE (
-    id_ticket INT,
-    nuevo_estado_ticket INT,
-    nuevo_estado_aprobacion VARCHAR,
-    mensaje TEXT
+    p_comentario TEXT,
+    OUT id_ticket INT,
+    OUT nuevo_estado_ticket INT,
+    OUT nuevo_estado_aprobacion VARCHAR,
+    OUT mensaje TEXT
 ) AS $$
 DECLARE
     v_estado_actual INT;
@@ -283,11 +293,10 @@ BEGIN
         p_id_ticket, p_id_usuario_aprobador, v_nota, false, v_nuevo_estado
     );
 
-    RETURN QUERY SELECT
-        p_id_ticket,
-        v_nuevo_estado,
-        v_nuevo_aprob,
-        v_nota;
+    id_ticket := p_id_ticket;
+    nuevo_estado_ticket := v_nuevo_estado;
+    nuevo_estado_aprobacion := v_nuevo_aprob;
+    mensaje := v_nota;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -296,23 +305,23 @@ $$ LANGUAGE plpgsql;
 -- 4. PROCEDIMIENTO ALMACENADO: sp_cambiar_estado_ticket
 -- Maneja transiciones de estado, cálculo de pausas de SLA en minutos y cumplimiento
 -- ----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION sp_cambiar_estado_ticket(
+DROP ROUTINE IF EXISTS sp_cambiar_estado_ticket;
+CREATE OR REPLACE PROCEDURE sp_cambiar_estado_ticket(
     p_id_ticket INT,
     p_id_nuevo_estado INT,
     p_id_usuario INT,
     p_solucion TEXT,
     p_motivo_cancelacion TEXT,
     p_id_motivo_espera INT,
-    p_comentario TEXT
-)
-RETURNS TABLE (
-    id_ticket INT,
-    id_estado_anterior INT,
-    id_estado_nuevo INT,
-    sla_cumplido BOOLEAN,
-    fecha_resolucion TIMESTAMPTZ,
-    fecha_cierre TIMESTAMPTZ
+    p_comentario TEXT,
+    OUT id_ticket INT,
+    OUT id_estado_anterior INT,
+    OUT id_estado_nuevo INT,
+    OUT sla_cumplido BOOLEAN,
+    OUT fecha_resolucion TIMESTAMPTZ,
+    OUT fecha_cierre TIMESTAMPTZ
 ) AS $$
+#variable_conflict use_column
 DECLARE
     v_est_ant INT;
     v_fecha_limite TIMESTAMPTZ;
@@ -409,13 +418,12 @@ BEGIN
         p_id_ticket, p_id_usuario, v_nota, false, p_id_nuevo_estado
     );
 
-    RETURN QUERY SELECT
-        p_id_ticket,
-        v_est_ant,
-        p_id_nuevo_estado,
-        v_sla_ok,
-        v_fecha_res,
-        v_fecha_cie;
+    id_ticket := p_id_ticket;
+    id_estado_anterior := v_est_ant;
+    id_estado_nuevo := p_id_nuevo_estado;
+    sla_cumplido := v_sla_ok;
+    fecha_resolucion := v_fecha_res;
+    fecha_cierre := v_fecha_cie;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -425,17 +433,16 @@ $$ LANGUAGE plpgsql;
 -- Registra la encuesta de satisfacción del cliente (1 a 5 estrellas) con validación
 -- de titularidad y estado del ticket.
 -- ----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION sp_evaluar_csat_ticket(
+DROP ROUTINE IF EXISTS sp_evaluar_csat_ticket;
+CREATE OR REPLACE PROCEDURE sp_evaluar_csat_ticket(
     p_id_ticket INT,
     p_id_usuario INT,
     p_calificacion INT,
-    p_comentario TEXT
-)
-RETURNS TABLE (
-    id_ticket INT,
-    calificacion_registrada INT,
-    fecha_evaluacion TIMESTAMPTZ,
-    mensaje TEXT
+    p_comentario TEXT,
+    OUT id_ticket INT,
+    OUT calificacion_registrada INT,
+    OUT fecha_evaluacion TIMESTAMPTZ,
+    OUT mensaje TEXT
 ) AS $$
 DECLARE
     v_solicitante INT;
@@ -482,11 +489,10 @@ BEGIN
         false
     );
 
-    RETURN QUERY SELECT
-        p_id_ticket,
-        v_calif_final,
-        now(),
-        'Evaluación de satisfacción registrada exitosamente.'::TEXT;
+    id_ticket := p_id_ticket;
+    calificacion_registrada := v_calif_final;
+    fecha_evaluacion := now();
+    mensaje := 'Evaluación de satisfacción registrada exitosamente.';
 END;
 $$ LANGUAGE plpgsql;
 
@@ -520,7 +526,7 @@ FOR EACH ROW EXECUTE FUNCTION fn_ticket_subtipo();
 -- 7. TRIGGER DE SEGURIDAD E INMUTABILIDAD: trg_proteger_log_auditoria
 -- Garantiza registro Append-Only inmutable en api_log_auditoria (bloquea UPDATE/DELETE)
 -- ----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION prevenir_modificacion_log_auditoria()
+CREATE OR REPLACE FUNCTION fn_prevenir_modificacion_log_auditoria()
 RETURNS TRIGGER AS $$
 BEGIN
     RAISE EXCEPTION 'VIOLACIÓN DE INTEGRIDAD: La bitácora api_log_auditoria es estrictamente inmutable (Append-Only). No se permiten operaciones de UPDATE o DELETE.';
@@ -531,14 +537,17 @@ $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS trg_proteger_log_auditoria ON api_log_auditoria;
 CREATE TRIGGER trg_proteger_log_auditoria
 BEFORE UPDATE OR DELETE ON api_log_auditoria
-FOR EACH STATEMENT EXECUTE FUNCTION prevenir_modificacion_log_auditoria();
+FOR EACH STATEMENT EXECUTE FUNCTION fn_prevenir_modificacion_log_auditoria();
+-- Nombre anterior, sin prefijo fn_
+DROP FUNCTION IF EXISTS prevenir_modificacion_log_auditoria();
 
 
 -- ----------------------------------------------------------------------------
 -- 8. PROCEDIMIENTO ALMACENADO: sp_registrar_usuario_cliente
 -- Registro atómico de clientes/trabajadores mediante API externa (SoD + Perfil 3)
 -- ----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION sp_registrar_usuario_cliente(
+DROP ROUTINE IF EXISTS sp_registrar_usuario_cliente;
+CREATE OR REPLACE PROCEDURE sp_registrar_usuario_cliente(
     p_dni VARCHAR,
     p_nombres VARCHAR,
     p_apellido_paterno VARCHAR,
@@ -546,17 +555,15 @@ CREATE OR REPLACE FUNCTION sp_registrar_usuario_cliente(
     p_correo VARCHAR,
     p_celular VARCHAR,
     p_clave_hash VARCHAR,
-    p_id_departamento INT
-)
-RETURNS TABLE (
-    id_usuario INT,
-    dni VARCHAR,
-    nombres VARCHAR,
-    apellido_paterno VARCHAR,
-    apellido_materno VARCHAR,
-    correo_electronico VARCHAR,
-    celular VARCHAR,
-    fecha_creacion TIMESTAMPTZ
+    p_id_departamento INT,
+    OUT id_usuario INT,
+    OUT dni VARCHAR,
+    OUT nombres VARCHAR,
+    OUT apellido_paterno VARCHAR,
+    OUT apellido_materno VARCHAR,
+    OUT correo_electronico VARCHAR,
+    OUT celular VARCHAR,
+    OUT fecha_creacion TIMESTAMPTZ
 ) AS $$
 #variable_conflict use_column
 DECLARE
@@ -585,15 +592,14 @@ BEGIN
     VALUES (v_nuevo_id, 3, true)
     ON CONFLICT (id_usuario, id_perfil) DO UPDATE SET estado_registro = true;
 
-    RETURN QUERY SELECT
-        v_nuevo_id,
-        p_dni,
-        p_nombres,
-        p_apellido_paterno,
-        p_apellido_materno,
-        LOWER(p_correo)::VARCHAR,
-        p_celular,
-        v_fecha;
+    id_usuario := v_nuevo_id;
+    dni := p_dni;
+    nombres := p_nombres;
+    apellido_paterno := p_apellido_paterno;
+    apellido_materno := p_apellido_materno;
+    correo_electronico := LOWER(p_correo);
+    celular := p_celular;
+    fecha_creacion := v_fecha;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -602,7 +608,8 @@ $$ LANGUAGE plpgsql;
 -- 9. PROCEDIMIENTO ALMACENADO: sp_actualizar_usuario_cliente
 -- Actualización atómica de datos de usuario con control de unicidad de correo
 -- ----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION sp_actualizar_usuario_cliente(
+DROP ROUTINE IF EXISTS sp_actualizar_usuario_cliente;
+CREATE OR REPLACE PROCEDURE sp_actualizar_usuario_cliente(
     p_id_usuario INT,
     p_nombres VARCHAR,
     p_apellido_paterno VARCHAR,
@@ -610,11 +617,9 @@ CREATE OR REPLACE FUNCTION sp_actualizar_usuario_cliente(
     p_correo VARCHAR,
     p_celular VARCHAR,
     p_id_departamento INT,
-    p_estado_registro BOOLEAN
-)
-RETURNS TABLE (
-    id_usuario INT,
-    actualizado BOOLEAN
+    p_estado_registro BOOLEAN,
+    OUT id_usuario INT,
+    OUT actualizado BOOLEAN
 ) AS $$
 #variable_conflict use_column
 BEGIN
@@ -645,7 +650,10 @@ BEGIN
         fecha_modificacion = now()
     WHERE usuario.id_usuario = p_id_usuario;
 
-    RETURN QUERY SELECT p_id_usuario, true;
+    id_usuario := p_id_usuario;
+    actualizado := true;
 END;
 $$ LANGUAGE plpgsql;
 
+
+COMMIT;

@@ -475,9 +475,11 @@ export async function crearTicket(sesion: any, body: CrearTicketPayload) {
   // 7. Invocación al Stored Procedure: sp_crear_ticket (PostgreSQL PL/pgSQL)
   // Genera correlativo atómico, calcula prioridad ITIL, resuelve SLA,
   // inserta ticket, subtipo (trg_ticket_subtipo) y bitácora inicial en una sola llamada ACID.
+  // Los 7 NULL finales ocupan el lugar de los parámetros OUT del procedimiento.
   const spResultado = await queryRow<{ id_ticket: number }>(
-    `SELECT id_ticket FROM sp_crear_ticket(
-      $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+    `CALL sp_crear_ticket(
+      $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+      NULL, NULL, NULL, NULL, NULL, NULL, NULL
     )`,
     [
       titulo.trim(),
