@@ -34,6 +34,8 @@ export async function listarSolicitantes(f: FiltrosSolicitantes) {
   const condiciones = [
     "u.estado_registro = true",
     "u.cuenta_bloqueada = false",
+    // Los que importamos del Equipo 10 no se les devuelven (evita que "reboten").
+    "COALESCE(u.creado_por_grupo, 'SISTEMA_LOCAL') <> 'EQUIPO10'",
     `EXISTS (SELECT 1 FROM usuario_perfiles up WHERE up.id_usuario = u.id_usuario
               AND up.id_perfil = ${PERFIL_SOLICITANTE} AND up.estado_registro = true)`,
   ];

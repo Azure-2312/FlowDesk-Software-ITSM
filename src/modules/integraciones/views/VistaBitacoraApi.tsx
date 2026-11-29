@@ -42,6 +42,31 @@ export default function VistaBitacoraApi() {
   const [resultado, setResultado] = useState("");
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [descargando, setDescargando] = useState<number | null>(null);
+
+  async function descargarReporte(idLog: number) {
+    setDescargando(idLog);
+    setError(null);
+    try {
+      const res = await fetch(`/api/integraciones/bitacora/${idLog}/reporte`, { cache: "no-store" });
+      if (!res.ok) {
+        const cuerpo = await res.json().catch(() => ({}));
+        throw new Error(cuerpo.error || "No se pudo generar el reporte");
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const enlace = document.createElement("a");
+      enlace.href = url;
+      enlace.download = `bitacora-${idLog}.pdf`;
+      document.body.appendChild(enlace);
+      enlace.click();
+      enlace.remove();
+      URL.revokeObjectURL(url);
+    } catch (e: any) {
+      setError(e.message || "Error de conexión");
+    } finally {
+      setDescargando(null);
+    }
+  }
 
   async function cargar() {
     setCargando(true);
@@ -121,7 +146,7 @@ export default function VistaBitacoraApi() {
         </div>
       ) : (
         <div className="contenedor-tabla" style={{ overflowX: "auto" }}>
-          <table className="tabla-datos" style={{ minWidth: 980 }}>
+          <table className="tabla-datos" style={{ minWidth: 1100 }}>
             <thead>
               <tr>
                 <th>Fecha y hora</th>
@@ -132,6 +157,7 @@ export default function VistaBitacoraApi() {
                 <th>IP</th>
                 <th style={{ textAlign: "right" }}>Tiempo</th>
                 <th>Detalle</th>
+                <th>Reporte</th>
               </tr>
             </thead>
             <tbody>
@@ -148,6 +174,12 @@ export default function VistaBitacoraApi() {
                   <td style={{ fontSize: 11.5, fontFamily: "monospace" }}>{r.ip_origen || "—"}</td>
                   <td style={{ fontSize: 12, textAlign: "right" }}>{r.tiempo_respuesta_ms ?? "—"} ms</td>
                   <td style={{ fontSize: 12, color: r.mensaje_error ? "#b91c1c" : "#334155" }}>{r.mensaje_error || r.detalle || "—"}</td>
+                  <td>
+                    <button type="button" className="boton-secundario boton-sm" style={{ whiteSpace: "nowrap" }}
+                      disabled={descargando !== null} onClick={() => descargarReporte(r.id_log)}>
+                      {descargando === r.id_log ? "Generando..." : "Descargar reporte"}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>

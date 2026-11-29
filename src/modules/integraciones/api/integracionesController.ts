@@ -13,6 +13,12 @@ import {
   rotarSecreto,
 } from "@/modules/integraciones/services/credencialesApiService";
 import { extraerClientesEquipo10, type ClienteExterno } from "@/modules/integraciones/services/clientesExternosService";
+import {
+  importarClientesEquipo10,
+  listarDetalleImportacion,
+  resumir,
+} from "@/modules/integraciones/services/importacionClientesService";
+import { queryRow } from "@/shared/lib/db";
 
 const SIN_CACHE = { "Cache-Control": "no-store" };
 
@@ -104,12 +110,13 @@ export async function getBitacora(req: NextRequest) {
 // ---------------------------------------------------------------------------
 
 const COLUMNAS: { clave: keyof ClienteExterno; titulo: string; anchoPdf: number; anchoXlsx: number }[] = [
-  { clave: "id", titulo: "ID", anchoPdf: 34, anchoXlsx: 8 },
-  { clave: "nombres", titulo: "Nombres", anchoPdf: 92, anchoXlsx: 22 },
-  { clave: "apellidos", titulo: "Apellidos", anchoPdf: 104, anchoXlsx: 24 },
-  { clave: "correo", titulo: "Correo", anchoPdf: 150, anchoXlsx: 32 },
-  { clave: "telefono", titulo: "Teléfono", anchoPdf: 66, anchoXlsx: 14 },
-  { clave: "direccion", titulo: "Dirección", anchoPdf: 180, anchoXlsx: 40 },
+  { clave: "id", titulo: "ID", anchoPdf: 30, anchoXlsx: 8 },
+  { clave: "dni", titulo: "DNI", anchoPdf: 50, anchoXlsx: 12 },
+  { clave: "nombres", titulo: "Nombres", anchoPdf: 88, anchoXlsx: 22 },
+  { clave: "apellidos", titulo: "Apellidos", anchoPdf: 100, anchoXlsx: 24 },
+  { clave: "correo", titulo: "Correo", anchoPdf: 140, anchoXlsx: 32 },
+  { clave: "telefono", titulo: "Teléfono", anchoPdf: 60, anchoXlsx: 14 },
+  { clave: "direccion", titulo: "Dirección", anchoPdf: 158, anchoXlsx: 40 },
   { clave: "ubigeo", titulo: "Ubigeo", anchoPdf: 44, anchoXlsx: 10 },
   { clave: "fecha_registro", titulo: "Fecha de registro", anchoPdf: 108, anchoXlsx: 22 },
 ];
@@ -157,7 +164,7 @@ async function generarArchivo(formato: string, datos: Awaited<ReturnType<typeof 
     hoja.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2E8F0" } };
     hoja.views = [{ state: "frozen", ySplit: 1 }];
     datos.clientes.forEach((cl) => hoja.addRow(cl));
-    hoja.autoFilter = { from: "A1", to: `H${datos.clientes.length + 1}` };
+    hoja.autoFilter = { from: "A1", to: `I${datos.clientes.length + 1}` };
     const info = libro.addWorksheet("Origen");
     info.addRows([
       ["Empresa", datos.equipo],
@@ -230,5 +237,141 @@ export async function getClientesExternos(req: NextRequest) {
     const estado = err instanceof ErrorDominio ? err.estado : 500;
     await registrarBitacora({ ...bitacora, codigo: estado, error: err instanceof Error ? err.message : "Error" });
     return manejarError(err, "Error al consultar la API externa");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Agregar todos los clientes del Equipo 10 a FlowDesk como Solicitantes
+// ---------------------------------------------------------------------------
+
+export async function postImportarClientesExternos(req: NextRequest) {
+  const { sesion, error } = exigirAdmin(req, true);
+  if (error) return error;
+  const inicio = Date.now();
+  const ip = extraerIp(req);
+  try {
+    return json(await importarClientesEquipo10({ idUsuario: sesion.id_usuario, ip, inicio }), 201);
+  } catch (err) {
+    const estado = err instanceof ErrorDominio ? err.estado : 500;
+    // La transacción se deshizo: el intento fallido también queda en la bitácora.
+    await registrarBitacora({
+      direccion: "SALIENTE",
+      grupo: "Equipo 10 · Importación de usuarios",
+      idUsuario: sesion.id_usuario,
+      metodo: "POST",
+      ruta: "equipo10:/api/clientes -> usuarios",
+      codigo: estado,
+      ip,
+      inicio,
+      error: err instanceof Error ? err.message : "Error",
+      detalle: "Importación no realizada: no se registró ningún usuario",
+    });
+    return manejarError(err, "Error al importar los clientes externos");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Reporte PDF de un registro de la bitácora (con el detalle si fue una importación)
+// ---------------------------------------------------------------------------
+
+const DIRECCION_TEXTO: Record<string, string> = {
+  ENTRANTE: "Entrante (otro equipo -> FlowDesk)",
+  SALIENTE: "Saliente (FlowDesk -> empresa externa)",
+  ADMIN: "Administración de credenciales",
+};
+
+const RESULTADO_TEXTO: Record<string, string> = {
+  INSERTADO: "Ingresado",
+  YA_EXISTE: "Ya existía",
+  DUPLICADO_LOTE: "Duplicado en el lote",
+  INVALIDO: "Inválido",
+};
+
+export async function getReporteBitacora(req: NextRequest, id: string) {
+  const { error } = exigirAdmin(req);
+  if (error) return error;
+  const idLog = Number(id);
+  if (!Number.isSafeInteger(idLog) || idLog < 1) return json({ error: "Identificador inválido" }, 400);
+  try {
+    const r = await queryRow<any>(
+      `SELECT l.id_log, l.direccion, l.grupo_identificado, l.metodo, l.ruta, l.codigo_estado, l.ip_origen,
+              l.tiempo_respuesta_ms, l.mensaje_error, l.detalle, l.fecha_registro,
+              TRIM(CONCAT(u.nombres, ' ', u.apellido_paterno)) AS usuario, u.correo_electronico AS usuario_correo
+         FROM api_log_auditoria l
+         LEFT JOIN usuario u ON u.id_usuario = l.id_usuario
+        WHERE l.id_log = $1`,
+      [idLog]
+    );
+    if (!r) return json({ error: "El registro no existe" }, 404);
+
+    const fecha = formatoFecha(new Date(r.fecha_registro).toISOString());
+    const detalle = await listarDetalleImportacion(idLog);
+    let pdf: Buffer;
+
+    if (detalle.length) {
+      const res = resumir(detalle);
+      pdf = generarPdfTabla({
+        titulo: `Reporte de bitácora #${r.id_log} · Importación de usuarios del Equipo 10`,
+        subtitulo:
+          `${fecha} · por ${r.usuario || "-"} · ${res.recibidos} recibidos: ${res.insertados} ingresados, ` +
+          `${res.ya_existen} ya existían, ${res.duplicados_lote} duplicados en el lote, ${res.invalidos} inválidos`,
+        columnas: [
+          { titulo: "Fila", ancho: 24 },
+          { titulo: "Resultado", ancho: 90 },
+          { titulo: "DNI", ancho: 46 },
+          { titulo: "Nombres", ancho: 78 },
+          { titulo: "Apellidos", ancho: 92 },
+          { titulo: "Correo FlowDesk", ancho: 134 },
+          { titulo: "Correo personal", ancho: 130 },
+          { titulo: "Observación", ancho: 184 },
+        ],
+        filas: detalle.map((d) => [
+          String(d.fila),
+          RESULTADO_TEXTO[d.resultado] || d.resultado,
+          d.dni || "-",
+          d.nombres,
+          d.apellidos,
+          d.correo_corporativo || "-",
+          d.correo_personal || "-",
+          d.motivo || (d.resultado === "INSERTADO" ? "Registrado como Solicitante" : "-"),
+        ]),
+      });
+    } else {
+      const campos: string[][] = [
+        ["Registro", `#${r.id_log}`],
+        ["Fecha y hora", fecha],
+        ["Dirección", DIRECCION_TEXTO[r.direccion] || r.direccion],
+        ["Origen o destino", r.grupo_identificado || "Sin identificar"],
+        ["Realizado por", r.usuario ? `${r.usuario} (${r.usuario_correo})` : "-"],
+        ["Operación", `${r.metodo} ${r.ruta}`],
+        ["Código de respuesta", String(r.codigo_estado)],
+        ["Resultado", r.codigo_estado < 400 ? "Aceptada" : r.codigo_estado === 429 ? "Bloqueada" : "Rechazada o con error"],
+        ["IP", r.ip_origen || "-"],
+        ["Tiempo de respuesta", r.tiempo_respuesta_ms != null ? `${r.tiempo_respuesta_ms} ms` : "-"],
+        ["Qué se hizo", r.detalle || "-"],
+        ["Error", r.mensaje_error || "-"],
+      ];
+      pdf = generarPdfTabla({
+        titulo: `Reporte de bitácora #${r.id_log}`,
+        subtitulo: `${DIRECCION_TEXTO[r.direccion] || r.direccion} · ${fecha}`,
+        columnas: [
+          { titulo: "Campo", ancho: 160 },
+          { titulo: "Valor", ancho: 618 },
+        ],
+        filas: campos,
+      });
+    }
+
+    return new NextResponse(new Uint8Array(pdf), {
+      status: 200,
+      headers: {
+        ...SIN_CACHE,
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="bitacora-${r.id_log}.pdf"`,
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  } catch (err) {
+    return manejarError(err, "Error al generar el reporte de la bitácora");
   }
 }

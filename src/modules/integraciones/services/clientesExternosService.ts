@@ -1,13 +1,15 @@
 // Consumo de la API de clientes de la empresa externa (Equipo 10).
 // · La llamada se hace SIEMPRE desde el servidor: la clave (EQUIPO10_API_KEY)
 //   nunca llega al navegador.
-// · Los datos no se guardan en FlowDesk: se consultan, se exportan y se descartan.
+// · La consulta y la descarga no guardan nada; solo la importación (botón «Agregar
+//   todos a FlowDesk», importacionClientesService.ts) los registra como usuarios.
 // · Cada extracción queda en la bitácora inmutable (quién, cuándo, cuántos, formato).
 import { queryRow } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 export interface ClienteExterno {
   id: string;
+  dni: string;
   nombres: string;
   apellidos: string;
   correo: string;
@@ -57,6 +59,8 @@ function textoSeguro(v: unknown, max = 200): string {
 function normalizar(c: any): ClienteExterno {
   return {
     id: textoSeguro(c?.id, 40),
+    // El Equipo 10 envía el DNI; se aceptan los nombres de campo habituales por si cambia.
+    dni: textoSeguro(c?.dni ?? c?.numero_documento ?? c?.nro_documento ?? c?.documento, 15).replace(/\s/g, ""),
     nombres: textoSeguro(c?.nombres, 120),
     apellidos: textoSeguro(c?.apellidos, 120),
     correo: textoSeguro(c?.correo, 150),
