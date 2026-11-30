@@ -8,6 +8,7 @@ interface Proveedor {
   id_proveedor: number;
   codigo_proveedor: string;
   nombre: string;
+  ruc: string | null;
   tipo_servicio: string;
   contacto_nombre: string | null;
   contacto_correo: string | null;
@@ -84,14 +85,13 @@ export default function ProveedoresWorkspace({ puedeEditar }: { puedeEditar: boo
       }
     }
 
-    const obsCompleta = ruc.length > 0 ? `RUC: ${ruc}` : null;
-
     try {
       const r = await fetch("/api/proveedores", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nombre: nombre.trim(),
+          ruc: ruc || null,
           tipo_servicio: tipo.trim(),
           contacto_nombre: contacto.trim() || null,
           contacto_correo: correo.trim() || null,
@@ -102,7 +102,6 @@ export default function ProveedoresWorkspace({ puedeEditar }: { puedeEditar: boo
           servicio_soportado: servicio.trim() || null,
           compromiso_sla: sla.trim() || null,
           evaluacion_desempeno: evaluacion ? Number(evaluacion) : null,
-          observaciones: obsCompleta,
         }),
       });
       const d = await r.json();
@@ -179,13 +178,10 @@ export default function ProveedoresWorkspace({ puedeEditar }: { puedeEditar: boo
               onChange={(e) => setRuc(e.target.value.replace(/\D/g, "").slice(0, 11))}
               placeholder="RUC (11 dígitos numéricos)"
             />
-            {ruc.length > 0 && (
-              ruc.length < 11 ? (
-                <AlertaCampo error={`El RUC debe tener exactamente 11 dígitos (has ingresado ${ruc.length} de 11).`} />
-              ) : (
-                <AlertaCampo exito="RUC completo (11 dígitos)." />
-              )
-            )}
+            {ruc.length > 0 && (() => {
+              const v = validarRuc(ruc, false);
+              return v.valido ? <AlertaCampo exito="RUC válido." /> : <AlertaCampo error={v.mensaje} />;
+            })()}
           </div>
 
           <div>
@@ -321,7 +317,7 @@ export default function ProveedoresWorkspace({ puedeEditar }: { puedeEditar: boo
                 <strong>{p.codigo_proveedor} · {p.nombre}</strong>
                 <span>{p.estado}</span>
               </div>
-              <p>{p.tipo_servicio} · Contrato {p.numero_contrato || "sin número"}</p>
+              <p>RUC {p.ruc || "no registrado"} · {p.tipo_servicio} · Contrato {p.numero_contrato || "sin número"}</p>
               {p.observaciones && <p style={{ fontSize: 12, color: "#475569" }}>{p.observaciones}</p>}
               <p>Servicio soportado: {p.servicio_soportado || "No indicado"}</p>
               <p>

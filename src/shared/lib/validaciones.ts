@@ -40,10 +40,17 @@ export function validarDni(dni: string): ResultadoValidacion {
   return { valido: true };
 }
 
+/** Dígito verificador del RUC según SUNAT (módulo 11 sobre los 10 primeros dígitos). */
+function digitoVerificadorRuc(base: string): number {
+  const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const suma = pesos.reduce((s, p, i) => s + p * Number(base[i]), 0);
+  const resto = 11 - (suma % 11);
+  return resto === 10 ? 0 : resto === 11 ? 1 : resto;
+}
+
 /**
- * 1.1 Validación de RUC (Perú)
- * Debe contener exactamente 11 dígitos numéricos.
- * Habitualmente inicia con 10, 15, 17 o 20.
+ * 1.1 Validación de RUC (Perú) — única regla para pantallas y servidor.
+ * 11 dígitos, prefijo 10, 15, 17 o 20 y dígito verificador de SUNAT.
  */
 export function validarRuc(
   ruc: string | null | undefined,
@@ -71,6 +78,12 @@ export function validarRuc(
       valido: false,
       mensaje: `El RUC no puede exceder los 11 dígitos (has ingresado ${limpio.length} de 11).`,
     };
+  }
+  if (!["10", "15", "17", "20"].includes(limpio.slice(0, 2))) {
+    return { valido: false, mensaje: "El RUC debe empezar con 10, 15, 17 o 20." };
+  }
+  if (digitoVerificadorRuc(limpio) !== Number(limpio[10])) {
+    return { valido: false, mensaje: "El RUC no es válido: el dígito verificador no corresponde." };
   }
   return { valido: true };
 }

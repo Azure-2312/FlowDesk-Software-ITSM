@@ -5,6 +5,8 @@
 // prueba de conexión y datos tributarios de cada proveedor.
 
 import { useCallback, useEffect, useState } from "react";
+import { validarRuc } from "@/shared/lib/validaciones";
+import { AlertaCampo } from "@/shared/components/ui/AlertaCampo";
 
 export default function VistaConfiguracionFacturacion() {
   const [datos, setDatos] = useState<any>(null);
@@ -253,9 +255,16 @@ export default function VistaConfiguracionFacturacion() {
                   <label className="etiqueta">{etiqueta}</label>
                   <input
                     className="input-base"
+                    maxLength={k === "ruc" ? 11 : 255}
                     value={editando[k] ?? ""}
-                    onChange={(e) => setEditando((x: any) => ({ ...x, [k]: e.target.value }))}
+                    onChange={(e) =>
+                      setEditando((x: any) => ({ ...x, [k]: k === "ruc" ? e.target.value.replace(/\D/g, "").slice(0, 11) : e.target.value }))
+                    }
                   />
+                  {k === "ruc" && editando.ruc && (() => {
+                    const v = validarRuc(editando.ruc, false);
+                    return v.valido ? <AlertaCampo exito="RUC válido." /> : <AlertaCampo error={v.mensaje} />;
+                  })()}
                 </div>
               ))}
             </div>

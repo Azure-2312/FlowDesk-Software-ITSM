@@ -4,6 +4,7 @@
 
 import { query, queryRow } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
+import { validarRuc } from "@/shared/lib/validaciones";
 import {
   CLAVE_CONFIG_NUBEFACT,
   CONFIG_POR_DEFECTO,
@@ -58,7 +59,8 @@ export async function guardarConfiguracion(entrada: Partial<ConfigNubefact>, idU
   }
   if (entrada.ruc_institucion !== undefined) {
     const ruc = String(entrada.ruc_institucion).trim();
-    if (ruc && !/^(10|15|17|20)\d{9}$/.test(ruc)) throw new ErrorDominio("El RUC de la institución debe tener 11 dígitos válidos.");
+    const v = validarRuc(ruc, false);
+    if (!v.valido) throw new ErrorDominio(`RUC de la institución: ${v.mensaje}`);
     nueva.ruc_institucion = ruc;
   }
   if (entrada.razon_social_institucion !== undefined) nueva.razon_social_institucion = String(entrada.razon_social_institucion).trim().slice(0, 100);
@@ -91,7 +93,8 @@ export async function guardarVinculoProveedor(idProveedor: number, entrada: { ru
   const existe = await queryRow(`SELECT 1 FROM proveedor_ti WHERE id_proveedor = $1 AND estado_registro = true`, [idProveedor]);
   if (!existe) throw new ErrorDominio("Proveedor no encontrado.", 404);
   const ruc = entrada.ruc ? String(entrada.ruc).trim() : null;
-  if (ruc && !/^(10|15|17|20)\d{9}$/.test(ruc)) throw new ErrorDominio("El RUC del proveedor debe tener 11 dígitos válidos.");
+  const v = validarRuc(ruc, false);
+  if (!v.valido) throw new ErrorDominio(`RUC del proveedor: ${v.mensaje}`);
   try {
     await query(
       `UPDATE proveedor_ti SET ruc = $2, razon_social = $3, fecha_modificacion = now() WHERE id_proveedor = $1`,
