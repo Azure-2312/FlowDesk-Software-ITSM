@@ -10,6 +10,36 @@
 -- ============================================================================
 BEGIN;
 
+-- ---------------------------------------------------------------------------
+-- 0. Nombres en español. Solo se renombra: los datos y relaciones se conservan.
+--    Si ya están en español, no hace nada.
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE r RECORD;
+BEGIN
+  IF to_regclass('public.servicio_workflow_paso') IS NOT NULL AND to_regclass('public.servicio_flujo_paso') IS NULL THEN
+    ALTER TABLE servicio_workflow_paso RENAME TO servicio_flujo_paso;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+              WHERE table_schema = 'public' AND table_name = 'ticket_aprobacion' AND column_name = 'id_paso_workflow') THEN
+    ALTER TABLE ticket_aprobacion RENAME COLUMN id_paso_workflow TO id_paso_flujo;
+  END IF;
+  -- Restricciones, secuencia e índices que conservaban el nombre anterior.
+  FOR r IN SELECT c.conname, c.conrelid::regclass::text AS tabla FROM pg_constraint c
+            WHERE c.connamespace = 'public'::regnamespace AND (c.conname LIKE '%servicio\_workflow\_paso%' OR c.conname LIKE '%id\_paso\_workflow%')
+  LOOP
+    EXECUTE format('ALTER TABLE %s RENAME CONSTRAINT %I TO %I', r.tabla, r.conname,
+                   replace(replace(r.conname, 'servicio_workflow_paso', 'servicio_flujo_paso'), 'id_paso_workflow', 'id_paso_flujo'));
+  END LOOP;
+  FOR r IN SELECT c.relname, c.relkind FROM pg_class c
+            WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('i', 'S')
+              AND (c.relname LIKE '%servicio\_workflow\_paso%' OR c.relname LIKE '%id\_paso\_workflow%')
+  LOOP
+    EXECUTE format('ALTER %s public.%I RENAME TO %I', CASE r.relkind WHEN 'S' THEN 'SEQUENCE' ELSE 'INDEX' END, r.relname,
+                   replace(replace(r.relname, 'servicio_workflow_paso', 'servicio_flujo_paso'), 'id_paso_workflow', 'id_paso_flujo'));
+  END LOOP;
+END $$;
+
 -- Permite volver a ejecutar el script aunque cambien los parámetros o columnas.
 DROP ROUTINE IF EXISTS fn_ticket_catalogo_tipos, fn_ticket_catalogo_impactos, fn_ticket_catalogo_urgencias, fn_ticket_catalogo_prioridades,
   fn_ticket_catalogo_estados, fn_ticket_catalogo_motivos_espera, fn_ticket_catalogo_categorias,
@@ -164,7 +194,7 @@ $$;
 CREATE FUNCTION fn_ticket_servicio_primer_paso(p_id_servicio INT)
 RETURNS TABLE (id_paso integer)
 LANGUAGE sql STABLE AS $$
-  SELECT id_paso FROM servicio_workflow_paso WHERE id_servicio = p_id_servicio AND estado_registro = true ORDER BY orden ASC LIMIT 1;
+  SELECT id_paso FROM servicio_flujo_paso WHERE id_servicio = p_id_servicio AND estado_registro = true ORDER BY orden ASC LIMIT 1;
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -307,7 +337,7 @@ LANGUAGE sql STABLE AS $$
     INNER JOIN categoria_ticket cat ON cat.id_categoria = t.id_categoria
     LEFT JOIN servicio_catalogo s ON s.id_servicio = t.id_servicio
       LEFT JOIN departamento_ti dep ON dep.id_departamento = t.id_departamento
-    LEFT JOIN servicio_workflow_paso swp ON swp.id_paso = t.id_paso_actual
+    LEFT JOIN servicio_flujo_paso swp ON swp.id_paso = t.id_paso_actual
     INNER JOIN impacto_ticket imp ON imp.id_impacto = t.id_impacto
     INNER JOIN urgencia_ticket urg ON urg.id_urgencia = t.id_urgencia
     INNER JOIN prioridad_ticket prio ON prio.id_prioridad = t.id_prioridad
@@ -481,7 +511,7 @@ LANGUAGE sql STABLE AS $$
     LEFT JOIN servicio_catalogo s ON s.id_servicio = t.id_servicio
     LEFT JOIN departamento_ti dep ON dep.id_departamento = t.id_departamento
     LEFT JOIN departamento_empresa de ON de.id_departamento_empresa = t.id_departamento_empresa
-    LEFT JOIN servicio_workflow_paso swp ON swp.id_paso = t.id_paso_actual
+    LEFT JOIN servicio_flujo_paso swp ON swp.id_paso = t.id_paso_actual
     INNER JOIN impacto_ticket imp ON imp.id_impacto = t.id_impacto
     INNER JOIN urgencia_ticket urg ON urg.id_urgencia = t.id_urgencia
     INNER JOIN prioridad_ticket prio ON prio.id_prioridad = t.id_prioridad
@@ -558,7 +588,7 @@ $$;
 
 CREATE FUNCTION fn_ticket_aprobaciones(p_id_ticket INT)
 RETURNS TABLE (id_ticket_aprobacion integer, id_ticket integer, id_usuario_aprobador integer, aprobador_nombre text,
-               aprobador_correo character varying, id_paso_workflow integer, estado_decision character varying,
+               aprobador_correo character varying, id_paso_flujo integer, estado_decision character varying,
                comentario text, fecha_decision timestamp with time zone, estado_registro boolean)
 LANGUAGE sql STABLE AS $$
   SELECT
@@ -567,7 +597,7 @@ LANGUAGE sql STABLE AS $$
       ta.id_usuario_aprobador,
       CONCAT(u.nombres, ' ', u.apellido_paterno) as aprobador_nombre,
       u.correo_electronico as aprobador_correo,
-      ta.id_paso_workflow,
+      ta.id_paso_flujo,
       ta.estado_decision,
       ta.comentario,
       ta.fecha_decision,

@@ -3,7 +3,7 @@
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ServicioCatalogo, ServicioWorkflowPaso } from "@/types";
+import { ServicioCatalogo, ServicioFlujoPaso } from "@/types";
 import ConfiguracionObjetivosSla from "./ConfiguracionObjetivosSla";
 import GestionCategorias from "./GestionCategorias";
 import { validarTexto, validarNumeroPositivo, validarSlaTiempos } from "@/shared/lib/validaciones";
@@ -235,7 +235,7 @@ export function VistaCatalogoServicios({
   const formEdicionInvalido = slaEdicionInvalido || formNombreInvalido || formDescInvalida || formEntregableInvalido;
 
   // Gestión de Workflow dinámico
-  const [pasosWorkflow, setPasosWorkflow] = useState<ServicioWorkflowPaso[]>([]);
+  const [pasosWorkflow, setPasosWorkflow] = useState<ServicioFlujoPaso[]>([]);
 
   // Gestión de Desactivación con motivo obligatorio
   const [motivoDesactivacion, setMotivoDesactivacion] = useState("");
@@ -523,7 +523,7 @@ export function VistaCatalogoServicios({
   // Funciones de gestión de workflow
   function agregarPasoWorkflow() {
     const nuevoOrden = pasosWorkflow.length + 1;
-    const nuevoPaso: ServicioWorkflowPaso = {
+    const nuevoPaso: ServicioFlujoPaso = {
       id_paso: Date.now(),
       id_servicio: servicioSeleccionado?.id_servicio || 0,
       orden: nuevoOrden,
@@ -552,7 +552,7 @@ export function VistaCatalogoServicios({
     setPasosWorkflow(reordenados);
   }
 
-  function actualizarPasoWorkflow(indice: number, campo: keyof ServicioWorkflowPaso, valor: any) {
+  function actualizarPasoWorkflow(indice: number, campo: keyof ServicioFlujoPaso, valor: any) {
     const copia = [...pasosWorkflow];
     copia[indice] = { ...copia[indice], [campo]: valor };
     setPasosWorkflow(copia);

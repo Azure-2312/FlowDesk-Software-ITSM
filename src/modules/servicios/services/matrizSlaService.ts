@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 
 export interface ConfigMatrizSla {
   usar_matriz_propia: boolean;
@@ -34,18 +34,10 @@ export const CONFIG_MATRIZ_DEFECTO: ConfigMatrizSla = {
 
 export async function obtenerMatrizSla() {
   const [prioridades, celdasCompartidas, celdasProblemas, configRow] = await Promise.all([
-    query(
-      "SELECT id_prioridad, codigo, nombre, nivel, color, tiempo_resolucion_horas FROM prioridad_ticket WHERE estado_registro = true ORDER BY nivel ASC"
-    ),
-    query(
-      "SELECT * FROM matriz_prioridad_institucional WHERE entidad = 'compartida' ORDER BY nivel_impacto DESC, nivel_urgencia DESC"
-    ),
-    query(
-      "SELECT * FROM matriz_prioridad_institucional WHERE entidad = 'problema' ORDER BY nivel_impacto DESC, nivel_urgencia DESC"
-    ),
-    queryRow<{ valor: unknown }>(
-      "SELECT valor FROM configuracion_sistema WHERE clave = 'matriz_problemas_config'"
-    ),
+    llamarFuncion("fn_matriz_prioridades"),
+    llamarFuncion("fn_matriz_celdas", ["compartida"]),
+    llamarFuncion("fn_matriz_celdas", ["problema"]),
+    llamarFuncionFila<{ valor: unknown }>("fn_configuracion_valor", ["matriz_problemas_config"]),
   ]);
 
   let config: ConfigMatrizSla = CONFIG_MATRIZ_DEFECTO;
@@ -65,17 +57,8 @@ export async function obtenerMatrizSla() {
   };
 }
 
-async function upsertCeldas(entidad: "compartida" | "problema", celdas: CeldaMatriz[]) {
-  for (const celda of celdas) {
-    await query(
-      `INSERT INTO matriz_prioridad_institucional (entidad, nivel_impacto, nivel_urgencia, id_prioridad, fecha_modificacion)
-       VALUES ($4, $1, $2, $3, NOW())
-       ON CONFLICT (entidad, nivel_impacto, nivel_urgencia) DO UPDATE SET
-         id_prioridad = EXCLUDED.id_prioridad,
-         fecha_modificacion = NOW()`,
-      [celda.nivel_impacto, celda.nivel_urgencia, celda.id_prioridad, entidad]
-    );
-  }
+async function guardarCeldas(entidad: "compartida" | "problema", celdas: CeldaMatriz[]) {
+  await llamarProcedimiento("sp_matriz_guardar_celdas", [entidad, JSON.stringify(celdas)]);
 }
 
 export interface ActualizacionMatrizSla {
@@ -88,22 +71,20 @@ export async function actualizarMatrizSla(body: ActualizacionMatrizSla, idUsuari
   const { config, celdas_problemas, celdas_compartidas } = body;
 
   if (Array.isArray(celdas_compartidas) && celdas_compartidas.length > 0) {
-    await upsertCeldas("compartida", celdas_compartidas);
+    await guardarCeldas("compartida", celdas_compartidas);
   }
   if (Array.isArray(celdas_problemas) && celdas_problemas.length > 0) {
-    await upsertCeldas("problema", celdas_problemas);
+    await guardarCeldas("problema", celdas_problemas);
   }
 
   if (config) {
-    await query(
-      `INSERT INTO configuracion_sistema (clave, categoria, descripcion, valor, usuario_modificacion, fecha_modificacion)
-       VALUES ('matriz_problemas_config', 'PROBLEMAS', 'Configuración de matriz y priorización ITIL para SLA y Problemas', $1, $2, NOW())
-       ON CONFLICT (clave) DO UPDATE SET
-         valor = EXCLUDED.valor,
-         usuario_modificacion = EXCLUDED.usuario_modificacion,
-         fecha_modificacion = NOW()`,
-      [JSON.stringify(config), idUsuario]
-    );
+    await llamarProcedimiento("sp_configuracion_guardar", [
+      "matriz_problemas_config",
+      "PROBLEMAS",
+      "Configuración de matriz y priorización ITIL para SLA y Problemas",
+      JSON.stringify(config),
+      idUsuario,
+    ]);
   }
 
   return { ok: true, mensaje: "Matriz institucional de prioridad actualizada exitosamente." };

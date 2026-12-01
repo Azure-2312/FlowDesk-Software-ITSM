@@ -3,8 +3,8 @@ import { verificarTokenSesion, COOKIE_SESION } from "@/shared/lib/auth";
 import { CAPACIDADES, sesionTieneCapacidad } from "@/shared/lib/capacidades";
 import { ErrorDominio, respuestaError } from "@/shared/lib/errores";
 import {
-  actualizarWorkflow,
-  listarPasosWorkflow,
+  actualizarFlujo,
+  listarPasosFlujo,
 } from "@/modules/servicios/services/servicioService";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   if (isNaN(idServicio)) return NextResponse.json({ error: "ID inválido" }, { status: 400 });
 
   try {
-    const pasos = await listarPasosWorkflow(idServicio);
+    const pasos = await listarPasosFlujo(idServicio);
     return NextResponse.json({ pasos });
   } catch (error) {
     console.error("Error al obtener pasos del workflow:", error);
@@ -42,7 +42,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 
   try {
     const body = await req.json();
-    const pasos = await actualizarWorkflow(idServicio, body.pasos);
+    const pasos = await actualizarFlujo(idServicio, body.pasos);
     return NextResponse.json({
       mensaje: "Workflow actualizado correctamente",
       pasos,

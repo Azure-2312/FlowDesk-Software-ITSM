@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 export interface PoliticaSla {
@@ -25,30 +25,10 @@ export const POLITICA_SLA_DEFECTO: PoliticaSla = {
 
 export async function obtenerObjetivosSla() {
   const [prioridades, configRow, motivosEspera, objetivosOla] = await Promise.all([
-    query(`
-      SELECT id_prioridad, codigo, nombre, nivel, tiempo_primera_respuesta_hrs, tiempo_resolucion_horas, color, estado_registro
-      FROM prioridad_ticket
-      WHERE estado_registro = true
-      ORDER BY nivel ASC
-    `),
-    queryRow<{ valor: unknown }>(`
-      SELECT valor
-      FROM configuracion_sistema
-      WHERE clave = 'politica_sla_global'
-    `),
-    query(`
-      SELECT id_motivo_espera, nombre, descripcion, estado_registro
-      FROM motivo_espera_ticket
-      WHERE estado_registro = true
-      ORDER BY id_motivo_espera ASC
-    `),
-    query(`
-      SELECT pot.id_objetivo, pot.id_prioridad, pt.codigo as prioridad_codigo, pt.nombre as prioridad_nombre, pt.color as prioridad_color,
-             pot.primera_respuesta_horas, pot.diagnostico_horas, pot.resolucion_total_horas, pot.descripcion_operativa
-      FROM problema_objetivo_tiempo pot
-      JOIN prioridad_ticket pt ON pt.id_prioridad = pot.id_prioridad
-      ORDER BY pt.nivel ASC
-    `).catch(() => []),
+    llamarFuncion("fn_sla_prioridades"),
+    llamarFuncionFila<{ valor: unknown }>("fn_configuracion_valor", ["politica_sla_global"]),
+    llamarFuncion("fn_sla_motivos_espera"),
+    llamarFuncion("fn_sla_objetivos_problema").catch(() => []),
   ]);
 
   let politicaSla: PoliticaSla = POLITICA_SLA_DEFECTO;
@@ -134,48 +114,27 @@ export async function actualizarObjetivosSla(
     throw new ErrorDominio("La meta de cumplimiento debe ser un porcentaje entre 1 y 100.");
   }
 
-  for (const p of prioridades) {
-    await query(
-      `UPDATE prioridad_ticket
-       SET tiempo_primera_respuesta_hrs = $1,
-           tiempo_resolucion_horas = $2
-       WHERE id_prioridad = $3`,
-      [Number(p.tiempo_primera_respuesta_hrs), Number(p.tiempo_resolucion_horas), p.id_prioridad]
-    );
-  }
+  await llamarProcedimiento("sp_sla_guardar_objetivos", [
+    JSON.stringify(
+      prioridades.map((p) => ({
+        id_prioridad: p.id_prioridad,
+        respuesta: Number(p.tiempo_primera_respuesta_hrs),
+        resolucion: Number(p.tiempo_resolucion_horas),
+      }))
+    ),
+    JSON.stringify(
+      (Array.isArray(objetivosOla) ? objetivosOla : []).map((o) => ({
+        id_prioridad: o.id_prioridad,
+        respuesta: Number(o.primera_respuesta_horas),
+        diagnostico: Number(o.diagnostico_horas),
+        resolucion: Number(o.resolucion_total_horas),
+      }))
+    ),
+    JSON.stringify(politicaSla),
+  ]);
 
-  if (Array.isArray(objetivosOla)) {
-    for (const ola of objetivosOla) {
-      await query(
-        `UPDATE problema_objetivo_tiempo
-         SET primera_respuesta_horas = $1,
-             diagnostico_horas = $2,
-             resolucion_total_horas = $3,
-             fecha_modificacion = NOW()
-         WHERE id_prioridad = $4`,
-        [
-          Number(ola.primera_respuesta_horas),
-          Number(ola.diagnostico_horas),
-          Number(ola.resolucion_total_horas),
-          ola.id_prioridad,
-        ]
-      );
-    }
-  }
-
-  await query(
-    `INSERT INTO configuracion_sistema (clave, categoria, descripcion, valor, fecha_modificacion)
-     VALUES ('politica_sla_global', 'servicios', 'Política institucional y objetivos de Acuerdos de Nivel de Servicio (SLA)', $1, NOW())
-     ON CONFLICT (clave) DO UPDATE SET
-       valor = EXCLUDED.valor,
-       fecha_modificacion = NOW()`,
-    [JSON.stringify(politicaSla)]
-  );
-
-  await query(
-    `INSERT INTO log_auditoria_sistema (
-      id_usuario, modulo, accion, descripcion, detalles, direccion_ip
-    ) VALUES ($1, $2, $3, $4, $5, $6)`,
+  await llamarProcedimiento(
+    "sp_auditoria_registrar",
     [
       contexto.idUsuario,
       "SERVICIOS_SLA",

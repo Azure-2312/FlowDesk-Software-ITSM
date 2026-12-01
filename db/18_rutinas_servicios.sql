@@ -1,0 +1,680 @@
+-- ============================================================================
+-- 18 · RUTINAS DE SERVICIOS, CATEGORÍAS, SLA Y SUPERVISIÓN
+-- ----------------------------------------------------------------------------
+-- El código ya no lleva consultas de estos módulos: lee con fn_ (FUNCTION) y
+-- escribe con sp_ (PROCEDURE). Los permisos por perfil y las validaciones de
+-- datos siguen en la aplicación.
+--
+-- Requiere 17 (nombres en español de los pasos). Idempotente, en una transacción.
+-- Ejecutar ANTES de publicar el código que lo usa.
+-- ============================================================================
+BEGIN;
+
+-- Permite volver a ejecutar el script aunque cambien los parámetros o columnas.
+DROP ROUTINE IF EXISTS fn_servicio_detalle, fn_servicio_listar, fn_servicio_fila, fn_servicio_pasos, fn_servicio_perfiles,
+  fn_servicio_audiencias, fn_servicio_siguiente_numero, fn_departamento_ti_activo, fn_categoria_activa,
+  fn_categoria_fila, fn_categoria_detalle, fn_categoria_servicios, fn_categoria_por_codigo, fn_categoria_por_nombre,
+  fn_categoria_dependencias, fn_sla_prioridades, fn_sla_motivos_espera, fn_sla_objetivos_problema,
+  fn_matriz_prioridades, fn_matriz_celdas, fn_supervision_indicadores, fn_supervision_tecnicos,
+  fn_supervision_alertas, fn_supervision_escalamientos, fn_supervision_incumplidos_por_servicio,
+  fn_supervision_incumplidos_por_tecnico, fn_supervision_incumplidos_total, fn_supervision_productividad,
+  fn_supervision_aprobaciones_tecnicas, fn_supervision_cambios_programables, fn_supervision_recursos,
+  fn_supervision_recurso, fn_supervision_problemas, fn_supervision_alcanza_problema, sp_auditoria_registrar,
+  sp_configuracion_guardar, sp_servicio_guardar_flujo, sp_servicio_guardar_perfiles, sp_servicio_crear,
+  sp_servicio_actualizar, sp_servicio_asignar_categoria, sp_categoria_cambiar_estado, sp_categoria_actualizar,
+  sp_categoria_eliminar, sp_sla_guardar_objetivos, sp_matriz_guardar_celdas, sp_equipo_recurso_crear,
+  sp_equipo_recurso_eliminar, sp_supervision_asignar_problema;
+
+-- ---------------------------------------------------------------------------
+-- 1. Catálogo de servicios
+-- ---------------------------------------------------------------------------
+
+CREATE FUNCTION fn_servicio_detalle(p_id_servicio INT)
+RETURNS TABLE (id_servicio integer, codigo_servicio character varying, id_tipo_ticket integer, tipo_nombre character varying,
+               tipo_codigo character varying, id_categoria integer, categoria_nombre character varying, nombre character varying,
+               descripcion_comercial text, entregable text, requiere_aprobacion boolean, sla_horas_resolucion integer,
+               sla_horas_respuesta integer, costo_referencial numeric, icono character varying, esquema_formulario jsonb,
+               id_departamento_resolutor integer, reglas_escalamiento jsonb, estado_registro boolean, motivo_inactivacion text,
+               fecha_inactivacion timestamp with time zone, usuario_inactivacion integer, usuario_inactivacion_nombre text)
+LANGUAGE sql STABLE AS $$
+  SELECT s.id_servicio, s.codigo_servicio, s.id_tipo_ticket, tt.nombre AS tipo_nombre, tt.codigo AS tipo_codigo,
+         s.id_categoria, cat.nombre AS categoria_nombre, s.nombre, s.descripcion_comercial, s.entregable, s.requiere_aprobacion,
+         s.sla_horas_resolucion, s.sla_horas_respuesta, s.costo_referencial, s.icono, s.esquema_formulario,
+         s.id_departamento_resolutor, s.reglas_escalamiento, s.estado_registro, s.motivo_inactivacion,
+         s.fecha_inactivacion, s.usuario_inactivacion,
+         CONCAT(u_inact.nombres, ' ', u_inact.apellido_paterno) AS usuario_inactivacion_nombre
+    FROM servicio_catalogo s
+    INNER JOIN tipo_ticket tt ON tt.id_tipo_ticket = s.id_tipo_ticket
+    INNER JOIN categoria_ticket cat ON cat.id_categoria = s.id_categoria
+    LEFT JOIN usuario u_inact ON u_inact.id_usuario = s.usuario_inactivacion
+   WHERE s.id_servicio = p_id_servicio;
+$$;
+
+CREATE FUNCTION fn_servicio_listar(p_estado VARCHAR, p_id_tipo INT, p_id_categoria INT, p_sin_categoria BOOLEAN, p_buscar VARCHAR)
+RETURNS TABLE (id_servicio integer, codigo_servicio character varying, id_tipo_ticket integer, tipo_nombre character varying,
+               tipo_codigo character varying, id_categoria integer, categoria_nombre character varying, nombre character varying,
+               descripcion_comercial text, entregable text, requiere_aprobacion boolean, sla_horas_resolucion integer,
+               sla_horas_respuesta integer, costo_referencial numeric, icono character varying, esquema_formulario jsonb,
+               id_departamento_resolutor integer, reglas_escalamiento jsonb, estado_registro boolean, motivo_inactivacion text,
+               fecha_inactivacion timestamp with time zone, usuario_inactivacion integer, usuario_inactivacion_nombre text)
+LANGUAGE sql STABLE AS $$
+  SELECT s.id_servicio, s.codigo_servicio, s.id_tipo_ticket, tt.nombre AS tipo_nombre, tt.codigo AS tipo_codigo,
+         s.id_categoria, cat.nombre AS categoria_nombre, s.nombre, s.descripcion_comercial, s.entregable, s.requiere_aprobacion,
+         s.sla_horas_resolucion, s.sla_horas_respuesta, s.costo_referencial, s.icono, s.esquema_formulario,
+         s.id_departamento_resolutor, s.reglas_escalamiento, s.estado_registro, s.motivo_inactivacion,
+         s.fecha_inactivacion, s.usuario_inactivacion,
+         CONCAT(u_inact.nombres, ' ', u_inact.apellido_paterno) AS usuario_inactivacion_nombre
+    FROM servicio_catalogo s
+    INNER JOIN tipo_ticket tt ON tt.id_tipo_ticket = s.id_tipo_ticket
+    LEFT JOIN categoria_ticket cat ON cat.id_categoria = s.id_categoria
+    LEFT JOIN usuario u_inact ON u_inact.id_usuario = s.usuario_inactivacion
+   WHERE CASE p_estado WHEN 'inactivos' THEN s.estado_registro = false WHEN 'todos' THEN true ELSE s.estado_registro = true END
+     AND (p_id_tipo IS NULL OR s.id_tipo_ticket = p_id_tipo)
+     AND (NOT p_sin_categoria OR s.id_categoria IS NULL)
+     AND (p_id_categoria IS NULL OR s.id_categoria = p_id_categoria)
+     AND (p_buscar IS NULL OR s.nombre ILIKE p_buscar OR s.codigo_servicio ILIKE p_buscar OR s.descripcion_comercial ILIKE p_buscar)
+   ORDER BY s.id_tipo_ticket ASC, s.id_servicio ASC;
+$$;
+
+CREATE FUNCTION fn_servicio_fila(p_id_servicio INT)
+RETURNS SETOF servicio_catalogo
+LANGUAGE sql STABLE AS $$
+  SELECT s.* FROM servicio_catalogo s WHERE s.id_servicio = p_id_servicio;
+$$;
+
+CREATE FUNCTION fn_servicio_pasos(p_id_servicio INT)
+RETURNS TABLE (id_paso integer, id_servicio integer, orden smallint, codigo_paso character varying, nombre_paso character varying,
+               rol_ejecutor character varying, es_compuerta_aprobacion boolean, pausa_sla boolean, estado_registro boolean)
+LANGUAGE sql STABLE AS $$
+  SELECT p.id_paso, p.id_servicio, p.orden, p.codigo_paso, p.nombre_paso, p.rol_ejecutor,
+         p.es_compuerta_aprobacion, p.pausa_sla, p.estado_registro
+    FROM servicio_flujo_paso p
+   WHERE p.estado_registro = true AND (p_id_servicio IS NULL OR p.id_servicio = p_id_servicio)
+   ORDER BY p.id_servicio, p.orden ASC;
+$$;
+
+CREATE FUNCTION fn_servicio_perfiles(p_id_servicio INT)
+RETURNS TABLE (id_perfil integer)
+LANGUAGE sql STABLE AS $$
+  SELECT sp.id_perfil FROM servicio_catalogo_perfiles sp WHERE sp.id_servicio = p_id_servicio ORDER BY sp.id_perfil;
+$$;
+
+CREATE FUNCTION fn_servicio_audiencias(p_ids_servicios INT[])
+RETURNS TABLE (id_servicio integer, perfiles_habilitados integer[])
+LANGUAGE sql STABLE AS $$
+  SELECT sp.id_servicio, array_agg(sp.id_perfil ORDER BY sp.id_perfil)::int[] AS perfiles_habilitados
+    FROM servicio_catalogo_perfiles sp WHERE sp.id_servicio = ANY (p_ids_servicios) GROUP BY sp.id_servicio;
+$$;
+
+CREATE FUNCTION fn_servicio_siguiente_numero(p_id_tipo INT, p_id_categoria INT, p_id_servicio_excluir INT)
+RETURNS TABLE (siguiente integer)
+LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(MAX(substring(s.codigo_servicio from '([0-9]+)$')::int), 0) + 1 AS siguiente
+    FROM servicio_catalogo s
+   WHERE s.id_tipo_ticket = p_id_tipo
+     AND s.id_categoria IS NOT DISTINCT FROM p_id_categoria
+     AND (p_id_servicio_excluir IS NULL OR s.id_servicio <> p_id_servicio_excluir)
+     AND s.codigo_servicio ~ '[0-9]+$';
+$$;
+
+CREATE FUNCTION fn_departamento_ti_activo(p_id_departamento INT)
+RETURNS TABLE (existe boolean)
+LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM departamento_ti d WHERE d.id_departamento = p_id_departamento AND d.estado_registro = true) AS existe;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 2. Categorías
+-- ---------------------------------------------------------------------------
+
+CREATE FUNCTION fn_categoria_activa(p_id_categoria INT)
+RETURNS TABLE (id_tipo_ticket integer, codigo_corto character varying, sla_default_respuesta integer, sla_default_resolucion integer)
+LANGUAGE sql STABLE AS $$
+  SELECT c.id_tipo_ticket, c.codigo_corto, c.sla_default_respuesta, c.sla_default_resolucion
+    FROM categoria_ticket c WHERE c.id_categoria = p_id_categoria AND c.estado_registro = true;
+$$;
+
+CREATE FUNCTION fn_categoria_fila(p_id_categoria INT)
+RETURNS SETOF categoria_ticket
+LANGUAGE sql STABLE AS $$
+  SELECT c.* FROM categoria_ticket c WHERE c.id_categoria = p_id_categoria;
+$$;
+
+CREATE FUNCTION fn_categoria_detalle(p_id_categoria INT)
+RETURNS TABLE (id_categoria integer, id_tipo_ticket integer, nombre character varying, descripcion character varying,
+               estado_registro boolean, id_padre integer, codigo_corto character varying, sla_default_respuesta integer,
+               sla_default_resolucion integer, tipo_nombre character varying, tipo_codigo character varying,
+               categoria_padre_nombre character varying, total_servicios integer, total_tickets integer)
+LANGUAGE sql STABLE AS $$
+  SELECT c.*, tt.nombre AS tipo_nombre, tt.codigo AS tipo_codigo, cp.nombre AS categoria_padre_nombre,
+         COUNT(DISTINCT s.id_servicio)::int AS total_servicios,
+         COUNT(DISTINCT t.id_ticket)::int AS total_tickets
+    FROM categoria_ticket c
+    INNER JOIN tipo_ticket tt ON tt.id_tipo_ticket = c.id_tipo_ticket
+    LEFT JOIN categoria_ticket cp ON cp.id_categoria = c.id_padre
+    LEFT JOIN servicio_catalogo s ON s.id_categoria = c.id_categoria
+    LEFT JOIN ticket t ON t.id_categoria = c.id_categoria
+   WHERE c.id_categoria = p_id_categoria
+   GROUP BY c.id_categoria, tt.nombre, tt.codigo, cp.nombre;
+$$;
+
+CREATE FUNCTION fn_categoria_servicios(p_id_categoria INT)
+RETURNS TABLE (id_servicio integer, codigo_servicio character varying, nombre character varying, entregable text,
+               sla_horas_resolucion integer, estado_registro boolean)
+LANGUAGE sql STABLE AS $$
+  SELECT s.id_servicio, s.codigo_servicio, s.nombre, s.entregable, s.sla_horas_resolucion, s.estado_registro
+    FROM servicio_catalogo s WHERE s.id_categoria = p_id_categoria ORDER BY s.nombre ASC;
+$$;
+
+CREATE FUNCTION fn_categoria_por_codigo(p_id_tipo INT, p_codigo VARCHAR, p_id_excluir INT)
+RETURNS TABLE (id_categoria integer)
+LANGUAGE sql STABLE AS $$
+  SELECT c.id_categoria FROM categoria_ticket c
+   WHERE c.id_tipo_ticket = p_id_tipo AND c.codigo_corto = p_codigo AND c.id_categoria <> p_id_excluir;
+$$;
+
+CREATE FUNCTION fn_categoria_por_nombre(p_id_tipo INT, p_nombre VARCHAR, p_id_excluir INT)
+RETURNS TABLE (id_categoria integer)
+LANGUAGE sql STABLE AS $$
+  SELECT c.id_categoria FROM categoria_ticket c
+   WHERE c.id_tipo_ticket = p_id_tipo AND LOWER(c.nombre) = LOWER(p_nombre) AND c.id_categoria <> p_id_excluir;
+$$;
+
+CREATE FUNCTION fn_categoria_dependencias(p_id_categoria INT)
+RETURNS TABLE (servicios integer, tickets integer)
+LANGUAGE sql STABLE AS $$
+  SELECT (SELECT COUNT(*)::int FROM servicio_catalogo s WHERE s.id_categoria = p_id_categoria) AS servicios,
+         (SELECT COUNT(*)::int FROM ticket t WHERE t.id_categoria = p_id_categoria) AS tickets;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 3. Objetivos de SLA y matriz de prioridad
+-- ---------------------------------------------------------------------------
+
+CREATE FUNCTION fn_sla_prioridades()
+RETURNS TABLE (id_prioridad integer, codigo character varying, nombre character varying, nivel smallint, tiempo_primera_respuesta_hrs integer,
+               tiempo_resolucion_horas integer, color character varying, estado_registro boolean)
+LANGUAGE sql STABLE AS $$
+  SELECT id_prioridad, codigo, nombre, nivel, tiempo_primera_respuesta_hrs, tiempo_resolucion_horas, color, estado_registro
+    FROM prioridad_ticket WHERE estado_registro = true ORDER BY nivel ASC;
+$$;
+
+CREATE FUNCTION fn_sla_motivos_espera()
+RETURNS TABLE (id_motivo_espera integer, nombre character varying, descripcion character varying, estado_registro boolean)
+LANGUAGE sql STABLE AS $$
+  SELECT id_motivo_espera, nombre, descripcion, estado_registro FROM motivo_espera_ticket
+   WHERE estado_registro = true ORDER BY id_motivo_espera ASC;
+$$;
+
+CREATE FUNCTION fn_sla_objetivos_problema()
+RETURNS TABLE (id_objetivo integer, id_prioridad integer, prioridad_codigo character varying, prioridad_nombre character varying,
+               prioridad_color character varying, primera_respuesta_horas integer, diagnostico_horas integer,
+               resolucion_total_horas integer, descripcion_operativa text)
+LANGUAGE sql STABLE AS $$
+  SELECT pot.id_objetivo, pot.id_prioridad, pt.codigo AS prioridad_codigo, pt.nombre AS prioridad_nombre, pt.color AS prioridad_color,
+         pot.primera_respuesta_horas, pot.diagnostico_horas, pot.resolucion_total_horas, pot.descripcion_operativa
+    FROM problema_objetivo_tiempo pot
+    JOIN prioridad_ticket pt ON pt.id_prioridad = pot.id_prioridad
+   ORDER BY pt.nivel ASC;
+$$;
+
+CREATE FUNCTION fn_matriz_prioridades()
+RETURNS TABLE (id_prioridad integer, codigo character varying, nombre character varying, nivel smallint, color character varying,
+               tiempo_resolucion_horas integer)
+LANGUAGE sql STABLE AS $$
+  SELECT id_prioridad, codigo, nombre, nivel, color, tiempo_resolucion_horas FROM prioridad_ticket WHERE estado_registro = true ORDER BY nivel ASC;
+$$;
+
+CREATE FUNCTION fn_matriz_celdas(p_entidad VARCHAR)
+RETURNS SETOF matriz_prioridad_institucional
+LANGUAGE sql STABLE AS $$
+  SELECT m.* FROM matriz_prioridad_institucional m WHERE m.entidad = p_entidad ORDER BY m.nivel_impacto DESC, m.nivel_urgencia DESC;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 4. Supervisión
+-- ---------------------------------------------------------------------------
+
+CREATE FUNCTION fn_supervision_indicadores(p_id_supervisor INT)
+RETURNS TABLE (abiertos integer, sin_asignar integer, vencidos integer, por_vencer integer, csat_promedio numeric)
+LANGUAGE sql STABLE AS $$
+  SELECT COUNT(*) FILTER (WHERE (t.id_estado IN (1, 2, 3, 4)))::int AS abiertos,
+         COUNT(*) FILTER (WHERE (t.id_estado IN (1, 2, 3, 4)) AND t.id_usuario_asignado IS NULL AND NOT EXISTS (SELECT 1 FROM ticket_solicitud ts_ap WHERE ts_ap.id_ticket = t.id_ticket
+               AND ts_ap.estado_aprobacion IN ('PENDIENTE_APROBACION', 'RECHAZADO')))::int AS sin_asignar,
+         COUNT(*) FILTER (WHERE ((t.id_estado IN (1, 2, 3, 4)) AND NOT EXISTS (SELECT 1 FROM ticket_solicitud ts_ap WHERE ts_ap.id_ticket = t.id_ticket
+               AND ts_ap.estado_aprobacion IN ('PENDIENTE_APROBACION', 'RECHAZADO'))
+             AND (t.fecha_limite_sla + CASE WHEN t.id_estado = 4 AND t.fecha_ultima_pausa IS NOT NULL
+               THEN now() - t.fecha_ultima_pausa ELSE interval '0' END) < now()))::int AS vencidos,
+         COUNT(*) FILTER (WHERE (t.id_estado IN (1, 2, 3, 4)) AND NOT EXISTS (SELECT 1 FROM ticket_solicitud ts_ap WHERE ts_ap.id_ticket = t.id_ticket
+               AND ts_ap.estado_aprobacion IN ('PENDIENTE_APROBACION', 'RECHAZADO'))
+                            AND (t.fecha_limite_sla + CASE WHEN t.id_estado = 4 AND t.fecha_ultima_pausa IS NOT NULL
+               THEN now() - t.fecha_ultima_pausa ELSE interval '0' END) BETWEEN now() AND now() + interval '4 hours')::int AS por_vencer,
+         ROUND(AVG(t.calificacion_csat)::numeric, 2) AS csat_promedio
+    FROM ticket t
+   WHERE t.estado_registro = true AND t.id_departamento IN (SELECT d.id_departamento FROM departamento_ti d WHERE d.id_supervisor = p_id_supervisor AND d.estado_registro = true);
+$$;
+
+CREATE FUNCTION fn_supervision_tecnicos(p_id_supervisor INT)
+RETURNS TABLE (id_usuario integer, nombre text, asignados_abiertos integer, vencidos integer)
+LANGUAGE sql STABLE AS $$
+  SELECT u.id_usuario, CONCAT(u.nombres, ' ', u.apellido_paterno) AS nombre,
+         COUNT(t.id_ticket) FILTER (WHERE (t.id_estado IN (1, 2, 3, 4)))::int AS asignados_abiertos,
+         COUNT(t.id_ticket) FILTER (WHERE ((t.id_estado IN (1, 2, 3, 4)) AND NOT EXISTS (SELECT 1 FROM ticket_solicitud ts_ap WHERE ts_ap.id_ticket = t.id_ticket
+               AND ts_ap.estado_aprobacion IN ('PENDIENTE_APROBACION', 'RECHAZADO'))
+             AND (t.fecha_limite_sla + CASE WHEN t.id_estado = 4 AND t.fecha_ultima_pausa IS NOT NULL
+               THEN now() - t.fecha_ultima_pausa ELSE interval '0' END) < now()))::int AS vencidos
+    FROM usuario u
+    LEFT JOIN ticket t ON t.id_usuario_asignado = u.id_usuario AND t.estado_registro = true
+   WHERE u.id_departamento IN (SELECT d.id_departamento FROM departamento_ti d WHERE d.id_supervisor = p_id_supervisor AND d.estado_registro = true) AND u.estado_registro = true
+   GROUP BY u.id_usuario, u.nombres, u.apellido_paterno
+   ORDER BY asignados_abiertos DESC;
+$$;
+
+CREATE FUNCTION fn_supervision_alertas(p_id_supervisor INT)
+RETURNS TABLE (incidentes_mayores integer, p1p2_sin_asignar integer)
+LANGUAGE sql STABLE AS $$
+  SELECT (SELECT COUNT(*)::int FROM incidente_mayor im
+           WHERE im.estado IN ('ABIERTO', 'MITIGADO') AND im.estado_registro = true) AS incidentes_mayores,
+         (SELECT COUNT(*)::int FROM ticket t
+           WHERE t.estado_registro = true AND t.id_departamento IN (SELECT d.id_departamento FROM departamento_ti d WHERE d.id_supervisor = p_id_supervisor AND d.estado_registro = true)
+             AND (t.id_estado IN (1, 2, 3, 4)) AND NOT EXISTS (SELECT 1 FROM ticket_solicitud ts_ap WHERE ts_ap.id_ticket = t.id_ticket
+               AND ts_ap.estado_aprobacion IN ('PENDIENTE_APROBACION', 'RECHAZADO'))
+             AND t.id_usuario_asignado IS NULL AND t.id_prioridad IN (1, 2)) AS p1p2_sin_asignar;
+$$;
+
+CREATE FUNCTION fn_supervision_escalamientos(p_id_supervisor INT)
+RETURNS TABLE (id_ticket integer, codigo_ticket character varying, titulo character varying, id_estado integer,
+               estado_nombre character varying, id_prioridad integer, prioridad_nombre character varying, fecha_limite_sla timestamp with time zone,
+               riesgo text, asignado_nombre text)
+LANGUAGE sql STABLE AS $$
+  SELECT t.id_ticket, t.codigo_ticket, t.titulo, t.id_estado, et.nombre AS estado_nombre,
+         t.id_prioridad, pt.nombre AS prioridad_nombre,
+         (t.fecha_limite_sla + CASE WHEN t.id_estado = 4 AND t.fecha_ultima_pausa IS NOT NULL
+               THEN now() - t.fecha_ultima_pausa ELSE interval '0' END) AS fecha_limite_sla,
+         CASE WHEN (t.fecha_limite_sla + CASE WHEN t.id_estado = 4 AND t.fecha_ultima_pausa IS NOT NULL
+               THEN now() - t.fecha_ultima_pausa ELSE interval '0' END) < now() THEN 'VENCIDO' ELSE 'EN_RIESGO' END AS riesgo,
+         CONCAT(ua.nombres, ' ', ua.apellido_paterno) AS asignado_nombre
+    FROM ticket t
+    LEFT JOIN estado_ticket et ON et.id_estado = t.id_estado
+    LEFT JOIN prioridad_ticket pt ON pt.id_prioridad = t.id_prioridad
+    LEFT JOIN usuario ua ON ua.id_usuario = t.id_usuario_asignado
+   WHERE t.estado_registro = true AND t.id_departamento IN (SELECT d.id_departamento FROM departamento_ti d WHERE d.id_supervisor = p_id_supervisor AND d.estado_registro = true)
+     AND (t.id_estado IN (1, 2, 3, 4)) AND NOT EXISTS (SELECT 1 FROM ticket_solicitud ts_ap WHERE ts_ap.id_ticket = t.id_ticket
+               AND ts_ap.estado_aprobacion IN ('PENDIENTE_APROBACION', 'RECHAZADO'))
+     AND (t.fecha_limite_sla + CASE WHEN t.id_estado = 4 AND t.fecha_ultima_pausa IS NOT NULL
+               THEN now() - t.fecha_ultima_pausa ELSE interval '0' END) <= now() + interval '4 hours'
+   ORDER BY fecha_limite_sla ASC;
+$$;
+
+CREATE FUNCTION fn_supervision_incumplidos_por_servicio(p_id_supervisor INT)
+RETURNS TABLE (servicio character varying, vencidos integer)
+LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(s.nombre, 'Sin servicio') AS servicio, COUNT(*)::int AS vencidos
+    FROM ticket t
+    LEFT JOIN servicio_catalogo s ON s.id_servicio = t.id_servicio
+   WHERE t.estado_registro = true AND t.id_departamento IN (SELECT d.id_departamento FROM departamento_ti d WHERE d.id_supervisor = p_id_supervisor AND d.estado_registro = true)
+     AND (t.sla_cumplido = false OR ((t.id_estado IN (1, 2, 3, 4)) AND NOT EXISTS (SELECT 1 FROM ticket_solicitud ts_ap WHERE ts_ap.id_ticket = t.id_ticket
+               AND ts_ap.estado_aprobacion IN ('PENDIENTE_APROBACION', 'RECHAZADO'))
+             AND (t.fecha_limite_sla + CASE WHEN t.id_estado = 4 AND t.fecha_ultima_pausa IS NOT NULL
+               THEN now() - t.fecha_ultima_pausa ELSE interval '0' END) < now()))
+   GROUP BY s.nombre
+   ORDER BY vencidos DESC;
+$$;
+
+CREATE FUNCTION fn_supervision_incumplidos_por_tecnico(p_id_supervisor INT)
+RETURNS TABLE (tecnico text, vencidos integer, aun_abiertos integer)
+LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(CONCAT(u.nombres, ' ', u.apellido_paterno), 'Sin asignar') AS tecnico,
+         COUNT(*)::int AS vencidos,
+         COUNT(*) FILTER (WHERE (t.id_estado IN (1, 2, 3, 4)))::int AS aun_abiertos
+    FROM ticket t
+    LEFT JOIN usuario u ON u.id_usuario = t.id_usuario_asignado
+   WHERE t.estado_registro = true AND t.id_departamento IN (SELECT d.id_departamento FROM departamento_ti d WHERE d.id_supervisor = p_id_supervisor AND d.estado_registro = true)
+     AND (t.sla_cumplido = false OR ((t.id_estado IN (1, 2, 3, 4)) AND NOT EXISTS (SELECT 1 FROM ticket_solicitud ts_ap WHERE ts_ap.id_ticket = t.id_ticket
+               AND ts_ap.estado_aprobacion IN ('PENDIENTE_APROBACION', 'RECHAZADO'))
+             AND (t.fecha_limite_sla + CASE WHEN t.id_estado = 4 AND t.fecha_ultima_pausa IS NOT NULL
+               THEN now() - t.fecha_ultima_pausa ELSE interval '0' END) < now()))
+   GROUP BY u.id_usuario, u.nombres, u.apellido_paterno
+   ORDER BY vencidos DESC;
+$$;
+
+CREATE FUNCTION fn_supervision_incumplidos_total(p_id_supervisor INT)
+RETURNS TABLE (vencidos integer)
+LANGUAGE sql STABLE AS $$
+  SELECT COUNT(*)::int AS vencidos FROM ticket t
+   WHERE t.estado_registro = true AND t.id_departamento IN (SELECT d.id_departamento FROM departamento_ti d WHERE d.id_supervisor = p_id_supervisor AND d.estado_registro = true) AND (t.sla_cumplido = false OR ((t.id_estado IN (1, 2, 3, 4)) AND NOT EXISTS (SELECT 1 FROM ticket_solicitud ts_ap WHERE ts_ap.id_ticket = t.id_ticket
+               AND ts_ap.estado_aprobacion IN ('PENDIENTE_APROBACION', 'RECHAZADO'))
+             AND (t.fecha_limite_sla + CASE WHEN t.id_estado = 4 AND t.fecha_ultima_pausa IS NOT NULL
+               THEN now() - t.fecha_ultima_pausa ELSE interval '0' END) < now()));
+$$;
+
+CREATE FUNCTION fn_supervision_productividad(p_id_supervisor INT)
+RETURNS TABLE (id_usuario integer, tecnico text, resueltos integer, horas_promedio numeric, csat_promedio numeric,
+               sla_incumplidos integer)
+LANGUAGE sql STABLE AS $$
+  SELECT u.id_usuario, CONCAT(u.nombres, ' ', u.apellido_paterno) AS tecnico,
+         COUNT(t.id_ticket) FILTER (WHERE t.fecha_resolucion IS NOT NULL)::int AS resueltos,
+         ROUND(AVG(EXTRACT(EPOCH FROM (t.fecha_resolucion - t.fecha_creacion)) / 3600)::numeric, 1) AS horas_promedio,
+         ROUND(AVG(t.calificacion_csat)::numeric, 2) AS csat_promedio,
+         COUNT(t.id_ticket) FILTER (WHERE t.sla_cumplido = false)::int AS sla_incumplidos
+    FROM usuario u
+    LEFT JOIN ticket t ON t.id_usuario_asignado = u.id_usuario AND t.estado_registro = true
+   WHERE u.id_departamento IN (SELECT d.id_departamento FROM departamento_ti d WHERE d.id_supervisor = p_id_supervisor AND d.estado_registro = true) AND u.estado_registro = true
+   GROUP BY u.id_usuario, u.nombres, u.apellido_paterno
+   ORDER BY resueltos DESC;
+$$;
+
+CREATE FUNCTION fn_supervision_aprobaciones_tecnicas(p_id_supervisor INT)
+RETURNS TABLE (id_cambio integer, codigo_cambio character varying, titulo character varying, tipo_cambio character varying,
+               id_estado integer, ventana_inicio timestamp with time zone, ventana_fin timestamp with time zone,
+               justificacion text, solicitante_nombre text, fecha_creacion timestamp with time zone)
+LANGUAGE sql STABLE AS $$
+  SELECT c.id_cambio, c.codigo_cambio, c.titulo, c.tipo_cambio, c.id_estado, c.ventana_inicio, c.ventana_fin, c.justificacion,
+         CONCAT(us.nombres, ' ', us.apellido_paterno) AS solicitante_nombre, c.fecha_creacion
+    FROM cambio c
+    LEFT JOIN usuario us ON us.id_usuario = c.id_usuario_solicitante
+   WHERE c.estado_registro = true AND c.id_usuario_solicitante IN (SELECT u.id_usuario FROM usuario u WHERE u.id_departamento IN (SELECT d.id_departamento FROM departamento_ti d WHERE d.id_supervisor = p_id_supervisor AND d.estado_registro = true)) AND c.id_estado = 2
+     AND NOT (COALESCE(c.campos_adicionales, '{}'::jsonb) ? 'aprobacion_tecnica')
+   ORDER BY c.fecha_creacion ASC;
+$$;
+
+CREATE FUNCTION fn_supervision_cambios_programables(p_id_supervisor INT)
+RETURNS TABLE (id_cambio integer, codigo_cambio character varying, titulo character varying, tipo_cambio character varying,
+               id_estado integer, estado_nombre text, ventana_inicio timestamp with time zone, ventana_fin timestamp with time zone,
+               solicitante_nombre text)
+LANGUAGE sql STABLE AS $$
+  SELECT c.id_cambio, c.codigo_cambio, c.titulo, c.tipo_cambio, c.id_estado,
+         CASE c.id_estado WHEN 3 THEN 'Aprobado' WHEN 4 THEN 'En Planificación' ELSE 'Programado' END AS estado_nombre,
+         c.ventana_inicio, c.ventana_fin,
+         CONCAT(us.nombres, ' ', us.apellido_paterno) AS solicitante_nombre
+    FROM cambio c
+    LEFT JOIN usuario us ON us.id_usuario = c.id_usuario_solicitante
+   WHERE c.estado_registro = true AND c.id_usuario_solicitante IN (SELECT u.id_usuario FROM usuario u WHERE u.id_departamento IN (SELECT d.id_departamento FROM departamento_ti d WHERE d.id_supervisor = p_id_supervisor AND d.estado_registro = true)) AND c.id_estado IN (3, 4)
+   ORDER BY c.ventana_inicio ASC;
+$$;
+
+CREATE FUNCTION fn_supervision_recursos(p_id_supervisor INT, p_tipo VARCHAR)
+RETURNS TABLE (id_recurso integer, tipo character varying, nombre character varying, contenido jsonb, fecha_creacion timestamp with time zone,
+               creador_nombre text)
+LANGUAGE sql STABLE AS $$
+  SELECT r.id_recurso, r.tipo, r.nombre, r.contenido, r.fecha_creacion,
+         CONCAT(u.nombres, ' ', u.apellido_paterno) AS creador_nombre
+    FROM equipo_recurso_compartido r
+    LEFT JOIN usuario u ON u.id_usuario = r.id_usuario_creacion
+   WHERE r.estado_registro = true
+     AND (r.id_departamento IN (SELECT d.id_departamento FROM departamento_ti d WHERE d.id_supervisor = p_id_supervisor AND d.estado_registro = true) OR r.id_departamento IS NULL)
+     AND (p_tipo IS NULL OR r.tipo = p_tipo)
+   ORDER BY r.tipo, r.nombre;
+$$;
+
+CREATE FUNCTION fn_supervision_recurso(p_id_recurso INT)
+RETURNS TABLE (id_recurso integer, tipo character varying, nombre character varying, contenido jsonb, fecha_creacion timestamp with time zone)
+LANGUAGE sql STABLE AS $$
+  SELECT r.id_recurso, r.tipo, r.nombre, r.contenido, r.fecha_creacion FROM equipo_recurso_compartido r WHERE r.id_recurso = p_id_recurso;
+$$;
+
+CREATE FUNCTION fn_supervision_problemas(p_id_supervisor INT)
+RETURNS TABLE (id_problema integer, codigo_problema character varying, titulo character varying, id_estado integer,
+               prioridad_nombre character varying, fecha_creacion timestamp with time zone, asignado_nombre text)
+LANGUAGE sql STABLE AS $$
+  SELECT p.id_problema, p.codigo_problema, p.titulo, p.id_estado, pt.nombre AS prioridad_nombre, p.fecha_creacion,
+         CONCAT(u.nombres, ' ', u.apellido_paterno) AS asignado_nombre
+    FROM problema p
+    LEFT JOIN prioridad_ticket pt ON pt.id_prioridad = p.id_prioridad
+    LEFT JOIN usuario u ON u.id_usuario = p.id_usuario_asignado
+   WHERE p.estado_registro = true AND p.id_departamento IN (SELECT d.id_departamento FROM departamento_ti d WHERE d.id_supervisor = p_id_supervisor AND d.estado_registro = true)
+   ORDER BY (p.id_usuario_asignado IS NULL) DESC, p.fecha_creacion ASC;
+$$;
+
+CREATE FUNCTION fn_supervision_alcanza_problema(p_id_problema INT, p_id_supervisor INT)
+RETURNS TABLE (existe boolean)
+LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM problema p
+          WHERE p.id_problema = p_id_problema AND p.estado_registro = true AND p.id_departamento IN (SELECT d.id_departamento FROM departamento_ti d WHERE d.id_supervisor = p_id_supervisor AND d.estado_registro = true)) AS existe;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 5. Escritura
+-- ---------------------------------------------------------------------------
+
+-- Generales: los usan varios módulos.
+CREATE PROCEDURE sp_auditoria_registrar(p_id_usuario INT, p_modulo VARCHAR, p_accion VARCHAR, p_descripcion TEXT, p_detalles JSONB, p_ip VARCHAR)
+LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO log_auditoria_sistema (id_usuario, modulo, accion, descripcion, detalles, direccion_ip)
+  VALUES (p_id_usuario, p_modulo, p_accion, p_descripcion, p_detalles, p_ip);
+END $$;
+
+-- Si no se indica usuario, conserva el último que la modificó.
+CREATE PROCEDURE sp_configuracion_guardar(p_clave VARCHAR, p_categoria VARCHAR, p_descripcion VARCHAR, p_valor JSONB, p_id_usuario INT)
+LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO configuracion_sistema AS c (clave, categoria, descripcion, valor, usuario_modificacion, fecha_modificacion)
+  VALUES (p_clave, p_categoria, p_descripcion, p_valor, p_id_usuario, now())
+  ON CONFLICT (clave) DO UPDATE
+     SET valor = EXCLUDED.valor,
+         usuario_modificacion = COALESCE(EXCLUDED.usuario_modificacion, c.usuario_modificacion),
+         fecha_modificacion = now();
+END $$;
+
+-- Reemplaza todos los pasos del servicio: si uno falla, quedan los anteriores.
+CREATE PROCEDURE sp_servicio_guardar_flujo(p_id_servicio INT, p_pasos JSONB)
+LANGUAGE plpgsql AS $$
+BEGIN
+  DELETE FROM servicio_flujo_paso WHERE id_servicio = p_id_servicio;
+  INSERT INTO servicio_flujo_paso (id_servicio, orden, codigo_paso, nombre_paso, rol_ejecutor, es_compuerta_aprobacion, pausa_sla, estado_registro)
+  SELECT p_id_servicio, x.orden, x.codigo_paso, x.nombre_paso, x.rol_ejecutor, x.es_compuerta_aprobacion, x.pausa_sla, true
+    FROM jsonb_to_recordset(p_pasos) AS x(orden SMALLINT, codigo_paso VARCHAR, nombre_paso VARCHAR, rol_ejecutor VARCHAR,
+         es_compuerta_aprobacion BOOLEAN, pausa_sla BOOLEAN)
+   ORDER BY x.orden;
+END $$;
+
+CREATE PROCEDURE sp_servicio_guardar_perfiles(p_id_servicio INT, p_perfiles INT[])
+LANGUAGE plpgsql AS $$
+BEGIN
+  DELETE FROM servicio_catalogo_perfiles WHERE id_servicio = p_id_servicio;
+  INSERT INTO servicio_catalogo_perfiles (id_servicio, id_perfil)
+  SELECT DISTINCT p_id_servicio, x FROM unnest(p_perfiles) AS x;
+END $$;
+
+-- Crea el servicio con su audiencia y sus pasos (los estándar si p_pasos es NULL).
+CREATE PROCEDURE sp_servicio_crear(
+  p_codigo VARCHAR, p_id_tipo INT, p_id_categoria INT, p_nombre VARCHAR, p_descripcion TEXT, p_entregable TEXT,
+  p_requiere_aprobacion BOOLEAN, p_sla_resolucion INT, p_sla_respuesta INT, p_costo NUMERIC, p_icono VARCHAR,
+  p_esquema JSONB, p_id_departamento_resolutor INT, p_reglas_escalamiento JSONB, p_perfiles INT[], p_pasos JSONB,
+  OUT id_servicio INT)
+LANGUAGE plpgsql AS $$
+DECLARE v_pasos JSONB := p_pasos;
+BEGIN
+  INSERT INTO servicio_catalogo AS s
+    (codigo_servicio, id_tipo_ticket, id_categoria, nombre, descripcion_comercial, entregable, requiere_aprobacion,
+     sla_horas_resolucion, sla_horas_respuesta, costo_referencial, icono, estado_registro,
+     esquema_formulario, id_departamento_resolutor, reglas_escalamiento)
+  VALUES (p_codigo, p_id_tipo, p_id_categoria, p_nombre, p_descripcion, p_entregable, p_requiere_aprobacion,
+          p_sla_resolucion, p_sla_respuesta, p_costo, p_icono, true,
+          p_esquema, p_id_departamento_resolutor, p_reglas_escalamiento)
+  RETURNING s.id_servicio INTO sp_servicio_crear.id_servicio;
+
+  CALL sp_servicio_guardar_perfiles(sp_servicio_crear.id_servicio, p_perfiles);
+
+  IF v_pasos IS NULL THEN
+    -- Pasos estándar ITIL 4; la aprobación solo si el servicio la exige.
+    SELECT jsonb_agg(jsonb_build_object('orden', n, 'codigo_paso', cod, 'nombre_paso', nom, 'rol_ejecutor', rol,
+                                        'es_compuerta_aprobacion', compuerta, 'pausa_sla', compuerta))
+      INTO v_pasos
+      FROM (SELECT row_number() OVER (ORDER BY o) AS n, cod, nom, rol, compuerta
+              FROM (VALUES (1, 'SOLICITADO', 'Registro de solicitud o reporte con detalle', 'SOLICITANTE', false),
+                           (2, 'PENDIENTE_APROBACION', 'Aprobación formal de Jefatura de Área', 'JEFE_APROBADOR', true),
+                           (3, 'ATENCION_TECNICA', 'Diagnóstico y ejecución técnica del servicio', 'SOPORTE_N2', false),
+                           (4, 'VERIFICACION_ENTREGA', 'Confirmación de conformidad por el usuario', 'SOLICITANTE', false)
+                   ) AS v(o, cod, nom, rol, compuerta)
+             WHERE o <> 2 OR p_requiere_aprobacion) e;
+  END IF;
+  CALL sp_servicio_guardar_flujo(sp_servicio_crear.id_servicio, v_pasos);
+END $$;
+
+-- p_perfiles NULL: no cambia la audiencia.
+CREATE PROCEDURE sp_servicio_actualizar(
+  p_id_servicio INT, p_nombre VARCHAR, p_descripcion TEXT, p_entregable TEXT, p_requiere_aprobacion BOOLEAN,
+  p_sla_resolucion INT, p_sla_respuesta INT, p_costo NUMERIC, p_id_categoria INT, p_id_tipo INT, p_codigo VARCHAR,
+  p_estado BOOLEAN, p_motivo_inactivacion TEXT, p_fecha_inactivacion TIMESTAMPTZ, p_usuario_inactivacion INT,
+  p_esquema JSONB, p_id_departamento_resolutor INT, p_reglas_escalamiento JSONB, p_perfiles INT[])
+LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE servicio_catalogo
+     SET nombre = p_nombre, descripcion_comercial = p_descripcion, entregable = p_entregable,
+         requiere_aprobacion = p_requiere_aprobacion, sla_horas_resolucion = p_sla_resolucion,
+         sla_horas_respuesta = p_sla_respuesta, costo_referencial = p_costo, id_categoria = p_id_categoria,
+         id_tipo_ticket = p_id_tipo, codigo_servicio = p_codigo, estado_registro = p_estado,
+         motivo_inactivacion = p_motivo_inactivacion, fecha_inactivacion = p_fecha_inactivacion,
+         usuario_inactivacion = p_usuario_inactivacion, esquema_formulario = p_esquema,
+         id_departamento_resolutor = p_id_departamento_resolutor, reglas_escalamiento = p_reglas_escalamiento
+   WHERE id_servicio = p_id_servicio;
+  IF p_perfiles IS NOT NULL THEN
+    CALL sp_servicio_guardar_perfiles(p_id_servicio, p_perfiles);
+  END IF;
+END $$;
+
+CREATE PROCEDURE sp_servicio_asignar_categoria(p_id_categoria INT, p_ids_servicios INT[])
+LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE servicio_catalogo SET id_categoria = p_id_categoria WHERE id_servicio = ANY (p_ids_servicios);
+END $$;
+
+CREATE PROCEDURE sp_categoria_cambiar_estado(p_id_categoria INT, p_estado BOOLEAN)
+LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE categoria_ticket SET estado_registro = p_estado WHERE id_categoria = p_id_categoria;
+END $$;
+
+CREATE PROCEDURE sp_categoria_actualizar(
+  p_id_categoria INT, p_nombre VARCHAR, p_codigo VARCHAR, p_descripcion VARCHAR, p_id_tipo INT,
+  p_sla_respuesta INT, p_sla_resolucion INT, p_id_padre INT, p_estado BOOLEAN)
+LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE categoria_ticket
+     SET nombre = p_nombre, codigo_corto = p_codigo, descripcion = p_descripcion, id_tipo_ticket = p_id_tipo,
+         sla_default_respuesta = p_sla_respuesta, sla_default_resolucion = p_sla_resolucion,
+         id_padre = p_id_padre, estado_registro = p_estado
+   WHERE id_categoria = p_id_categoria;
+END $$;
+
+CREATE PROCEDURE sp_categoria_eliminar(p_id_categoria INT)
+LANGUAGE plpgsql AS $$
+BEGIN
+  DELETE FROM categoria_ticket WHERE id_categoria = p_id_categoria;
+END $$;
+
+-- Guarda en una sola operación los tiempos por prioridad, los de problemas y la política.
+CREATE PROCEDURE sp_sla_guardar_objetivos(p_prioridades JSONB, p_objetivos JSONB, p_politica JSONB)
+LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE prioridad_ticket pt
+     SET tiempo_primera_respuesta_hrs = x.respuesta, tiempo_resolucion_horas = x.resolucion
+    FROM jsonb_to_recordset(p_prioridades) AS x(id_prioridad INT, respuesta INT, resolucion INT)
+   WHERE pt.id_prioridad = x.id_prioridad;
+
+  UPDATE problema_objetivo_tiempo o
+     SET primera_respuesta_horas = x.respuesta, diagnostico_horas = x.diagnostico,
+         resolucion_total_horas = x.resolucion, fecha_modificacion = now()
+    FROM jsonb_to_recordset(p_objetivos) AS x(id_prioridad INT, respuesta INT, diagnostico INT, resolucion INT)
+   WHERE o.id_prioridad = x.id_prioridad;
+
+  CALL sp_configuracion_guardar('politica_sla_global', 'servicios',
+       'Política institucional y objetivos de Acuerdos de Nivel de Servicio (SLA)', p_politica, NULL);
+END $$;
+
+CREATE PROCEDURE sp_matriz_guardar_celdas(p_entidad VARCHAR, p_celdas JSONB)
+LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO matriz_prioridad_institucional (entidad, nivel_impacto, nivel_urgencia, id_prioridad, fecha_modificacion)
+  -- Si una celda viene repetida, vale la última.
+  SELECT DISTINCT ON (1, 2, 3) p_entidad, (x.c->>'nivel_impacto')::int, (x.c->>'nivel_urgencia')::int, (x.c->>'id_prioridad')::int, now()
+    FROM jsonb_array_elements(p_celdas) WITH ORDINALITY AS x(c, n)
+   ORDER BY 1, 2, 3, x.n DESC
+  ON CONFLICT (entidad, nivel_impacto, nivel_urgencia) DO UPDATE
+     SET id_prioridad = EXCLUDED.id_prioridad, fecha_modificacion = now();
+END $$;
+
+CREATE PROCEDURE sp_equipo_recurso_crear(p_tipo VARCHAR, p_nombre VARCHAR, p_contenido JSONB, p_id_departamento INT, p_id_usuario INT, OUT id_recurso INT)
+LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO equipo_recurso_compartido AS r (tipo, nombre, contenido, id_departamento, id_usuario_creacion)
+  VALUES (p_tipo, p_nombre, p_contenido, p_id_departamento, p_id_usuario)
+  RETURNING r.id_recurso INTO sp_equipo_recurso_crear.id_recurso;
+END $$;
+
+-- id_recurso vuelve NULL si no existía o ya estaba eliminado.
+CREATE PROCEDURE sp_equipo_recurso_eliminar(p_id_recurso INT, OUT id_recurso INT)
+LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE equipo_recurso_compartido AS r SET estado_registro = false
+   WHERE r.id_recurso = p_id_recurso AND r.estado_registro = true
+  RETURNING r.id_recurso INTO sp_equipo_recurso_eliminar.id_recurso;
+END $$;
+
+CREATE PROCEDURE sp_supervision_asignar_problema(p_id_problema INT, p_id_asignado INT, p_id_usuario INT,
+  OUT id_problema INT, OUT codigo_problema VARCHAR, OUT id_usuario_asignado INT)
+LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE problema AS p
+     SET id_usuario_asignado = p_id_asignado, usuario_modificacion = p_id_usuario, fecha_modificacion = now()
+   WHERE p.id_problema = p_id_problema
+  RETURNING p.id_problema, p.codigo_problema, p.id_usuario_asignado
+       INTO sp_supervision_asignar_problema.id_problema, sp_supervision_asignar_problema.codigo_problema,
+            sp_supervision_asignar_problema.id_usuario_asignado;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 6. Solo la aplicación puede ejecutarlas (Supabase publica las funciones de
+--    "public" en su API REST para anon y authenticated: aquí se les quita).
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE r RECORD; rol TEXT;
+BEGIN
+  FOR r IN SELECT p.oid::regprocedure::text AS firma FROM pg_proc p
+            WHERE p.pronamespace = 'public'::regnamespace
+              AND (p.proname ~ '^sp_' OR p.proname = ANY (ARRAY['fn_servicio_detalle', 'fn_servicio_listar', 'fn_servicio_fila', 'fn_servicio_pasos', 'fn_servicio_perfiles',
+                'fn_servicio_audiencias', 'fn_servicio_siguiente_numero', 'fn_departamento_ti_activo', 'fn_categoria_activa',
+                'fn_categoria_fila', 'fn_categoria_detalle', 'fn_categoria_servicios', 'fn_categoria_por_codigo',
+                'fn_categoria_por_nombre', 'fn_categoria_dependencias', 'fn_sla_prioridades', 'fn_sla_motivos_espera',
+                'fn_sla_objetivos_problema', 'fn_matriz_prioridades', 'fn_matriz_celdas', 'fn_supervision_indicadores',
+                'fn_supervision_tecnicos', 'fn_supervision_alertas', 'fn_supervision_escalamientos', 'fn_supervision_incumplidos_por_servicio',
+                'fn_supervision_incumplidos_por_tecnico', 'fn_supervision_incumplidos_total', 'fn_supervision_productividad',
+                'fn_supervision_aprobaciones_tecnicas', 'fn_supervision_cambios_programables', 'fn_supervision_recursos',
+                'fn_supervision_recurso', 'fn_supervision_problemas', 'fn_supervision_alcanza_problema', 'sp_auditoria_registrar',
+                'sp_configuracion_guardar', 'sp_servicio_guardar_flujo', 'sp_servicio_guardar_perfiles', 'sp_servicio_crear',
+                'sp_servicio_actualizar', 'sp_servicio_asignar_categoria', 'sp_categoria_cambiar_estado', 'sp_categoria_actualizar',
+                'sp_categoria_eliminar', 'sp_sla_guardar_objetivos', 'sp_matriz_guardar_celdas', 'sp_equipo_recurso_crear',
+                'sp_equipo_recurso_eliminar', 'sp_supervision_asignar_problema']))
+  LOOP
+    EXECUTE format('REVOKE EXECUTE ON ROUTINE %s FROM PUBLIC', r.firma);
+    FOREACH rol IN ARRAY ARRAY['anon', 'authenticated'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = rol) THEN
+        EXECUTE format('REVOKE EXECUTE ON ROUTINE %s FROM %I', r.firma, rol);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;
+
+COMMIT;
+
+-- Comprobación: debe decir OK.
+SELECT 'Rutinas de servicios' AS parte,
+       CASE WHEN COUNT(*) FILTER (WHERE prokind = 'f') = 34 AND COUNT(*) FILTER (WHERE prokind = 'p') = 15 THEN 'OK' ELSE 'REVISAR' END AS resultado,
+       COUNT(*) FILTER (WHERE prokind = 'f') || ' de 34 funciones y ' || COUNT(*) FILTER (WHERE prokind = 'p') || ' de 15 procedimientos' AS detalle
+  FROM pg_proc
+ WHERE pronamespace = 'public'::regnamespace
+   AND proname = ANY (ARRAY['fn_servicio_detalle', 'fn_servicio_listar', 'fn_servicio_fila', 'fn_servicio_pasos', 'fn_servicio_perfiles',
+                'fn_servicio_audiencias', 'fn_servicio_siguiente_numero', 'fn_departamento_ti_activo', 'fn_categoria_activa',
+                'fn_categoria_fila', 'fn_categoria_detalle', 'fn_categoria_servicios', 'fn_categoria_por_codigo',
+                'fn_categoria_por_nombre', 'fn_categoria_dependencias', 'fn_sla_prioridades', 'fn_sla_motivos_espera',
+                'fn_sla_objetivos_problema', 'fn_matriz_prioridades', 'fn_matriz_celdas', 'fn_supervision_indicadores',
+                'fn_supervision_tecnicos', 'fn_supervision_alertas', 'fn_supervision_escalamientos', 'fn_supervision_incumplidos_por_servicio',
+                'fn_supervision_incumplidos_por_tecnico', 'fn_supervision_incumplidos_total', 'fn_supervision_productividad',
+                'fn_supervision_aprobaciones_tecnicas', 'fn_supervision_cambios_programables', 'fn_supervision_recursos',
+                'fn_supervision_recurso', 'fn_supervision_problemas', 'fn_supervision_alcanza_problema', 'sp_auditoria_registrar',
+                'sp_configuracion_guardar', 'sp_servicio_guardar_flujo', 'sp_servicio_guardar_perfiles', 'sp_servicio_crear',
+                'sp_servicio_actualizar', 'sp_servicio_asignar_categoria', 'sp_categoria_cambiar_estado', 'sp_categoria_actualizar',
+                'sp_categoria_eliminar', 'sp_sla_guardar_objetivos', 'sp_matriz_guardar_celdas', 'sp_equipo_recurso_crear',
+                'sp_equipo_recurso_eliminar', 'sp_supervision_asignar_problema']);

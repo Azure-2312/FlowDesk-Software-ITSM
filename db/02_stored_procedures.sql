@@ -140,7 +140,7 @@ BEGIN
         IF p_id_tipo_ticket = 2 AND v_req_aprob = true THEN
             v_estado_aprob := 'PENDIENTE_APROBACION';
             SELECT swp.id_paso INTO v_id_paso_inicial
-            FROM servicio_workflow_paso swp
+            FROM servicio_flujo_paso swp
             WHERE swp.id_servicio = p_id_servicio AND swp.estado_registro = true
             ORDER BY swp.orden ASC LIMIT 1;
         END IF;
@@ -259,9 +259,9 @@ BEGIN
         RAISE EXCEPTION 'La solicitud % ya no está pendiente de aprobación (%).', p_id_ticket, COALESCE(v_estado_aprob_actual, 'sin compuerta');
     END IF;
 
-    -- Registrar en tabla de auditoría ticket_aprobacion (con el paso del workflow dictaminado)
+    -- Registrar en tabla de auditoría ticket_aprobacion (con el paso del flujo dictaminado)
     INSERT INTO ticket_aprobacion (
-        id_ticket, id_usuario_aprobador, id_paso_workflow, estado_decision, comentario, fecha_decision
+        id_ticket, id_usuario_aprobador, id_paso_flujo, estado_decision, comentario, fecha_decision
     ) VALUES (
         p_id_ticket, p_id_usuario_aprobador, v_id_paso, p_decision, p_comentario, now()
     );
@@ -317,7 +317,7 @@ $$ LANGUAGE plpgsql;
 -- 4. PROCEDIMIENTO ALMACENADO: sp_cambiar_estado_ticket
 -- Aplica en una sola operación la actualización de un ticket desde su detalle:
 -- estado, técnico, departamento, solución, pausas y reanudación del SLA,
--- resolución, cierre, reapertura, paso del workflow, problema vinculado y la
+-- resolución, cierre, reapertura, paso del flujo, problema vinculado y la
 -- nota de bitácora. Los permisos por perfil y las validaciones de negocio los
 -- hace la aplicación antes de llamarlo; aquí se calculan las fechas y el SLA.
 -- ----------------------------------------------------------------------------

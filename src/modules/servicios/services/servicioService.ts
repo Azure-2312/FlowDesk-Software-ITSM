@@ -1,6 +1,6 @@
-import { query, queryRow, transaccion } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
-import { ServicioCatalogo, ServicioWorkflowPaso } from "@/types";
+import { ServicioCatalogo, ServicioFlujoPaso } from "@/types";
 import { validarTexto, validarNumeroPositivo, validarSlaTiempos } from "@/shared/lib/validaciones";
 
 export interface ContextoAuditoriaServicio {
@@ -10,63 +10,14 @@ export interface ContextoAuditoriaServicio {
 }
 
 export async function obtenerServicio(idServicio: number) {
-  const servicio = await queryRow<ServicioCatalogo>(
-    `SELECT 
-        s.id_servicio,
-        s.codigo_servicio,
-        s.id_tipo_ticket,
-        tt.nombre as tipo_nombre,
-        tt.codigo as tipo_codigo,
-        s.id_categoria,
-        cat.nombre as categoria_nombre,
-        s.nombre,
-        s.descripcion_comercial,
-        s.entregable,
-        s.requiere_aprobacion,
-        s.sla_horas_resolucion,
-        s.sla_horas_respuesta,
-        s.costo_referencial,
-        s.icono,
-        s.esquema_formulario,
-        s.id_departamento_resolutor,
-        s.reglas_escalamiento,
-        s.estado_registro,
-        s.motivo_inactivacion,
-        s.fecha_inactivacion,
-        s.usuario_inactivacion,
-        CONCAT(u_inact.nombres, ' ', u_inact.apellido_paterno) AS usuario_inactivacion_nombre
-      FROM servicio_catalogo s
-      INNER JOIN tipo_ticket tt ON tt.id_tipo_ticket = s.id_tipo_ticket
-      INNER JOIN categoria_ticket cat ON cat.id_categoria = s.id_categoria
-      LEFT JOIN usuario u_inact ON s.usuario_inactivacion = u_inact.id_usuario
-      WHERE s.id_servicio = $1`,
-    [idServicio]
-  );
+  const servicio = await llamarFuncionFila<ServicioCatalogo>("fn_servicio_detalle", [idServicio]);
 
   if (!servicio) {
     throw new ErrorDominio("Servicio no encontrado", 404);
   }
 
-  const pasos = await query<ServicioWorkflowPaso>(
-    `SELECT 
-        id_paso,
-        id_servicio,
-        orden,
-        codigo_paso,
-        nombre_paso,
-        rol_ejecutor,
-        es_compuerta_aprobacion,
-        pausa_sla,
-        estado_registro
-      FROM servicio_workflow_paso
-      WHERE id_servicio = $1 AND estado_registro = true
-      ORDER BY orden ASC`,
-    [idServicio]
-  );
-  const audiencia = await query<{ id_perfil: number }>(
-    "SELECT id_perfil FROM servicio_catalogo_perfiles WHERE id_servicio = $1 ORDER BY id_perfil",
-    [idServicio]
-  );
+  const pasos = await llamarFuncion<ServicioFlujoPaso>("fn_servicio_pasos", [idServicio]);
+  const audiencia = await llamarFuncion<{ id_perfil: number }>("fn_servicio_perfiles", [idServicio]);
 
   return {
     ...servicio,
@@ -75,26 +26,11 @@ export async function obtenerServicio(idServicio: number) {
   };
 }
 
-export async function listarPasosWorkflow(idServicio: number) {
-  return query<ServicioWorkflowPaso>(
-    `SELECT 
-        id_paso,
-        id_servicio,
-        orden,
-        codigo_paso,
-        nombre_paso,
-        rol_ejecutor,
-        es_compuerta_aprobacion,
-        pausa_sla,
-        estado_registro
-      FROM servicio_workflow_paso
-      WHERE id_servicio = $1 AND estado_registro = true
-      ORDER BY orden ASC`,
-    [idServicio]
-  );
+export async function listarPasosFlujo(idServicio: number) {
+  return llamarFuncion<ServicioFlujoPaso>("fn_servicio_pasos", [idServicio]);
 }
 
-export interface PasoWorkflowEntrada {
+export interface PasoFlujoEntrada {
   codigo_paso?: string;
   nombre_paso?: string;
   rol_ejecutor?: string;
@@ -102,7 +38,7 @@ export interface PasoWorkflowEntrada {
   pausa_sla?: unknown;
 }
 
-export async function actualizarWorkflow(idServicio: number, pasos: PasoWorkflowEntrada[]) {
+export async function actualizarFlujo(idServicio: number, pasos: PasoFlujoEntrada[]) {
   if (!Array.isArray(pasos) || pasos.length === 0) {
     throw new ErrorDominio("El workflow debe contener al menos un paso operativo.");
   }
@@ -114,37 +50,22 @@ export async function actualizarWorkflow(idServicio: number, pasos: PasoWorkflow
     }
   }
 
-  // Reemplazo transaccional de pasos del workflow
-  await query("DELETE FROM servicio_workflow_paso WHERE id_servicio = $1", [idServicio]);
+  // Reemplaza todos los pasos en una sola operación
+  await llamarProcedimiento("sp_servicio_guardar_flujo", [
+    idServicio,
+    JSON.stringify(
+      pasos.map((p, i) => ({
+        orden: i + 1,
+        codigo_paso: p.codigo_paso?.trim() || `STEP-0${i + 1}`,
+        nombre_paso: p.nombre_paso!.trim(),
+        rol_ejecutor: p.rol_ejecutor!.trim(),
+        es_compuerta_aprobacion: Boolean(p.es_compuerta_aprobacion),
+        pausa_sla: Boolean(p.pausa_sla),
+      }))
+    ),
+  ]);
 
-  for (let i = 0; i < pasos.length; i++) {
-    const p = pasos[i];
-    const orden = i + 1;
-    const codigoPaso = p.codigo_paso?.trim() || `STEP-0${orden}`;
-    const nombrePaso = p.nombre_paso!.trim();
-    const rolEjecutor = p.rol_ejecutor!.trim();
-    const esCompuerta = Boolean(p.es_compuerta_aprobacion);
-    const pausaSla = Boolean(p.pausa_sla);
-
-    await query(
-      `INSERT INTO servicio_workflow_paso (
-          id_servicio,
-          orden,
-          codigo_paso,
-          nombre_paso,
-          rol_ejecutor,
-          es_compuerta_aprobacion,
-          pausa_sla,
-          estado_registro
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, true)`,
-      [idServicio, orden, codigoPaso, nombrePaso, rolEjecutor, esCompuerta, pausaSla]
-    );
-  }
-
-  return query<ServicioWorkflowPaso>(
-    `SELECT * FROM servicio_workflow_paso WHERE id_servicio = $1 AND estado_registro = true ORDER BY orden ASC`,
-    [idServicio]
-  );
+  return llamarFuncion<ServicioFlujoPaso>("fn_servicio_pasos", [idServicio]);
 }
 
 export async function actualizarServicio(
@@ -152,10 +73,7 @@ export async function actualizarServicio(
   body: any,
   contexto: ContextoAuditoriaServicio
 ) {
-  const actual = await queryRow<any>(
-    "SELECT * FROM servicio_catalogo WHERE id_servicio = $1",
-    [idServicio]
-  );
+  const actual = await llamarFuncionFila<any>("fn_servicio_fila", [idServicio]);
 
   if (!actual) {
     throw new ErrorDominio("Servicio no encontrado", 404);
@@ -250,15 +168,12 @@ export async function actualizarServicio(
   const vSla = validarSlaTiempos(sla_horas_respuesta, sla_horas_resolucion);
   if (!vSla.valido) throw new ErrorDominio(vSla.mensaje!);
 
-  const categoria = await queryRow<{
+  const categoria = await llamarFuncionFila<{
     id_tipo_ticket: number;
     codigo_corto: string;
     sla_default_respuesta: number;
     sla_default_resolucion: number;
-  }>(
-    "SELECT id_tipo_ticket,codigo_corto,sla_default_respuesta,sla_default_resolucion FROM categoria_ticket WHERE id_categoria=$1 AND estado_registro=true",
-    [id_categoria]
-  );
+  }>("fn_categoria_activa", [id_categoria]);
   if (!categoria || Number(categoria.id_tipo_ticket) !== Number(id_tipo_ticket)) {
     throw new ErrorDominio("La categoría seleccionada no pertenece al tipo ITIL elegido.");
   }
@@ -303,77 +218,39 @@ export async function actualizarServicio(
         : null
       : actual.id_departamento_resolutor;
   if (resolver) {
-    const existe = await queryRow<{ existe: boolean }>(
-      "SELECT EXISTS(SELECT 1 FROM departamento_ti WHERE id_departamento=$1 AND estado_registro=true) AS existe",
-      [resolver]
-    );
+    const existe = await llamarFuncionFila<{ existe: boolean }>("fn_departamento_ti_activo", [resolver]);
     if (!existe?.existe) throw new ErrorDominio("El grupo resolutor debe ser un departamento de TI activo.");
   }
 
   let codigoServicio = actual.codigo_servicio;
   if (Number(id_categoria) !== Number(actual.id_categoria) || Number(id_tipo_ticket) !== Number(actual.id_tipo_ticket)) {
-    const correlativo = await queryRow<{ siguiente: number }>(
-      `SELECT COALESCE(MAX(substring(codigo_servicio from '([0-9]+)$')::int),0)+1 AS siguiente FROM servicio_catalogo
-         WHERE id_tipo_ticket=$1 AND id_categoria=$2 AND id_servicio<>$3 AND codigo_servicio ~ '[0-9]+$'`,
-      [id_tipo_ticket, id_categoria, idServicio]
-    );
+    const correlativo = await llamarFuncionFila<{ siguiente: number }>("fn_servicio_siguiente_numero", [id_tipo_ticket, id_categoria, idServicio]);
     codigoServicio = `SRV-${Number(id_tipo_ticket) === 1 ? "INC" : "SOL"}-${categoria.codigo_corto}-${String(correlativo?.siguiente || 1).padStart(3, "0")}`;
   }
 
-  const actualizado = await queryRow<ServicioCatalogo>(
-    `UPDATE servicio_catalogo SET
-        nombre = $1,
-        descripcion_comercial = $2,
-        entregable = $3,
-        requiere_aprobacion = $4,
-        sla_horas_resolucion = $5,
-        sla_horas_respuesta = $6,
-        costo_referencial = $7,
-        id_categoria = $8,
-        id_tipo_ticket = $9,
-        codigo_servicio = $10,
-        estado_registro = $11,
-        motivo_inactivacion = $12,
-        fecha_inactivacion = $13,
-        usuario_inactivacion = $14,
-        esquema_formulario = $15,
-        id_departamento_resolutor = $16,
-        reglas_escalamiento = $17
-      WHERE id_servicio = $18
-      RETURNING *`,
-    [
-      nombre,
-      descripcion_comercial,
-      entregable,
-      requiere_aprobacion,
-      sla_horas_resolucion,
-      sla_horas_respuesta,
-      costo_referencial,
-      id_categoria,
-      id_tipo_ticket,
-      codigoServicio,
-      nuevoEstado,
-      motivoInactivacion,
-      fechaInactivacion,
-      usuarioInactivacion,
-      JSON.stringify(schema),
-      resolver,
-      JSON.stringify(escalamiento),
-      idServicio,
-    ]
-  );
-
-  if (perfilesHabilitados) {
-    await transaccion(async (client) => {
-      await client.query("DELETE FROM servicio_catalogo_perfiles WHERE id_servicio = $1", [idServicio]);
-      if (perfilesHabilitados!.length > 0) {
-        await client.query(
-          "INSERT INTO servicio_catalogo_perfiles(id_servicio,id_perfil) SELECT $1,id_perfil FROM unnest($2::int[]) AS p(id_perfil)",
-          [idServicio, perfilesHabilitados]
-        );
-      }
-    });
-  }
+  // Los datos y la audiencia (si se envió) se guardan en una sola operación.
+  await llamarProcedimiento("sp_servicio_actualizar", [
+    idServicio,
+    nombre,
+    descripcion_comercial,
+    entregable,
+    requiere_aprobacion,
+    sla_horas_resolucion,
+    sla_horas_respuesta,
+    costo_referencial,
+    id_categoria,
+    id_tipo_ticket,
+    codigoServicio,
+    nuevoEstado,
+    motivoInactivacion,
+    fechaInactivacion,
+    usuarioInactivacion,
+    JSON.stringify(schema),
+    resolver,
+    JSON.stringify(escalamiento),
+    perfilesHabilitados ?? null,
+  ]);
+  const actualizado = await llamarFuncionFila<ServicioCatalogo>("fn_servicio_fila", [idServicio]);
 
   const cambiosDetalle: Record<string, { anterior: any; nuevo: any }> = {};
   if (actual.sla_horas_resolucion !== sla_horas_resolucion) {
@@ -399,10 +276,8 @@ export async function actualizarServicio(
     descripcionAudit = `El usuario ${contexto.nombres} cambió el estado del servicio [${codigoServicio}] a ${nuevoEstado ? "Activo" : "Inactivo"}${motivoInactivacion ? ` (Motivo: ${motivoInactivacion})` : ""}.`;
   }
 
-  await query(
-    `INSERT INTO log_auditoria_sistema (
-        id_usuario, modulo, accion, descripcion, detalles, direccion_ip
-      ) VALUES ($1, $2, $3, $4, $5, $6)`,
+  await llamarProcedimiento(
+    "sp_auditoria_registrar",
     [
       contexto.idUsuario,
       "SERVICIOS",
@@ -426,97 +301,23 @@ export interface FiltrosServicios {
 }
 
 export async function listarServicios(filtros: FiltrosServicios) {
-  const condiciones: string[] = [];
-  const params: any[] = [];
-  let paramIdx = 1;
-
-  if (filtros.estado === "inactivos") {
-    condiciones.push("s.estado_registro = false");
-  } else if (filtros.estado === "todos") {
-    // Sin filtro de estado
-  } else {
-    // Por defecto: activos
-    condiciones.push("s.estado_registro = true");
-  }
-
-  if (filtros.idTipo) {
-    condiciones.push(`s.id_tipo_ticket = $${paramIdx++}`);
-    params.push(parseInt(filtros.idTipo, 10));
-  }
-
-  if (filtros.idCategoria === "sin_asignar") {
-    condiciones.push("s.id_categoria IS NULL");
-  } else if (filtros.idCategoria) {
-    condiciones.push(`s.id_categoria = $${paramIdx++}`);
-    params.push(parseInt(filtros.idCategoria, 10));
-  }
-
-  if (filtros.buscar && filtros.buscar.trim().length > 0) {
-    condiciones.push(
-      `(s.nombre ILIKE $${paramIdx} OR s.codigo_servicio ILIKE $${paramIdx} OR s.descripcion_comercial ILIKE $${paramIdx})`
-    );
-    params.push(`%${filtros.buscar.trim()}%`);
-    paramIdx++;
-  }
-
-  const sqlServicios = `
-    SELECT 
-      s.id_servicio,
-      s.codigo_servicio,
-      s.id_tipo_ticket,
-      tt.nombre as tipo_nombre,
-      tt.codigo as tipo_codigo,
-      s.id_categoria,
-      cat.nombre as categoria_nombre,
-      s.nombre,
-      s.descripcion_comercial,
-      s.entregable,
-      s.requiere_aprobacion,
-      s.sla_horas_resolucion,
-      s.sla_horas_respuesta,
-      s.costo_referencial,
-      s.icono,
-      s.esquema_formulario,
-      s.id_departamento_resolutor,
-      s.reglas_escalamiento,
-      s.estado_registro,
-      s.motivo_inactivacion,
-      s.fecha_inactivacion,
-      s.usuario_inactivacion,
-      CONCAT(u_inact.nombres, ' ', u_inact.apellido_paterno) AS usuario_inactivacion_nombre
-    FROM servicio_catalogo s
-    INNER JOIN tipo_ticket tt ON tt.id_tipo_ticket = s.id_tipo_ticket
-    LEFT JOIN categoria_ticket cat ON cat.id_categoria = s.id_categoria
-    LEFT JOIN usuario u_inact ON s.usuario_inactivacion = u_inact.id_usuario
-    WHERE ${condiciones.length > 0 ? condiciones.join(" AND ") : "1=1"}
-    ORDER BY s.id_tipo_ticket ASC, s.id_servicio ASC
-  `;
-
+  const buscar = filtros.buscar?.trim();
+  const sinCategoria = filtros.idCategoria === "sin_asignar";
   const [servicios, pasos] = await Promise.all([
-    query<ServicioCatalogo>(sqlServicios, params),
-    query<ServicioWorkflowPaso>(`
-        SELECT 
-          p.id_paso,
-          p.id_servicio,
-          p.orden,
-          p.codigo_paso,
-          p.nombre_paso,
-          p.rol_ejecutor,
-          p.es_compuerta_aprobacion,
-          p.pausa_sla,
-          p.estado_registro
-        FROM servicio_workflow_paso p
-        WHERE p.estado_registro = true
-        ORDER BY p.id_servicio, p.orden ASC
-      `),
+    llamarFuncion<ServicioCatalogo>("fn_servicio_listar", [
+      filtros.estado === "inactivos" || filtros.estado === "todos" ? filtros.estado : "activos",
+      filtros.idTipo ? parseInt(filtros.idTipo, 10) : null,
+      filtros.idCategoria && !sinCategoria ? parseInt(filtros.idCategoria, 10) : null,
+      sinCategoria,
+      buscar ? `%${buscar}%` : null,
+    ]),
+    llamarFuncion<ServicioFlujoPaso>("fn_servicio_pasos", [null]),
   ]);
 
   const audiencias = servicios.length
-    ? await query<{ id_servicio: number; perfiles_habilitados: number[] }>(
-        `SELECT id_servicio, array_agg(id_perfil ORDER BY id_perfil)::int[] AS perfiles_habilitados
-           FROM servicio_catalogo_perfiles WHERE id_servicio = ANY($1::int[]) GROUP BY id_servicio`,
-        [servicios.map((s) => s.id_servicio)]
-      )
+    ? await llamarFuncion<{ id_servicio: number; perfiles_habilitados: number[] }>("fn_servicio_audiencias", [
+        servicios.map((s) => s.id_servicio),
+      ])
     : [];
 
   return servicios.map((s) => ({
@@ -579,15 +380,12 @@ export async function crearServicio(body: any, contexto: ContextoAuditoriaServic
   let defaultResolucion = 24;
 
   if (categoriaId) {
-    const categoria = await queryRow<{
+    const categoria = await llamarFuncionFila<{
       id_tipo_ticket: number;
       codigo_corto: string;
       sla_default_respuesta: number;
       sla_default_resolucion: number;
-    }>(
-      `SELECT id_tipo_ticket,codigo_corto,sla_default_respuesta,sla_default_resolucion FROM categoria_ticket WHERE id_categoria=$1 AND estado_registro=true`,
-      [categoriaId]
-    );
+    }>("fn_categoria_activa", [categoriaId]);
     if (!categoria || Number(categoria.id_tipo_ticket) !== Number(id_tipo_ticket)) {
       throw new ErrorDominio("La categoría seleccionada no pertenece al tipo ITIL elegido.");
     }
@@ -650,31 +448,16 @@ export async function crearServicio(body: any, contexto: ContextoAuditoriaServic
 
   const resolver = id_departamento_resolutor ? Number(id_departamento_resolutor) : null;
   if (resolver) {
-    const existe = await queryRow<{ existe: boolean }>(
-      "SELECT EXISTS(SELECT 1 FROM departamento_ti WHERE id_departamento=$1 AND estado_registro=true) AS existe",
-      [resolver]
-    );
+    const existe = await llamarFuncionFila<{ existe: boolean }>("fn_departamento_ti_activo", [resolver]);
     if (!existe?.existe) throw new ErrorDominio("El grupo resolutor debe ser un departamento de TI activo.");
   }
 
   try {
-    const consecutivo = await queryRow<{ siguiente: number }>(
-      categoriaId
-        ? `SELECT COALESCE(MAX(substring(codigo_servicio from '([0-9]+)$')::int),0)+1 AS siguiente
-           FROM servicio_catalogo WHERE id_tipo_ticket=$1 AND id_categoria=$2 AND codigo_servicio ~ '[0-9]+$'`
-        : `SELECT COALESCE(MAX(substring(codigo_servicio from '([0-9]+)$')::int),0)+1 AS siguiente
-           FROM servicio_catalogo WHERE id_tipo_ticket=$1 AND id_categoria IS NULL AND codigo_servicio ~ '[0-9]+$'`,
-      categoriaId ? [id_tipo_ticket, categoriaId] : [id_tipo_ticket]
-    );
+    const consecutivo = await llamarFuncionFila<{ siguiente: number }>("fn_servicio_siguiente_numero", [id_tipo_ticket, categoriaId, null]);
     const codigoGenerado = `SRV-${Number(id_tipo_ticket) === 1 ? "INC" : "SOL"}-${codigoCorto}-${String(consecutivo?.siguiente || 1).padStart(3, "0")}`;
-    const nuevo = await queryRow<ServicioCatalogo>(
-      `INSERT INTO servicio_catalogo (
-        codigo_servicio, id_tipo_ticket, id_categoria, nombre,
-        descripcion_comercial, entregable, requiere_aprobacion,
-        sla_horas_resolucion, sla_horas_respuesta, costo_referencial, icono, estado_registro
-        , esquema_formulario, id_departamento_resolutor, reglas_escalamiento
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true, $12, $13, $14)
-      RETURNING *`,
+    // Crea el servicio, su audiencia y sus pasos (los estándar ITIL 4 si no se envían) en una sola operación.
+    const creado = await llamarProcedimiento<{ id_servicio: number }>(
+      "sp_servicio_crear",
       [
         codigoGenerado,
         id_tipo_ticket,
@@ -690,65 +473,27 @@ export async function crearServicio(body: any, contexto: ContextoAuditoriaServic
         JSON.stringify(schema),
         resolver,
         JSON.stringify(escalamiento),
-      ]
+        perfiles.map(Number),
+        Array.isArray(body.pasos) && body.pasos.length > 0
+          ? JSON.stringify(
+              body.pasos.map((p: any) => ({
+                orden: p.orden,
+                codigo_paso: p.codigo_paso,
+                nombre_paso: p.nombre_paso,
+                rol_ejecutor: p.rol_ejecutor,
+                es_compuerta_aprobacion: p.es_compuerta_aprobacion ?? false,
+                pausa_sla: p.pausa_sla ?? false,
+              }))
+            )
+          : null,
+      ],
+      1
     );
+    const nuevo = await llamarFuncionFila<ServicioCatalogo>("fn_servicio_fila", [creado!.id_servicio]);
 
     if (nuevo) {
-      await query(
-        "INSERT INTO servicio_catalogo_perfiles(id_servicio,id_perfil) SELECT $1,id_perfil FROM unnest($2::int[]) AS p(id_perfil) ON CONFLICT DO NOTHING",
-        [nuevo.id_servicio, perfiles.map(Number)]
-      );
-      if (Array.isArray(body.pasos) && body.pasos.length > 0) {
-        for (const p of body.pasos) {
-          await query(
-            `INSERT INTO servicio_workflow_paso (
-              id_servicio, orden, codigo_paso, nombre_paso, rol_ejecutor, es_compuerta_aprobacion, pausa_sla, estado_registro
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, true)`,
-            [
-              nuevo.id_servicio,
-              p.orden,
-              p.codigo_paso,
-              p.nombre_paso,
-              p.rol_ejecutor,
-              p.es_compuerta_aprobacion ?? false,
-              p.pausa_sla ?? false,
-            ]
-          );
-        }
-      } else {
-        // Pasos estándar por defecto según el estándar ITIL v4
-        let ordenPaso = 1;
-        await query(
-          `INSERT INTO servicio_workflow_paso (id_servicio, orden, codigo_paso, nombre_paso, rol_ejecutor, es_compuerta_aprobacion, pausa_sla, estado_registro)
-           VALUES ($1, $2, 'SOLICITADO', 'Registro de solicitud o reporte con detalle', 'SOLICITANTE', false, false, true)`,
-          [nuevo.id_servicio, ordenPaso++]
-        );
-
-        if (nuevo.requiere_aprobacion) {
-          await query(
-            `INSERT INTO servicio_workflow_paso (id_servicio, orden, codigo_paso, nombre_paso, rol_ejecutor, es_compuerta_aprobacion, pausa_sla, estado_registro)
-             VALUES ($1, $2, 'PENDIENTE_APROBACION', 'Aprobación formal de Jefatura de Área', 'JEFE_APROBADOR', true, true, true)`,
-            [nuevo.id_servicio, ordenPaso++]
-          );
-        }
-
-        await query(
-          `INSERT INTO servicio_workflow_paso (id_servicio, orden, codigo_paso, nombre_paso, rol_ejecutor, es_compuerta_aprobacion, pausa_sla, estado_registro)
-           VALUES ($1, $2, 'ATENCION_TECNICA', 'Diagnóstico y ejecución técnica del servicio', 'SOPORTE_N2', false, false, true)`,
-          [nuevo.id_servicio, ordenPaso++]
-        );
-
-        await query(
-          `INSERT INTO servicio_workflow_paso (id_servicio, orden, codigo_paso, nombre_paso, rol_ejecutor, es_compuerta_aprobacion, pausa_sla, estado_registro)
-           VALUES ($1, $2, 'VERIFICACION_ENTREGA', 'Confirmación de conformidad por el usuario', 'SOLICITANTE', false, false, true)`,
-          [nuevo.id_servicio, ordenPaso++]
-        );
-      }
-
-      await query(
-        `INSERT INTO log_auditoria_sistema (
-          id_usuario, modulo, accion, descripcion, detalles, direccion_ip
-        ) VALUES ($1, $2, $3, $4, $5, $6)`,
+      await llamarProcedimiento(
+        "sp_auditoria_registrar",
         [
           contexto.idUsuario,
           "SERVICIOS",
@@ -797,16 +542,14 @@ export async function asignarCategoriaServicios(
   }
 
   // Actualizar categoría de los servicios seleccionados
-  await query("UPDATE servicio_catalogo SET id_categoria = $1 WHERE id_servicio = ANY($2::int[])", [
+  await llamarProcedimiento("sp_servicio_asignar_categoria", [
     Number(id_categoria),
     idsInt,
   ]);
 
   // Auditoría
-  await query(
-    `INSERT INTO log_auditoria_sistema (
-        id_usuario, modulo, accion, descripcion, detalles, direccion_ip
-      ) VALUES ($1, $2, $3, $4, $5, $6)`,
+  await llamarProcedimiento(
+    "sp_auditoria_registrar",
     [
       contexto.idUsuario,
       "SERVICIOS",

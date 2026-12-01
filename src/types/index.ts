@@ -159,7 +159,7 @@ export interface CategoriaTicket {
   estado_registro: boolean;
 }
 
-export interface ServicioWorkflowPaso {
+export interface ServicioFlujoPaso {
   id_paso: number;
   id_servicio: number;
   orden: number;
@@ -192,7 +192,7 @@ export interface ServicioCatalogo {
   fecha_inactivacion?: string | null;
   usuario_inactivacion?: number | null;
   usuario_inactivacion_nombre?: string | null;
-  pasos?: ServicioWorkflowPaso[];
+  pasos?: ServicioFlujoPaso[];
   perfiles_habilitados?: number[];
   esquema_formulario?: CampoFormularioServicio[];
   id_departamento_resolutor?: number | null;
@@ -314,7 +314,7 @@ export interface TicketAprobacion {
   id_usuario_aprobador: number;
   aprobador_nombre?: string;
   aprobador_correo?: string;
-  id_paso_workflow?: number | null;
+  id_paso_flujo?: number | null;
   estado_decision: "APROBADO" | "RECHAZADO" | "OBSERVADO";
   comentario: string | null;
   fecha_decision: string;
