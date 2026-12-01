@@ -416,7 +416,7 @@ export default function VistaInformeSupervision() {
             </thead>
             <tbody>
               {actividadesRecientes.map((act) => (
-                <tr key={act.id_log}>
+                <tr key={act.id_auditoria}>
                   <td style={{ whiteSpace: "nowrap", textAlign: "center" }}>{act.fecha}</td>
                   <td style={{ fontWeight: 600 }}>{act.tecnico}</td>
                   <td>{act.modulo}</td>

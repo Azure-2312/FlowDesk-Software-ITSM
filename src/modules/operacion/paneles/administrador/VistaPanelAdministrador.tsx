@@ -17,7 +17,7 @@ import {
 } from "@/shared/components/ui/Iconos";
 
 interface LogAccesoItem {
-  id_log: number;
+  id_registro: number;
   correo_intento: string | null;
   exitoso: boolean;
   ip: string | null;
@@ -26,7 +26,7 @@ interface LogAccesoItem {
 }
 
 interface LogAuditoriaItem {
-  id_log: number;
+  id_auditoria: number;
   modulo: string;
   accion: string;
   descripcion: string;
@@ -314,7 +314,7 @@ export default function VistaPanelAdministrador() {
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {data.logsInicioSesion.map((log) => (
                 <div
-                  key={log.id_log}
+                  key={log.id_registro}
                   style={{
                     display: "flex",
                     justifyContent: "space-between",
@@ -385,7 +385,7 @@ export default function VistaPanelAdministrador() {
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {data.logsAuditoriaConfiguracion.map((aud) => (
                 <div
-                  key={aud.id_log}
+                  key={aud.id_auditoria}
                   style={{
                     display: "flex",
                     justifyContent: "space-between",

@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { query, queryRow, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { validarTexto } from "@/shared/lib/validaciones";
 
@@ -157,11 +157,14 @@ export async function registrarRecordatorio(idUsuario: number, idCambio: number,
   if (!cambio) throw new ErrorDominio("El cambio no existe.", 404);
 
   const accion = String(tipo || "RECORDATORIO").toUpperCase() === "ESCALAMIENTO" ? "ESCALAMIENTO" : "RECORDATORIO";
-  await query(
-    `INSERT INTO log_auditoria_sistema (id_usuario, modulo, accion, descripcion)
-     VALUES ($1, 'cambios', $2, $3)`,
-    [idUsuario, accion, `${accion} de autorización para la RFC ${cambio.codigo_cambio}`]
-  );
+  await llamarProcedimiento("sp_auditoria_registrar", [
+    idUsuario,
+    "cambios",
+    accion,
+    `${accion} de autorización para la RFC ${cambio.codigo_cambio}`,
+    null,
+    null,
+  ]);
   return { mensaje: accion === "ESCALAMIENTO" ? "Escalamiento registrado." : "Recordatorio registrado." };
 }
 
@@ -278,11 +281,14 @@ export async function extenderVentana(idUsuario: number, idCambio: number, nueva
   if (cambio.id_estado !== 5) throw new ErrorDominio("Solo se extienden cambios en ejecución.", 409);
 
   await query(`UPDATE cambio SET ventana_fin = $1, fecha_modificacion = now() WHERE id_cambio = $2`, [nuevaFechaFin, idCambio]);
-  await query(
-    `INSERT INTO log_auditoria_sistema (id_usuario, modulo, accion, descripcion)
-     VALUES ($1, 'cambios', 'EXTENSION_VENTANA', $2)`,
-    [idUsuario, `Extensión de ventana de la RFC ${cambio.codigo_cambio}: ${String(motivo).trim()}`]
-  );
+  await llamarProcedimiento("sp_auditoria_registrar", [
+    idUsuario,
+    "cambios",
+    "EXTENSION_VENTANA",
+    `Extensión de ventana de la RFC ${cambio.codigo_cambio}: ${String(motivo).trim()}`,
+    null,
+    null,
+  ]);
   return { mensaje: "Ventana extendida." };
 }
 
@@ -302,11 +308,14 @@ export async function resolverEjecucion(idUsuario: number, idCambio: number, res
   await query(`UPDATE cambio SET id_estado = $1, fecha_modificacion = now() WHERE id_cambio = $2`, [nuevoEstado, idCambio]);
 
   if (normalizado !== "EXITOSO") {
-    await query(
-      `INSERT INTO log_auditoria_sistema (id_usuario, modulo, accion, descripcion)
-       VALUES ($1, 'cambios', $2, $3)`,
-      [idUsuario, normalizado === "ROLLBACK" ? "ROLLBACK" : "CAMBIO_FALLIDO", `RFC ${cambio.codigo_cambio}: ${motivo ?? "sin detalle"}`]
-    );
+    await llamarProcedimiento("sp_auditoria_registrar", [
+      idUsuario,
+      "cambios",
+      normalizado === "ROLLBACK" ? "ROLLBACK" : "CAMBIO_FALLIDO",
+      `RFC ${cambio.codigo_cambio}: ${motivo ?? "sin detalle"}`,
+      null,
+      null,
+    ]);
   }
   return { mensaje: "Resultado de implementación registrado." };
 }

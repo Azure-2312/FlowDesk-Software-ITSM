@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { query, queryRow, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 const CONFIGURACION_RFC_DEFECTO = {
@@ -32,10 +32,8 @@ export async function guardarConfiguracionRfc(sesion: any, body: any, ip: string
 
   const row = await queryRow(`INSERT INTO configuracion_rfc(id_configuracion,perfiles_solicitantes,tipos_rfc,exige_ci,exige_plan_pruebas,permite_emergencia,campos_personalizados,exige_rollback,duracion_maxima_horas,usuario_modificacion,fecha_modificacion) VALUES(1,$1,$2,$3,$4,$5,$6,$7,$8,$9,now()) ON CONFLICT(id_configuracion) DO UPDATE SET perfiles_solicitantes=EXCLUDED.perfiles_solicitantes,tipos_rfc=EXCLUDED.tipos_rfc,exige_ci=EXCLUDED.exige_ci,exige_plan_pruebas=EXCLUDED.exige_plan_pruebas,permite_emergencia=EXCLUDED.permite_emergencia,campos_personalizados=EXCLUDED.campos_personalizados,exige_rollback=EXCLUDED.exige_rollback,duracion_maxima_horas=EXCLUDED.duracion_maxima_horas,usuario_modificacion=EXCLUDED.usuario_modificacion,fecha_modificacion=now() RETURNING perfiles_solicitantes,tipos_rfc,exige_ci,exige_plan_pruebas,permite_emergencia,campos_personalizados,exige_rollback,duracion_maxima_horas`, [perfiles, tipos, Boolean(body.exige_ci), Boolean(body.exige_plan_pruebas), Boolean(body.permite_emergencia), JSON.stringify(campos), Boolean(body.exige_rollback), duracion, sesion.id_usuario]);
 
-  await query(
-    `INSERT INTO log_auditoria_sistema (
-      id_usuario, modulo, accion, descripcion, detalles, direccion_ip
-    ) VALUES ($1, $2, $3, $4, $5, $6)`,
+  await llamarProcedimiento(
+    "sp_auditoria_registrar",
     [
       sesion.id_usuario,
       "CAMBIOS",

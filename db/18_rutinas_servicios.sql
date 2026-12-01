@@ -456,7 +456,7 @@ $$;
 CREATE PROCEDURE sp_auditoria_registrar(p_id_usuario INT, p_modulo VARCHAR, p_accion VARCHAR, p_descripcion TEXT, p_detalles JSONB, p_ip VARCHAR)
 LANGUAGE plpgsql AS $$
 BEGIN
-  INSERT INTO log_auditoria_sistema (id_usuario, modulo, accion, descripcion, detalles, direccion_ip)
+  INSERT INTO auditoria_sistema (id_usuario, modulo, accion, descripcion, detalles, direccion_ip)
   VALUES (p_id_usuario, p_modulo, p_accion, p_descripcion, p_detalles, p_ip);
 END $$;
 

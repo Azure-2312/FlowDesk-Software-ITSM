@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { query, queryRow, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 // Valores de fábrica predeterminados para las pestañas de 1.3.4.1
@@ -545,10 +545,8 @@ export async function guardarConfiguracionProblemas(
       ]
     );
 
-    await query(
-      `INSERT INTO log_auditoria_sistema (
-        id_usuario, modulo, accion, descripcion, detalles, direccion_ip
-      ) VALUES ($1, $2, $3, $4, $5, $6)`,
+    await llamarProcedimiento(
+      "sp_auditoria_registrar",
       [
         contexto.idUsuario,
         "CONFIGURACION_PROBLEMAS",

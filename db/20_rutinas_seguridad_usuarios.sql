@@ -6,10 +6,48 @@
 -- escribe con sp_ (PROCEDURE). El cifrado de claves, los permisos por perfil y las
 -- validaciones siguen en la aplicación: aquí solo llega el hash de la clave.
 --
--- Requiere 17 y 18. Idempotente, en una transacción. Solo agrega rutinas.
+-- Requiere 17 y 18. Idempotente, en una transacción.
 -- Ejecutar ANTES de publicar el código que lo usa.
 -- ============================================================================
 BEGIN;
+
+-- ---------------------------------------------------------------------------
+-- 0. Nombres en español. Solo se renombra: los datos y relaciones se conservan.
+--    Si ya están en español, no hace nada.
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE r RECORD; v RECORD;
+BEGIN
+  FOR v IN SELECT * FROM (VALUES ('log_auditoria_sistema', 'auditoria_sistema', 'id_auditoria'),
+                                 ('log_acceso', 'registro_acceso', 'id_registro')) AS x(anterior, nuevo, id_nuevo)
+  LOOP
+    IF to_regclass('public.' || v.anterior) IS NOT NULL AND to_regclass('public.' || v.nuevo) IS NULL THEN
+      EXECUTE format('ALTER TABLE public.%I RENAME TO %I', v.anterior, v.nuevo);
+      EXECUTE format('ALTER TABLE public.%I RENAME COLUMN id_log TO %I', v.nuevo, v.id_nuevo);
+    END IF;
+    FOR r IN SELECT c.conname FROM pg_constraint c
+              WHERE c.conrelid = to_regclass('public.' || v.nuevo) AND position(v.anterior IN c.conname) > 0
+    LOOP
+      EXECUTE format('ALTER TABLE public.%I RENAME CONSTRAINT %I TO %I', v.nuevo, r.conname, replace(r.conname, v.anterior, v.nuevo));
+    END LOOP;
+    FOR r IN SELECT c.relname, c.relkind FROM pg_class c
+              WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('i', 'S') AND position(v.anterior IN c.relname) > 0
+    LOOP
+      EXECUTE format('ALTER %s public.%I RENAME TO %I', CASE r.relkind WHEN 'S' THEN 'SEQUENCE' ELSE 'INDEX' END, r.relname,
+                     replace(replace(r.relname, v.anterior, v.nuevo), 'id_log', v.id_nuevo));
+    END LOOP;
+  END LOOP;
+  -- Nombres que quedaban de cuando la bitácora de la API se llamaba api_log_auditoria.
+  FOR r IN SELECT c.conname FROM pg_constraint c WHERE c.conrelid = to_regclass('public.api_bitacora') AND position('api_log_auditoria' IN c.conname) > 0 LOOP
+    EXECUTE format('ALTER TABLE public.api_bitacora RENAME CONSTRAINT %I TO %I', r.conname, replace(r.conname, 'api_log_auditoria', 'api_bitacora'));
+  END LOOP;
+  FOR r IN SELECT c.relname, c.relkind FROM pg_class c
+            WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('i', 'S') AND position('api_log_auditoria' IN c.relname) > 0
+  LOOP
+    EXECUTE format('ALTER %s public.%I RENAME TO %I', CASE r.relkind WHEN 'S' THEN 'SEQUENCE' ELSE 'INDEX' END, r.relname,
+                   replace(replace(r.relname, 'api_log_auditoria', 'api_bitacora'), 'id_log', 'id_bitacora'));
+  END LOOP;
+END $$;
 
 -- Permite volver a ejecutar el script aunque cambien los parámetros o columnas.
 DROP ROUTINE IF EXISTS fn_login_usuario, fn_usuario_perfiles_activos, fn_mi_cuenta, fn_mi_cuenta_perfiles, fn_mi_cuenta_tecnico,
@@ -564,8 +602,8 @@ CREATE FUNCTION fn_auditoria_indicadores()
 RETURNS TABLE (eventos_auditoria integer, accesos_fallidos integer, cambios_sin_aprobacion integer, bajas_mes integer,
                informes_abiertos integer, cmdb_inconsistencias integer)
 LANGUAGE sql STABLE AS $$
-  SELECT (SELECT COUNT(*)::int FROM log_auditoria_sistema l WHERE l.fecha_creacion >= now() - interval '30 days') AS eventos_auditoria,
-         (SELECT COUNT(*)::int FROM log_acceso la WHERE la.exitoso = false AND la.fecha >= now() - interval '7 days') AS accesos_fallidos,
+  SELECT (SELECT COUNT(*)::int FROM auditoria_sistema l WHERE l.fecha_creacion >= now() - interval '30 days') AS eventos_auditoria,
+         (SELECT COUNT(*)::int FROM registro_acceso la WHERE la.exitoso = false AND la.fecha >= now() - interval '7 days') AS accesos_fallidos,
          (SELECT COUNT(*)::int FROM cambio c WHERE c.estado_registro = true AND c.id_estado IN (5, 6)
      AND NOT EXISTS (SELECT 1 FROM cambio_aprobacion ca WHERE ca.id_cambio = c.id_cambio AND ca.decision = 'APROBADO' AND ca.estado_registro = true)) AS cambios_sin_aprobacion,
          (SELECT COUNT(*)::int FROM activo a WHERE a.estado_registro = true AND a.estado_activo = 'BAJA'
@@ -694,7 +732,7 @@ RETURNS TABLE (id_usuario integer, usuario_nombre text, correo_electronico chara
                fecha_decision timestamp with time zone)
 LANGUAGE sql STABLE AS $$
   SELECT u.id_usuario, CONCAT(u.nombres, ' ', u.apellido_paterno) AS usuario_nombre, u.correo_electronico, p.id_perfil, p.nombre AS perfil_nombre,
-         (SELECT MAX(la.fecha) FROM log_acceso la WHERE la.id_usuario = u.id_usuario AND la.exitoso = true) AS ultimo_acceso,
+         (SELECT MAX(la.fecha) FROM registro_acceso la WHERE la.id_usuario = u.id_usuario AND la.exitoso = true) AS ultimo_acceso,
          ra.decision AS ultima_decision, ra.fecha_decision
     FROM usuario u
     JOIN usuario_perfiles up ON up.id_usuario = u.id_usuario AND up.estado_registro = true
@@ -813,7 +851,7 @@ CREATE PROCEDURE sp_acceso_registrar(p_id_usuario INT, p_correo VARCHAR, p_exito
 LANGUAGE plpgsql AS $$
 BEGIN
   -- Se recorta: un correo inventado y muy largo no debe impedir registrar el intento.
-  INSERT INTO log_acceso (id_usuario, correo_intento, exitoso, ip)
+  INSERT INTO registro_acceso (id_usuario, correo_intento, exitoso, ip)
   VALUES (p_id_usuario, left(p_correo, 40), p_exitoso, left(p_ip, 45));
 END $$;
 

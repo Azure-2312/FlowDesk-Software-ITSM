@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { query, queryRow, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 // Valores de fábrica predeterminados para las pestañas de 1.3.3.1 (Sección 11 ITIL v4)
@@ -556,14 +556,10 @@ export async function publicarConfiguracionFormulario(idUsuario: number, ip: str
   `, [recurso, idUsuario]);
 
   // 6. Registro de auditoría
-  await query(`
-    INSERT INTO log_auditoria_sistema (
-      id_usuario, modulo, accion, descripcion, detalles, direccion_ip
-    ) VALUES (
-      $1, 'CAMBIOS', 'PUBLICAR_CONFIGURACION_CAMBIOS', $2, $3, $4
-    )
-  `, [
+  await llamarProcedimiento("sp_auditoria_registrar", [
     idUsuario,
+    "CAMBIOS",
+    "PUBLICAR_CONFIGURACION_CAMBIOS",
     `Publicación de configuración v${nuevaVersion} (Pantalla ${pantalla}, Pestaña ${pestana})`,
     JSON.stringify({ pantalla, pestana, version: nuevaVersion, motivo, rfcsImpactadas }),
     ip,

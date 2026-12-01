@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 export interface ContextoMantenimientoDatos {
@@ -14,12 +14,7 @@ export async function procesarMantenimientoDatos(body: any, contexto: ContextoMa
   fechaLimite.setFullYear(fechaLimite.getFullYear() - aniosAntiguedad);
 
   // Conteo de tickets cerrados anteriores a la fecha limite
-  const conteo = await queryRow<{ total: number }>(`
-      SELECT COUNT(*)::int as total
-      FROM ticket
-      WHERE id_estado IN (6, 7) -- Cerrado o Cancelado
-        AND fecha_cierre < $1
-    `, [fechaLimite.toISOString()]);
+  const conteo = await llamarFuncionFila<{ total: number }>("fn_mantenimiento_candidatos", [fechaLimite.toISOString()]);
 
   const totalCandidatos = conteo?.total || 0;
 
@@ -36,19 +31,9 @@ export async function procesarMantenimientoDatos(body: any, contexto: ContextoMa
 
   if (accion === "PURGAR") {
     // Purgado / Archivado seguro: actualización inmutable
-    await query(`
-        UPDATE ticket
-        SET estado_registro = false,
-            motivo_cancelacion = 'PURGA_HISTORICA_AUTOMATIZADA_POLITICA_DATOS'
-        WHERE id_estado IN (6, 7)
-          AND fecha_cierre < $1
-      `, [fechaLimite.toISOString()]);
-
-    // Registrar en Audit Trail
-    await query(`
-        INSERT INTO log_auditoria_sistema (id_usuario, modulo, accion, descripcion, detalles, direccion_ip)
-        VALUES ($1, 'MANTENIMIENTO', 'PURGA_HISTORICA', $2, $3, $4)
-      `, [
+    // y lo registra en la auditoría, en una sola operación
+    await llamarProcedimiento("sp_mantenimiento_archivar_tickets", [
+      fechaLimite.toISOString(),
       contexto.idUsuario,
       `El usuario ${contexto.nombres} ejecutó una purga de datos archivando ${totalCandidatos} tickets anteriores al ${fechaLimite.toLocaleDateString()}`,
       JSON.stringify({ aniosAntiguedad, ticketsAfectados: totalCandidatos }),

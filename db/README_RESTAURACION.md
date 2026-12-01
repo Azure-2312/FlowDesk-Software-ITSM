@@ -1,7 +1,7 @@
 # 🛡️ Guía de Restauración y Disaster Recovery — FlowDesk BD
 
 Esta carpeta contiene la arquitectura consolidada de la base de datos de **FlowDesk ITSM v2.0**.
-Si Supabase presenta caídas, se cambia de instancia en la nube o se desea desplegar el sistema en un PostgreSQL local o en Docker, se deben ejecutar estos archivos en orden secuencial (`01` a `20`).
+Si Supabase presenta caídas, se cambia de instancia en la nube o se desea desplegar el sistema en un PostgreSQL local o en Docker, se deben ejecutar estos archivos en orden secuencial (`01` a `21`).
 
 ---
 
@@ -28,8 +28,9 @@ Si Supabase presenta caídas, se cambia de instancia en la nube o se desea despl
 | **`17_rutinas_tickets.sql`** | Tickets, solicitudes y aprobaciones sin SQL en el código | 44 funciones `fn_` y 3 procedimientos `sp_`; `servicio_workflow_paso` pasa a `servicio_flujo_paso`. Requiere `02`, `10` y `11`. Idempotente. |
 | **`18_rutinas_servicios.sql`** | Servicios, categorías, SLA y supervisión sin SQL en el código | 34 funciones `fn_` y 15 procedimientos `sp_`; `sla_default_*` pasa a `sla_predeterminado_*`. Requiere `17`. Idempotente. |
 | **`19_rutinas_conocimiento.sql`** | Base de conocimiento sin SQL en el código | 14 funciones `fn_` y 9 procedimientos `sp_`; `articulo_conocimiento_feedback` pasa a `articulo_conocimiento_valoracion`. Requiere `18`. Idempotente. |
-| **`20_rutinas_seguridad_usuarios.sql`** | Inicio de sesión, usuarios, perfiles, menú, notificaciones, organización y auditoría sin SQL en el código | 68 funciones `fn_` y 34 procedimientos `sp_`. Requiere `17` y `18`. Idempotente. |
-| **`EJECUTAR_EN_SUPABASE.sql`** | Lo pendiente en un solo script | Contiene `20`, en una transacción. Solo para una base existente; en una base nueva se ejecutan `01` a `20`. |
+| **`20_rutinas_seguridad_usuarios.sql`** | Inicio de sesión, usuarios, perfiles, menú, notificaciones, organización y auditoría sin SQL en el código | 68 funciones `fn_` y 34 procedimientos `sp_`; `log_auditoria_sistema` pasa a `auditoria_sistema` y `log_acceso` a `registro_acceso`. Requiere `17` y `18`. Idempotente. |
+| **`21_rutinas_operacion_plataforma.sql`** | Paneles, configuración, auditoría, menú y salud del sistema sin SQL en el código | 25 funciones `fn_` y 11 procedimientos `sp_`. Requiere `20`. Idempotente. |
+| **`EJECUTAR_EN_SUPABASE.sql`** | Lo pendiente en un solo script | Reúne `18`, `20` y `21`, en una transacción. Solo para una base existente; en una base nueva se ejecutan `01` a `21`. |
 | **`archive/migrations_historicas.zip`** | Respaldo histórico | Las 67 migraciones incrementales previas comprimidas para trazabilidad |
 
 ---
@@ -43,7 +44,7 @@ Si Supabase presenta caídas, se cambia de instancia en la nube o se desea despl
    1. Pega y corre el contenido de **`db/01_schema_completo.sql`** *(Crea las 129 tablas y relaciones)*.
    2. Pega y corre el contenido de **`db/02_stored_procedures.sql`** *(Crea los procedimientos almacenados y triggers)*.
    3. Pega y corre el contenido de **`db/03_seed_data.sql`** *(Inserta los catálogos, roles, menús y usuarios)*.
-   4. Corre en orden los complementos **`04`** a **`20`** (todos son idempotentes).
+   4. Corre en orden los complementos **`04`** a **`21`** (todos son idempotentes).
 4. En el archivo `.env.local` de FlowDesk, actualiza la variable `DATABASE_URL` con la nueva cadena de conexión.
 5. Comprueba el resultado con la verificación del final de esta guía.
 
@@ -76,6 +77,7 @@ Si Supabase presenta caídas, se cambia de instancia en la nube o se desea despl
    psql -U postgres -h localhost -d flowdesk -f db/18_rutinas_servicios.sql
    psql -U postgres -h localhost -d flowdesk -f db/19_rutinas_conocimiento.sql
    psql -U postgres -h localhost -d flowdesk -f db/20_rutinas_seguridad_usuarios.sql
+   psql -U postgres -h localhost -d flowdesk -f db/21_rutinas_operacion_plataforma.sql
    ```
 3. En `.env.local`, configurar:
    ```env

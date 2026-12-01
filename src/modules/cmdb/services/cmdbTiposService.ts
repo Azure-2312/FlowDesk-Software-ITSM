@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { query, queryRow, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 export async function listarTiposCi() {
@@ -50,11 +50,12 @@ export async function crearTipoCi(sesion: any, body: any, ip: string) {
   }
 
   // Registrar en auditoría
-  await query(
-    `INSERT INTO log_auditoria_sistema (id_usuario, modulo, accion, descripcion, detalles, direccion_ip)
-     VALUES ($1, 'CMDB', 'CREAR_TIPO_CI', $2, $3, $4)`,
+  await llamarProcedimiento(
+    "sp_auditoria_registrar",
     [
       sesion.id_usuario,
+      "CMDB",
+      "CREAR_TIPO_CI",
       `El usuario ${sesion.nombres} modeló la nueva clase de CI "${nombre}"`,
       JSON.stringify(row),
       ip,

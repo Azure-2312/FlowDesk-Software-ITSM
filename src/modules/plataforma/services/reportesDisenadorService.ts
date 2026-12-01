@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 
 const CLAVE_DASHBOARD = "dashboard_widgets_config";
 
@@ -16,10 +16,7 @@ export interface ContextoAuditoriaReportes {
 }
 
 export async function obtenerWidgetsDashboard() {
-  const fila = await queryRow<{ valor: any }>(
-    "SELECT valor FROM configuracion_sistema WHERE clave = $1",
-    [CLAVE_DASHBOARD]
-  );
+  const fila = await llamarFuncionFila<{ valor: any }>("fn_configuracion_valor", [CLAVE_DASHBOARD]);
 
   const widgets = fila?.valor?.widgets || WIDGETS_POR_DEFECTO;
   return { widgets };
@@ -28,20 +25,16 @@ export async function obtenerWidgetsDashboard() {
 export async function guardarWidgetsDashboard(body: any, contexto: ContextoAuditoriaReportes) {
   const widgets = Array.isArray(body.widgets) ? body.widgets : WIDGETS_POR_DEFECTO;
 
-  await query(
-    `INSERT INTO configuracion_sistema (clave, valor, fecha_modificacion, usuario_modificacion)
-       VALUES ($1, $2, now(), $3)
-       ON CONFLICT (clave) DO UPDATE SET
-         valor = EXCLUDED.valor,
-         fecha_modificacion = now(),
-         usuario_modificacion = EXCLUDED.usuario_modificacion`,
-    [CLAVE_DASHBOARD, JSON.stringify({ widgets }), contexto.idUsuario]
-  );
+  await llamarProcedimiento("sp_configuracion_guardar", [
+    CLAVE_DASHBOARD,
+    "REPORTES",
+    "Widgets y gráficos del tablero gerencial",
+    JSON.stringify({ widgets }),
+    contexto.idUsuario,
+  ]);
 
-  await query(
-    `INSERT INTO log_auditoria_sistema (
-        id_usuario, modulo, accion, descripcion, detalles, direccion_ip
-      ) VALUES ($1, $2, $3, $4, $5, $6)`,
+  await llamarProcedimiento(
+    "sp_auditoria_registrar",
     [
       contexto.idUsuario,
       "REPORTES",

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { TablaDobleScroll } from "@/shared/components/ui/TablaDobleScroll";
 
 interface LogItem {
-  id_log: number;
+  id_auditoria: number;
   id_usuario: number;
   usuario_nombre: string;
   usuario_correo: string;
@@ -62,7 +62,7 @@ export default function PaginaAuditoriaSistema() {
     if (logs.length === 0) return;
     const encabezados = ["ID", "Fecha", "Usuario", "Correo", "Modulo", "Accion", "Descripcion", "IP"];
     const filas = logs.map((l) => [
-      l.id_log,
+      l.id_auditoria,
       `"${new Date(l.fecha_creacion).toISOString()}"`,
       `"${(l.usuario_nombre || "").replace(/"/g, '""')}"`,
       `"${(l.usuario_correo || "").replace(/"/g, '""')}"`,
@@ -218,7 +218,7 @@ export default function PaginaAuditoriaSistema() {
               </thead>
               <tbody>
                 {logs.map((log) => (
-                  <tr key={log.id_log}>
+                  <tr key={log.id_auditoria}>
                     <td style={{ fontSize: 12, color: "#64748b", whiteSpace: "nowrap" }}>
                       {new Date(log.fecha_creacion).toLocaleString()}
                     </td>
@@ -296,7 +296,7 @@ export default function PaginaAuditoriaSistema() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 }}>
               <div>
                 <h2 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: "#0f172a" }}>
-                  Inspección de Registro Forense #{logSeleccionado.id_log}
+                  Inspección de Registro Forense #{logSeleccionado.id_auditoria}
                 </h2>
                 <span style={{ fontSize: 12, color: "#64748b" }}>
                   {new Date(logSeleccionado.fecha_creacion).toLocaleString()} | IP: {logSeleccionado.direccion_ip || "127.0.0.1"}

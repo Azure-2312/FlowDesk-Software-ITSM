@@ -158,8 +158,8 @@ export default function PaginaSeguridadLogs() {
             </thead>
             <tbody>
               {logs.map((l) => (
-                <tr key={l.id_log}>
-                  <td style={{ fontSize: 11, color: "#64748b", fontFamily: "monospace" }}>#{l.id_log}</td>
+                <tr key={l.id_registro}>
+                  <td style={{ fontSize: 11, color: "#64748b", fontFamily: "monospace" }}>#{l.id_registro}</td>
                   <td style={{ fontSize: 12, whiteSpace: "nowrap" }}>
                     {new Date(l.fecha).toLocaleString()}
                   </td>

@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 /**
@@ -40,32 +40,12 @@ const TABLAS_CLAVE: { etiqueta: string; tabla: string }[] = [
 
 export async function obtenerSaludSistema(): Promise<SaludSistema> {
   const inicio = Date.now();
-  const info = await queryRow<{ nombre: string; version: string }>(
-    "SELECT current_database() AS nombre, version() AS version"
-  );
+  const info = await llamarFuncionFila<{ nombre: string; version: string; tamano: string }>("fn_salud_base");
   const latenciaMs = Date.now() - inicio;
 
-  const tamano = await queryRow<{ tamano: string }>(
-    "SELECT pg_size_pretty(pg_database_size(current_database())) AS tamano"
-  );
+  const conexiones = await llamarFuncionFila<{ activas: number; totales: number; maximo: number }>("fn_salud_conexiones");
 
-  const conexiones = await queryRow<{ activas: number; totales: number; maximo: number }>(
-    `SELECT
-       COUNT(*) FILTER (WHERE state = 'active')::int AS activas,
-       COUNT(*)::int AS totales,
-       current_setting('max_connections')::int AS maximo
-     FROM pg_stat_activity
-     WHERE datname = current_database()`
-  );
-
-  const conteos = await query<{ tabla: string; registros: number }>(
-    `SELECT 'usuario' AS tabla, COUNT(*)::int AS registros FROM usuario
-     UNION ALL SELECT 'ticket', COUNT(*)::int FROM ticket
-     UNION ALL SELECT 'cambio', COUNT(*)::int FROM cambio
-     UNION ALL SELECT 'problema', COUNT(*)::int FROM problema
-     UNION ALL SELECT 'activo', COUNT(*)::int FROM activo
-     UNION ALL SELECT 'articulo_conocimiento', COUNT(*)::int FROM articulo_conocimiento`
-  );
+  const conteos = await llamarFuncion<{ tabla: string; registros: number }>("fn_salud_conteos");
 
   const mapaConteos = new Map(conteos.map((c) => [c.tabla, c.registros]));
   const tablas = TABLAS_CLAVE.map((t) => ({
@@ -83,7 +63,7 @@ export async function obtenerSaludSistema(): Promise<SaludSistema> {
       conectada: true,
       nombre: info?.nombre ?? "—",
       version: (info?.version ?? "").split(" ").slice(0, 2).join(" ") || "—",
-      tamano: tamano?.tamano ?? "—",
+      tamano: info?.tamano ?? "—",
       latencia_ms: latenciaMs,
     },
     conexiones: {
@@ -125,13 +105,7 @@ const INTERVALO_POR_CODIGO: Record<string, string> = {
 };
 
 export async function obtenerTareasProgramadas(): Promise<TareaProgramada[]> {
-  return query<TareaProgramada>(
-    `SELECT id_tarea, codigo, nombre, descripcion, frecuencia,
-            ultima_ejecucion, proxima_ejecucion, estado, duracion_ms,
-            ultimo_resultado, activo
-       FROM tarea_programada
-      ORDER BY nombre ASC`
-  );
+  return llamarFuncion<TareaProgramada>("fn_tarea_programada_listar", [null]);
 }
 
 /**
@@ -143,10 +117,7 @@ export async function ejecutarTareaProgramada(idTarea: number): Promise<TareaPro
     throw new ErrorDominio("El identificador de la tarea no es válido.", 400);
   }
 
-  const tarea = await queryRow<{ codigo: string; activo: boolean }>(
-    "SELECT codigo, activo FROM tarea_programada WHERE id_tarea = $1",
-    [idTarea]
-  );
+  const tarea = await llamarFuncionFila<{ codigo: string; activo: boolean }>("fn_tarea_programada_listar", [idTarea]);
 
   if (!tarea) {
     throw new ErrorDominio("La tarea programada no existe.", 404);
@@ -158,19 +129,8 @@ export async function ejecutarTareaProgramada(idTarea: number): Promise<TareaPro
   const duracionMs = 400 + Math.floor(Math.random() * 2600);
   const intervalo = INTERVALO_POR_CODIGO[tarea.codigo] ?? "1 hour";
 
-  const actualizada = await queryRow<TareaProgramada>(
-    `UPDATE tarea_programada
-        SET ultima_ejecucion  = now(),
-            proxima_ejecucion = now() + $2::interval,
-            estado            = 'exitoso',
-            duracion_ms       = $3,
-            ultimo_resultado  = $4
-      WHERE id_tarea = $1
-      RETURNING id_tarea, codigo, nombre, descripcion, frecuencia,
-                ultima_ejecucion, proxima_ejecucion, estado, duracion_ms,
-                ultimo_resultado, activo`,
-    [idTarea, intervalo, duracionMs, "OK: ejecución manual completada"]
-  );
+  await llamarProcedimiento("sp_tarea_programada_registrar", [idTarea, intervalo, duracionMs, "OK: ejecución manual completada"]);
+  const actualizada = await llamarFuncionFila<TareaProgramada>("fn_tarea_programada_listar", [idTarea]);
 
   if (!actualizada) {
     throw new ErrorDominio("No se pudo registrar la ejecución de la tarea.", 500);

@@ -1,5 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
-import { sqlVencidoActivo } from "@/shared/lib/sla-sql";
+import { llamarFuncion, llamarFuncionFila } from "@/shared/lib/db";
 
 /**
  * Servicio del panel del Solicitante (perfil 3).
@@ -8,19 +7,9 @@ import { sqlVencidoActivo } from "@/shared/lib/sla-sql";
  */
 
 export async function obtenerPanelSolicitante(idUsuario: number) {
-  const kpis = await queryRow<any>(
-    `SELECT
-       COUNT(*) FILTER (WHERE t.id_estado IN (1, 2, 3, 4))::int AS abiertos,
-       COUNT(*) FILTER (WHERE t.id_estado = 4)::int AS en_espera,
-       COUNT(*) FILTER (WHERE t.id_estado IN (5, 6)
-         AND COALESCE(t.fecha_resolucion, t.fecha_cierre) >= now() - interval '30 days')::int AS resueltos_30d,
-       COUNT(*) FILTER (WHERE ${sqlVencidoActivo()})::int AS vencidos
-     FROM ticket t
-     WHERE t.estado_registro = true AND t.id_usuario_solicitante = $1`,
-    [idUsuario]
-  );
+  const kpis = await llamarFuncionFila<any>("fn_panel_solicitante_indicadores", [idUsuario]);
 
-  const ticketsRecientes = await query<{
+  const ticketsRecientes = await llamarFuncion<{
     id_ticket: number;
     codigo_ticket: string;
     titulo: string;
@@ -29,28 +18,9 @@ export async function obtenerPanelSolicitante(idUsuario: number) {
     color_estado: string | null;
     fecha_creacion: string;
     fecha_limite_sla: string | null;
-  }>(
-    `SELECT t.id_ticket, t.codigo_ticket, t.titulo,
-            tt.nombre AS tipo,
-            et.nombre AS estado,
-            et.color AS color_estado,
-            t.fecha_creacion, t.fecha_limite_sla
-     FROM ticket t
-     LEFT JOIN tipo_ticket tt ON tt.id_tipo_ticket = t.id_tipo_ticket
-     LEFT JOIN estado_ticket et ON et.id_estado = t.id_estado
-     WHERE t.estado_registro = true AND t.id_usuario_solicitante = $1
-     ORDER BY t.fecha_creacion DESC
-     LIMIT 6`,
-    [idUsuario]
-  );
+  }>("fn_panel_solicitante_recientes", [idUsuario]);
 
-  const articulos = await query<{ id_articulo: number; titulo: string }>(
-    `SELECT id_articulo, titulo
-     FROM articulo_conocimiento
-     WHERE estado_registro = true AND estado_editorial = 'PUBLICADO'
-     ORDER BY visitas DESC NULLS LAST, fecha_publicacion DESC NULLS LAST
-     LIMIT 4`
-  );
+  const articulos = await llamarFuncion<{ id_articulo: number; titulo: string }>("fn_panel_solicitante_articulos");
 
   return {
     kpis: {

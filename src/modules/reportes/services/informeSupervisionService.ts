@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { query, queryRow, llamarFuncion } from "@/shared/lib/db";
 import { sqlPorVencer, sqlVencidoActivo } from "@/shared/lib/sla-sql";
 
 export interface MetadatosInforme {
@@ -68,7 +68,7 @@ export interface ResumenTickets {
 }
 
 export interface ActividadTecnica {
-  id_log: number;
+  id_auditoria: number;
   tecnico: string;
   modulo: string;
   accion: string;
@@ -322,22 +322,10 @@ export async function generarInformeSupervision(idUsuarioSupervisor: number): Pr
   }));
 
   // 7. Relación de actividades recientes de técnicos
-  const actRows = await query<any>(`
-    SELECT
-      l.id_log,
-      CONCAT(u.nombres, ' ', u.apellido_paterno) AS tecnico,
-      l.modulo,
-      l.accion,
-      l.descripcion,
-      l.fecha_creacion AS fecha
-    FROM log_auditoria_sistema l
-    JOIN usuario u ON u.id_usuario = l.id_usuario
-    ORDER BY l.fecha_creacion DESC
-    LIMIT 20
-  `);
+  const actRows = await llamarFuncion<any>("fn_auditoria_actividad_reciente");
 
   const actividadesRecientes: ActividadTecnica[] = actRows.map((a) => ({
-    id_log: a.id_log,
+    id_auditoria: a.id_auditoria,
     tecnico: a.tecnico || "Técnico Especialista",
     modulo: a.modulo || "Operaciones",
     accion: a.accion || "Actualización",
