@@ -11,7 +11,7 @@
 //   Administrador en Activos → Configuración → Facturación electrónica.
 // ============================================================================
 
-import { queryRow } from "@/shared/lib/db";
+import { llamarFuncionFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 export type TipoComprobante = "01" | "03";
@@ -79,7 +79,7 @@ export const ERRORES_NUBEFACT: Record<number, string> = {
 export const TIPO_NUBEFACT: Record<TipoComprobante, number> = { "01": 1, "03": 2 };
 
 export async function obtenerConfigNubefact(): Promise<ConfigNubefact> {
-  const fila = await queryRow<{ valor: any }>(`SELECT valor FROM configuracion_sistema WHERE clave = $1`, [CLAVE_CONFIG_NUBEFACT]);
+  const fila = await llamarFuncionFila<{ valor: any }>("fn_configuracion_valor", [CLAVE_CONFIG_NUBEFACT]);
   const valor = typeof fila?.valor === "string" ? JSON.parse(fila.valor) : fila?.valor;
   return { ...CONFIG_POR_DEFECTO, ...(valor || {}) };
 }

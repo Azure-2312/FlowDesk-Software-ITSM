@@ -272,12 +272,12 @@ export default function VistaInformeSupervision() {
               <td>{slaOla.tickets_vencidos === 0 ? "Adherencia óptima" : "Monitoreo continuo requerido"}</td>
             </tr>
             <tr>
-              <td>OLA - Transferencia Interdepartamental</td>
-              <td>≤ 4.0 horas</td>
-              <td style={{ fontWeight: 700 }}>{slaOla.ola_promedio_horas} hrs</td>
+              <td>OLA - Primera Atención del Grupo Resolutor</td>
+              <td>Según el OLA de cada grupo</td>
+              <td style={{ fontWeight: 700 }}>{slaOla.ola_promedio_horas !== null ? `${slaOla.ola_promedio_horas} hrs` : "—"}</td>
               <td style={{ textAlign: "center" }}>—</td>
               <td style={{ textAlign: "center" }}>—</td>
-              <td>Cumplimiento operativo del {slaOla.cumplimiento_ola_pct}%</td>
+              <td>{slaOla.cumplimiento_ola_pct !== null ? `Cumplimiento operativo del ${slaOla.cumplimiento_ola_pct}%` : "Sin tickets evaluados"}</td>
             </tr>
           </tbody>
         </table>

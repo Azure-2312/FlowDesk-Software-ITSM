@@ -1,4 +1,4 @@
-import { queryRow } from "@/shared/lib/db";
+import { llamarFuncionFila } from "@/shared/lib/db";
 
 /**
  * Resuelve el identificador del tipo de ticket a partir de su codigo
@@ -6,10 +6,7 @@ import { queryRow } from "@/shared/lib/db";
  * esta inactivo.
  */
 export async function obtenerIdTipoTicketPorCodigo(codigo: string): Promise<number | undefined> {
-  const tipo = await queryRow<{ id_tipo_ticket: number }>(
-    "SELECT id_tipo_ticket FROM tipo_ticket WHERE codigo = $1 AND estado_registro = true",
-    [codigo]
-  );
+  const tipo = await llamarFuncionFila<{ id_tipo_ticket: number }>("fn_ticket_tipo_por_codigo", [codigo]);
   return tipo?.id_tipo_ticket;
 }
 
@@ -21,14 +18,8 @@ export async function validarTipoTicket(
   idTicket: string | number,
   codigo: string
 ): Promise<boolean> {
-  const tipo = await queryRow<{ id_tipo_ticket: number }>(
-    "SELECT id_tipo_ticket FROM tipo_ticket WHERE codigo = $1 AND estado_registro = true",
-    [codigo]
-  );
-  const ticket = await queryRow<{ id_tipo_ticket: number }>(
-    "SELECT id_tipo_ticket FROM ticket WHERE id_ticket = $1 AND estado_registro = true",
-    [idTicket]
-  );
+  const tipo = await llamarFuncionFila<{ id_tipo_ticket: number }>("fn_ticket_tipo_por_codigo", [codigo]);
+  const ticket = await llamarFuncionFila<{ id_tipo_ticket: number }>("fn_ticket_tipo", [idTicket]);
   if (!tipo || !ticket) return false;
   return Number(tipo.id_tipo_ticket) === Number(ticket.id_tipo_ticket);
 }

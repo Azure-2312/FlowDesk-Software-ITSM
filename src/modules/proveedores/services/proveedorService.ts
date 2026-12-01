@@ -1,12 +1,7 @@
 import { randomUUID } from "crypto";
-import { query } from "@/shared/lib/db";
+import { llamarFuncion, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { validarCelular, validarCorreo, validarRuc } from "@/shared/lib/validaciones";
-
-const CAMPOS_LISTADO =
-  "id_proveedor,codigo_proveedor,nombre,razon_social,ruc,tipo_servicio,contacto_nombre,contacto_correo," +
-  "contacto_telefono,numero_contrato,fecha_inicio,fecha_vencimiento,servicio_soportado," +
-  "compromiso_sla,evaluacion_desempeno,estado,observaciones,fecha_creacion";
 
 export const ESTADOS_PROVEEDOR = ["ACTIVO", "EN_REVISION", "VENCIDO", "INACTIVO"] as const;
 
@@ -29,10 +24,7 @@ export interface DatosProveedor {
 
 /** Lista proveedores; el Gestor de Activos puede incluir los inactivos. */
 export async function listarProveedores(incluirInactivos: boolean) {
-  const where = incluirInactivos ? "" : "WHERE estado_registro=true";
-  return query(
-    `SELECT ${CAMPOS_LISTADO} FROM proveedor_ti ${where} ORDER BY fecha_vencimiento NULLS LAST,nombre`
-  );
+  return llamarFuncion("fn_proveedor_listar", [incluirInactivos]);
 }
 
 function textoOpcional(valor: unknown): string | null {
@@ -85,15 +77,7 @@ export async function crearProveedor(datos: DatosProveedor, idUsuario: number) {
   ];
 
   try {
-    const rows = await query(
-      `INSERT INTO proveedor_ti(codigo_proveedor,nombre,ruc,tipo_servicio,contacto_nombre,contacto_correo,
-         contacto_telefono,numero_contrato,fecha_inicio,fecha_vencimiento,servicio_soportado,
-         compromiso_sla,evaluacion_desempeno,estado,observaciones,usuario_creacion)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
-       RETURNING id_proveedor,codigo_proveedor,nombre,ruc,tipo_servicio,numero_contrato,fecha_vencimiento,estado`,
-      values
-    );
-    return rows[0];
+    return await llamarProcedimiento("sp_proveedor_crear", values, 8);
   } catch (e: any) {
     if (e?.code === "23505" && String(e?.constraint || "").includes("ruc")) {
       throw new ErrorDominio("Ya existe otro proveedor activo con ese RUC.", 409);
@@ -113,24 +97,18 @@ export async function actualizarProveedor(
   }
 
   // Al reactivar, el índice único puede rechazar el RUC si ya lo usa otro proveedor activo.
-  const rows = await query(
-    `UPDATE proveedor_ti
-     SET estado=$2::varchar,
-         observaciones=COALESCE($3,observaciones),
-         usuario_modificacion=$4,
-         fecha_modificacion=now(),
-         estado_registro=($2::varchar<>'INACTIVO')
-     WHERE id_proveedor=$1
-     RETURNING id_proveedor,codigo_proveedor,nombre,estado,observaciones`,
-    [id, estado, datos.observaciones === undefined ? null : String(datos.observaciones).trim(), idUsuario]
+  const fila = await llamarProcedimiento<any>(
+    "sp_proveedor_actualizar",
+    [id, estado, datos.observaciones === undefined ? null : String(datos.observaciones).trim(), idUsuario],
+    5
   ).catch((e: any) => {
     if (e?.code === "23505" && String(e?.constraint || "").includes("ruc")) {
       throw new ErrorDominio("Ya existe otro proveedor activo con ese RUC.", 409);
     }
     throw e;
   });
-  if (!rows.length) {
+  if (!fila?.id_proveedor) {
     throw new ErrorDominio("Proveedor no encontrado", 404);
   }
-  return rows[0];
+  return fila;
 }

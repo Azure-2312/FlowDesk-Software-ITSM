@@ -2,7 +2,7 @@
 // tributarios de cada proveedor (RUC y razón social).
 // El token NO se guarda aquí: vive en la variable de entorno NUBEFACT_TOKEN.
 
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { validarRuc } from "@/shared/lib/validaciones";
 import {
@@ -72,34 +72,26 @@ export async function guardarConfiguracion(entrada: Partial<ConfigNubefact>, idU
     throw new ErrorDominio("Para habilitar la integración registre la ruta de Nubefact y el RUC de la institución.");
   }
 
-  await query(
-    `INSERT INTO configuracion_sistema (clave, categoria, descripcion, valor, usuario_modificacion, fecha_modificacion)
-     VALUES ($1, 'INTEGRACIONES', 'Facturación electrónica SUNAT vía Nubefact (proveedor autorizado)', $2::jsonb, $3, now())
-     ON CONFLICT (clave) DO UPDATE SET valor = EXCLUDED.valor, usuario_modificacion = EXCLUDED.usuario_modificacion, fecha_modificacion = now()`,
-    [CLAVE_CONFIG_NUBEFACT, JSON.stringify(nueva), idUsuario]
-  );
+  await llamarProcedimiento("sp_configuracion_guardar", [
+    CLAVE_CONFIG_NUBEFACT, "INTEGRACIONES", "Facturación electrónica SUNAT vía Nubefact (proveedor autorizado)", JSON.stringify(nueva), idUsuario,
+  ]);
   return nueva;
 }
 
 export async function listarProveedoresFacturacion() {
-  return query(
-    `SELECT id_proveedor, codigo_proveedor, nombre, razon_social, ruc, (ruc IS NOT NULL) AS habilitado_sunat,
-            (SELECT COUNT(*)::int FROM comprobante_proveedor c WHERE c.id_proveedor = p.id_proveedor AND c.estado_registro) AS comprobantes
-       FROM proveedor_ti p WHERE estado_registro = true ORDER BY nombre`
-  );
+  return llamarFuncion("fn_proveedor_facturacion");
 }
 
 export async function guardarVinculoProveedor(idProveedor: number, entrada: { ruc?: string; razon_social?: string }) {
-  const existe = await queryRow(`SELECT 1 FROM proveedor_ti WHERE id_proveedor = $1 AND estado_registro = true`, [idProveedor]);
+  const existe = await llamarFuncionFila("fn_proveedor_ruc", [idProveedor]);
   if (!existe) throw new ErrorDominio("Proveedor no encontrado.", 404);
   const ruc = entrada.ruc ? String(entrada.ruc).trim() : null;
   const v = validarRuc(ruc, false);
   if (!v.valido) throw new ErrorDominio(`RUC del proveedor: ${v.mensaje}`);
   try {
-    await query(
-      `UPDATE proveedor_ti SET ruc = $2, razon_social = $3, fecha_modificacion = now() WHERE id_proveedor = $1`,
-      [idProveedor, ruc, entrada.razon_social ? String(entrada.razon_social).trim().slice(0, 255) : null]
-    );
+    await llamarProcedimiento("sp_proveedor_datos_tributarios", [
+      idProveedor, ruc, entrada.razon_social ? String(entrada.razon_social).trim().slice(0, 255) : null,
+    ]);
   } catch (e: any) {
     if (e?.code === "23505") throw new ErrorDominio("Ya existe otro proveedor con ese RUC.", 409);
     throw e;

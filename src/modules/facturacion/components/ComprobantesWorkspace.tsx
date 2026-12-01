@@ -604,7 +604,7 @@ function ArchivosComprobante({ id, archivos, emitido }: { id: number; archivos: 
                 </td>
                 <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>{(Number(a.tamano_bytes) / 1024).toFixed(1)} KB</td>
                 <td style={{ fontFamily: "ui-monospace, SFMono-Regular, Consolas, monospace", fontSize: 11.5, wordBreak: "break-all", minWidth: 160 }}>
-                  {String(a.hash_sha256).trim()}
+                  {String(a.huella_sha256).trim()}
                 </td>
                 <td style={{ whiteSpace: "nowrap" }}>{new Date(a.fecha_almacenamiento).toLocaleString("es-PE")}</td>
                 <td style={{ textAlign: "right" }}>

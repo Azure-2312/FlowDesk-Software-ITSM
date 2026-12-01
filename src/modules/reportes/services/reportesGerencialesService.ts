@@ -1,5 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
-import { sqlVencidoActivo } from "@/shared/lib/sla-sql";
+import { llamarFuncion, llamarFuncionFila } from "@/shared/lib/db";
 
 /**
  * Reportes gerenciales (HU-27) y base para la exportacion CSV.
@@ -114,10 +113,6 @@ export interface ReporteGerencial {
 
 const FORMATO_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Tiempo medio en horas (promedio sobre los tickets que tienen la marca de tiempo). */
-const EXPRESION_MTTR = `ROUND(AVG(EXTRACT(EPOCH FROM (t.fecha_resolucion - t.fecha_creacion)) / 3600), 2)::float8`;
-const EXPRESION_MTTA = `ROUND(AVG(EXTRACT(EPOCH FROM (t.fecha_primera_respuesta - t.fecha_creacion)) / 3600), 2)::float8`;
-
 function validarFechaParametro(valor: string, nombre: string): string {
   const limpio = valor.trim();
   if (!FORMATO_FECHA.test(limpio) || Number.isNaN(Date.parse(limpio))) {
@@ -165,159 +160,6 @@ export function parsearFiltrosReporteGerencial(
   return filtros;
 }
 
-interface AlcanceSql {
-  condiciones: string[];
-  parametros: unknown[];
-}
-
-function construirAlcance(
-  contexto: ContextoReporteGerencial,
-  filtros: FiltrosReporteGerencial
-): AlcanceSql {
-  const condiciones = ["t.estado_registro = true"];
-  const parametros: unknown[] = [];
-  const agregar = (valor: unknown): string => {
-    parametros.push(valor);
-    return `$${parametros.length}`;
-  };
-
-  // Alcance por perfil (misma logica que indicadoresService).
-  if (contexto.idPerfil === 4) {
-    const ref = agregar(contexto.idUsuario);
-    condiciones.push(`t.id_departamento IN (
-      SELECT d.id_departamento FROM departamento_ti d
-      WHERE d.id_supervisor = ${ref} AND d.estado_registro = true
-    )`);
-  } else if (contexto.idPerfil === 5) {
-    const ref = agregar(contexto.idUsuario);
-    condiciones.push(`t.id_departamento_empresa = (
-      SELECT u.id_departamento_empresa FROM usuario u WHERE u.id_usuario = ${ref}
-    )`);
-  }
-
-  if (filtros.desde) {
-    condiciones.push(`t.fecha_creacion >= (${agregar(filtros.desde)})::date`);
-  }
-  if (filtros.hasta) {
-    condiciones.push(`t.fecha_creacion < ((${agregar(filtros.hasta)})::date + INTERVAL '1 day')`);
-  }
-  if (filtros.idDepartamento) {
-    condiciones.push(`t.id_departamento = ${agregar(filtros.idDepartamento)}`);
-  }
-  if (filtros.idPrioridad) {
-    condiciones.push(`t.id_prioridad = ${agregar(filtros.idPrioridad)}`);
-  }
-
-  return { condiciones, parametros };
-}
-
-const SQL_KPIS = `
-  SELECT
-    COUNT(*)::int AS total,
-    COUNT(*) FILTER (WHERE tt.codigo = 'INCIDENTE')::int AS incidentes,
-    COUNT(*) FILTER (WHERE tt.codigo = 'SOLICITUD')::int AS solicitudes,
-    COUNT(*) FILTER (WHERE t.id_estado IN (1, 2, 3, 4))::int AS activos,
-    COUNT(*) FILTER (WHERE t.id_estado = 1)::int AS abiertos,
-    COUNT(*) FILTER (WHERE t.id_estado = 2)::int AS asignados,
-    COUNT(*) FILTER (WHERE t.id_estado = 3)::int AS en_proceso,
-    COUNT(*) FILTER (WHERE t.id_estado = 4)::int AS en_espera,
-    COUNT(*) FILTER (WHERE t.id_estado IN (5, 6))::int AS resueltos_total,
-    COUNT(*) FILTER (WHERE t.id_estado IN (5, 6) AND t.sla_cumplido = true)::int AS a_tiempo,
-    COUNT(*) FILTER (WHERE ${sqlVencidoActivo()})::int AS sla_vencidos,
-    ${EXPRESION_MTTR} AS mttr_horas,
-    ${EXPRESION_MTTA} AS mtta_horas,
-    ROUND(AVG(t.calificacion_csat), 2)::float8 AS csat_promedio,
-    COUNT(*) FILTER (WHERE t.calificacion_csat IS NOT NULL)::int AS csat_respondidas
-  FROM ticket t
-  LEFT JOIN tipo_ticket tt ON tt.id_tipo_ticket = t.id_tipo_ticket
-  WHERE {where}
-`;
-
-const SQL_POR_DEPARTAMENTO = `
-  SELECT
-    d.id_departamento,
-    COALESCE(d.nombre, 'Sin departamento TI') AS departamento,
-    COUNT(*)::int AS total,
-    COUNT(*) FILTER (WHERE t.id_estado IN (1, 2, 3, 4))::int AS activos,
-    COUNT(*) FILTER (WHERE t.id_estado IN (5, 6))::int AS resueltos,
-    COUNT(*) FILTER (WHERE t.id_estado IN (5, 6) AND t.sla_cumplido = true)::int AS a_tiempo,
-    ${EXPRESION_MTTR} AS mttr_horas,
-    ${EXPRESION_MTTA} AS mtta_horas
-  FROM ticket t
-  LEFT JOIN departamento_ti d ON d.id_departamento = t.id_departamento
-  WHERE {where}
-  GROUP BY d.id_departamento, d.nombre
-  ORDER BY total DESC, departamento ASC
-`;
-
-const SQL_POR_PRIORIDAD = `
-  SELECT
-    prio.id_prioridad,
-    prio.codigo,
-    prio.nombre AS prioridad,
-    prio.color,
-    COUNT(*)::int AS total,
-    COUNT(*) FILTER (WHERE t.id_estado IN (1, 2, 3, 4))::int AS activos,
-    COUNT(*) FILTER (WHERE t.id_estado IN (5, 6))::int AS resueltos,
-    COUNT(*) FILTER (WHERE t.id_estado IN (5, 6) AND t.sla_cumplido = true)::int AS a_tiempo,
-    ${EXPRESION_MTTR} AS mttr_horas
-  FROM ticket t
-  LEFT JOIN prioridad_ticket prio ON prio.id_prioridad = t.id_prioridad
-  WHERE {where}
-  GROUP BY prio.id_prioridad, prio.codigo, prio.nombre, prio.color, prio.nivel
-  ORDER BY prio.nivel ASC
-`;
-
-const SQL_POR_ESTADO = `
-  SELECT
-    e.id_estado,
-    e.nombre AS estado,
-    e.orden,
-    e.color,
-    COUNT(*)::int AS total
-  FROM ticket t
-  LEFT JOIN estado_ticket e ON e.id_estado = t.id_estado
-  WHERE {where}
-  GROUP BY e.id_estado, e.nombre, e.orden, e.color
-  ORDER BY e.orden ASC
-`;
-
-const SQL_POR_MES = `
-  SELECT
-    TO_CHAR(t.fecha_creacion, 'YYYY-MM') AS mes,
-    COUNT(*)::int AS total,
-    COUNT(*) FILTER (WHERE t.id_estado IN (5, 6))::int AS resueltos,
-    COUNT(*) FILTER (WHERE t.id_estado IN (5, 6) AND t.sla_cumplido = true)::int AS a_tiempo,
-    ${EXPRESION_MTTR} AS mttr_horas
-  FROM ticket t
-  WHERE {where}
-  GROUP BY 1
-  ORDER BY 1 ASC
-`;
-
-const SQL_CATALOGO_DEPARTAMENTOS = `
-  SELECT id_departamento AS id, nombre
-  FROM departamento_ti
-  WHERE estado_registro = true
-  ORDER BY nombre ASC
-`;
-
-const SQL_CATALOGO_PRIORIDADES = `
-  SELECT id_prioridad AS id, codigo, nombre
-  FROM prioridad_ticket
-  WHERE estado_registro = true
-  ORDER BY nivel ASC
-`;
-
-/**
- * Sustituye el marcador `{where}` por la clausula construida. Se usa una
- * funcion reemplazadora porque el texto contiene parametros `$1`, `$2`, ... y
- * `String.replace` interpretaria `$n` como grupos de captura si no.
- */
-function conWhere(sql: string, where: string): string {
-  return sql.replace("{where}", () => where);
-}
-
 /**
  * Construye el reporte gerencial completo: indicadores globales, desglose por
  * departamento, prioridad, estado y mes, mas los catalogos de filtros.
@@ -326,19 +168,25 @@ export async function obtenerReporteGerencial(
   contexto: ContextoReporteGerencial,
   filtros: FiltrosReporteGerencial = {}
 ): Promise<ReporteGerencial> {
-  const alcance = construirAlcance(contexto, filtros);
-  const where = alcance.condiciones.join(" AND ");
-  const parametros = alcance.parametros;
+  // Alcance por perfil (misma logica que indicadoresService) y filtros.
+  const parametros = [
+    contexto.idPerfil === 4 ? contexto.idUsuario : null,
+    contexto.idPerfil === 5 ? contexto.idUsuario : null,
+    filtros.desde ?? null,
+    filtros.hasta ?? null,
+    filtros.idDepartamento ?? null,
+    filtros.idPrioridad ?? null,
+  ];
 
   const [kpis, porDepartamento, porPrioridad, porEstado, porMes, departamentos, prioridades] =
     await Promise.all([
-      queryRow<Record<string, unknown>>(conWhere(SQL_KPIS, where), parametros),
-      query<Record<string, unknown>>(conWhere(SQL_POR_DEPARTAMENTO, where), parametros),
-      query<Record<string, unknown>>(conWhere(SQL_POR_PRIORIDAD, where), parametros),
-      query<Record<string, unknown>>(conWhere(SQL_POR_ESTADO, where), parametros),
-      query<Record<string, unknown>>(conWhere(SQL_POR_MES, where), parametros),
-      query<{ id: number; nombre: string }>(SQL_CATALOGO_DEPARTAMENTOS),
-      query<{ id: number; codigo: string; nombre: string }>(SQL_CATALOGO_PRIORIDADES),
+      llamarFuncionFila<Record<string, unknown>>("fn_reporte_gerencial_indicadores", parametros),
+      llamarFuncion<Record<string, unknown>>("fn_reporte_gerencial_departamentos", parametros),
+      llamarFuncion<Record<string, unknown>>("fn_reporte_gerencial_prioridades", parametros),
+      llamarFuncion<Record<string, unknown>>("fn_reporte_gerencial_estados", parametros),
+      llamarFuncion<Record<string, unknown>>("fn_reporte_gerencial_meses", parametros),
+      llamarFuncion<{ id: number; nombre: string }>("fn_reporte_departamentos"),
+      llamarFuncion<{ id_prioridad: number; codigo: string; nombre: string }>("fn_ticket_catalogo_prioridades"),
     ]);
 
   return {
@@ -349,7 +197,7 @@ export async function obtenerReporteGerencial(
     porMes: porMes as unknown as FilaMesReporte[],
     catalogos: {
       departamentos,
-      prioridades,
+      prioridades: prioridades.map((p) => ({ id: p.id_prioridad, codigo: p.codigo, nombre: p.nombre })),
     },
   };
 }

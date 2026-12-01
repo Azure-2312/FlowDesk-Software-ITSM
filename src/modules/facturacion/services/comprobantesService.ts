@@ -8,8 +8,7 @@
 // ============================================================================
 
 import crypto from "crypto";
-import type { PoolClient } from "pg";
-import { query, queryRow, transaccion } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 import type { SesionUsuario } from "@/types";
 import {
@@ -56,41 +55,27 @@ function perfil(sesion: SesionUsuario): number {
 }
 
 async function areaDelUsuario(idUsuario: number): Promise<number | null> {
-  const fila = await queryRow<{ id_departamento_empresa: number | null }>(
-    `SELECT id_departamento_empresa FROM usuario WHERE id_usuario = $1`,
-    [idUsuario]
-  );
+  const fila = await llamarFuncionFila<{ id_departamento_empresa: number | null }>("fn_usuario_area", [idUsuario, false]);
   return fila?.id_departamento_empresa ?? null;
 }
 
-/** Filtro SQL de alcance según el perfil activo (misma tabla, distinto alcance) */
-async function filtroAlcance(sesion: SesionUsuario, params: any[]): Promise<string> {
+/** Alcance según el perfil activo (misma tabla, distinto alcance): todo, o solo el área indicada. */
+async function alcanceDe(sesion: SesionUsuario): Promise<{ todo: boolean; area: number | null }> {
   const p = perfil(sesion);
-  if (PERFILES_ALCANCE_TOTAL.includes(p)) return "";
-  if (p === 5) {
-    const area = await areaDelUsuario(sesion.id_usuario);
-    if (!area) return "AND false";
-    params.push(area);
-    return `AND c.id_departamento_empresa = $${params.length}`;
-  }
-  return "AND false";
+  if (PERFILES_ALCANCE_TOTAL.includes(p)) return { todo: true, area: null };
+  return { todo: false, area: p === 5 ? await areaDelUsuario(sesion.id_usuario) : null };
 }
 
 async function registrarEvento(
-  cliente: PoolClient | null,
   idComprobante: number,
   accion: string,
   sesion: SesionUsuario,
-  estadoAnterior: string | null,
-  estadoNuevo: string | null,
-  detalle?: Record<string, unknown>
+  estado: string | null,
+  detalle: Record<string, unknown>
 ) {
-  const sql = `INSERT INTO comprobante_proveedor_evento
-      (id_comprobante, accion, estado_anterior, estado_nuevo, detalle, id_usuario, id_perfil)
-    VALUES ($1, $2, $3, $4, $5, $6, $7)`;
-  const params = [idComprobante, accion, estadoAnterior, estadoNuevo, detalle ? JSON.stringify(detalle) : null, sesion.id_usuario, perfil(sesion)];
-  if (cliente) await cliente.query(sql, params);
-  else await query(sql, params);
+  await llamarProcedimiento("sp_comprobante_evento", [
+    idComprobante, accion, estado, estado, JSON.stringify(detalle), sesion.id_usuario, perfil(sesion),
+  ]);
 }
 
 // ---------------------------------------------------------------------------
@@ -101,74 +86,19 @@ export async function listarComprobantes(
   sesion: SesionUsuario,
   filtros: { estado?: string; conformidad?: string; texto?: string } = {}
 ) {
-  const params: any[] = [];
-  const alcance = await filtroAlcance(sesion, params);
-  let extra = "";
-  if (filtros.estado) { params.push(filtros.estado); extra += ` AND c.estado = $${params.length}`; }
-  if (filtros.conformidad) { params.push(filtros.conformidad); extra += ` AND c.conformidad = $${params.length}`; }
-  if (filtros.texto) {
-    params.push(`%${filtros.texto}%`);
-    extra += ` AND (c.codigo ILIKE $${params.length} OR p.nombre ILIKE $${params.length} OR p.ruc ILIKE $${params.length}
-               OR (c.serie || '-' || COALESCE(c.correlativo, '')) ILIKE $${params.length})`;
-  }
-  return query(
-    `SELECT c.id_comprobante, c.codigo, c.tipo_documento, c.serie, c.correlativo, c.fecha_emision,
-            c.moneda, c.subtotal, c.igv, c.total, c.estado, c.estado_sunat, c.mensaje_sunat,
-            c.conformidad, c.fecha_conformidad, c.id_documento_api, c.fecha_creacion,
-            p.id_proveedor, COALESCE(p.razon_social, p.nombre) AS proveedor, p.ruc AS proveedor_ruc,
-            d.nombre AS area, r.codigo AS recepcion_codigo
-       FROM comprobante_proveedor c
-       JOIN proveedor_ti p ON p.id_proveedor = c.id_proveedor
-       LEFT JOIN departamento_empresa d ON d.id_departamento_empresa = c.id_departamento_empresa
-       LEFT JOIN recepcion_activo r ON r.id_recepcion = c.id_recepcion
-      WHERE c.estado_registro = true ${alcance} ${extra}
-      ORDER BY c.fecha_creacion DESC
-      LIMIT 500`,
-    params
-  );
+  const { todo, area } = await alcanceDe(sesion);
+  return llamarFuncion("fn_comprobante_listar", [todo, area, filtros.estado || null, filtros.conformidad || null, filtros.texto || null]);
 }
 
 export async function obtenerComprobante(id: number, sesion: SesionUsuario) {
-  const params: any[] = [id];
-  const alcance = await filtroAlcance(sesion, params);
-  const cabecera = await queryRow(
-    `SELECT c.*, COALESCE(p.razon_social, p.nombre) AS proveedor, p.ruc AS proveedor_ruc,
-            d.nombre AS area, r.codigo AS recepcion_codigo, ct.codigo AS contrato_codigo,
-            uc.nombres AS usuario_conformidad_nombre
-       FROM comprobante_proveedor c
-       JOIN proveedor_ti p ON p.id_proveedor = c.id_proveedor
-       LEFT JOIN departamento_empresa d ON d.id_departamento_empresa = c.id_departamento_empresa
-       LEFT JOIN recepcion_activo r ON r.id_recepcion = c.id_recepcion
-       LEFT JOIN contrato_ti ct ON ct.id_contrato = c.id_contrato
-       LEFT JOIN usuario uc ON uc.id_usuario = c.id_usuario_conformidad
-      WHERE c.id_comprobante = $1 AND c.estado_registro = true ${alcance}`,
-    params
-  );
+  const { todo, area } = await alcanceDe(sesion);
+  const cabecera = await llamarFuncionFila<any>("fn_comprobante_obtener", [id, todo, area]);
   if (!cabecera) throw new ErrorDominio("Comprobante no encontrado o fuera de su alcance.", 404);
   const [items, eventos, archivos] = await Promise.all([
-    query(
-      `SELECT dt.*, a.codigo_patrimonial
-         FROM comprobante_proveedor_detalle dt
-         LEFT JOIN activo a ON a.id_activo = dt.id_activo
-        WHERE dt.id_comprobante = $1 ORDER BY dt.id_detalle`,
-      [id]
-    ),
-    query(
-      `SELECT e.id_evento, e.accion, e.estado_anterior, e.estado_nuevo, e.detalle, e.fecha,
-              u.nombres AS usuario, pf.nombre AS perfil
-         FROM comprobante_proveedor_evento e
-         LEFT JOIN usuario u ON u.id_usuario = e.id_usuario
-         LEFT JOIN perfiles pf ON pf.id_perfil = e.id_perfil
-        WHERE e.id_comprobante = $1 ORDER BY e.fecha, e.id_evento`,
-      [id]
-    ),
+    llamarFuncion("fn_comprobante_items", [id]),
+    llamarFuncion("fn_comprobante_eventos", [id]),
     // Solo metadatos: el contenido se entrega por la ruta de descarga.
-    query(
-      `SELECT tipo, nombre, tamano_bytes, hash_sha256, fecha_almacenamiento
-         FROM comprobante_proveedor_archivo WHERE id_comprobante = $1
-        ORDER BY CASE tipo WHEN 'xml' THEN 1 WHEN 'cdr' THEN 2 ELSE 3 END`,
-      [id]
-    ),
+    llamarFuncion("fn_comprobante_archivos", [id]),
   ]);
   return { ...cabecera, items, eventos, archivos };
 }
@@ -176,20 +106,11 @@ export async function obtenerComprobante(id: number, sesion: SesionUsuario) {
 /** Catálogos para el formulario de registro */
 export async function catalogosRegistro() {
   const [proveedores, recepciones, areas, activos, contratos] = await Promise.all([
-    query(
-      `SELECT id_proveedor, COALESCE(razon_social, nombre) AS nombre, ruc, (ruc IS NOT NULL) AS habilitado_sunat
-         FROM proveedor_ti WHERE estado_registro = true ORDER BY 2`
-    ),
-    query(
-      `SELECT id_recepcion, codigo, id_proveedor, documento, fecha_recepcion
-         FROM recepcion_activo WHERE estado_registro = true ORDER BY fecha_recepcion DESC LIMIT 200`
-    ),
-    query(`SELECT id_departamento_empresa, nombre FROM departamento_empresa WHERE estado_registro = true ORDER BY nombre`),
-    query(
-      `SELECT id_activo, codigo_patrimonial, marca, modelo, tipo_activo
-         FROM activo WHERE estado_registro = true ORDER BY codigo_patrimonial LIMIT 1000`
-    ),
-    query(`SELECT id_contrato, codigo, nombre, id_proveedor FROM contrato_ti WHERE estado_registro = true ORDER BY codigo`),
+    llamarFuncion("fn_proveedor_catalogo"),
+    llamarFuncion("fn_recepcion_catalogo"),
+    llamarFuncion("fn_departamento_empresa_activos"),
+    llamarFuncion("fn_activo_catalogo"),
+    llamarFuncion("fn_contrato_catalogo"),
   ]);
   return { proveedores, recepciones, areas, activos, contratos };
 }
@@ -212,10 +133,7 @@ export async function registrarComprobante(entrada: ComprobanteEntrada, sesion: 
     if (!(Number(i.valor_unitario) >= 0)) throw new ErrorDominio(`Ítem ${n + 1}: el valor unitario no es válido.`);
   }
 
-  const proveedor = await queryRow<{ ruc: string | null }>(
-    `SELECT ruc FROM proveedor_ti WHERE id_proveedor = $1 AND estado_registro = true`,
-    [entrada.id_proveedor]
-  );
+  const proveedor = await llamarFuncionFila<{ ruc: string | null }>("fn_proveedor_ruc", [entrada.id_proveedor]);
   if (!proveedor) throw new ErrorDominio("Proveedor no encontrado.", 404);
   if (entrada.tipo_documento === "01" && !proveedor.ruc) {
     throw new ErrorDominio("El proveedor no tiene RUC registrado; regístrelo en la configuración de facturación electrónica.");
@@ -235,46 +153,29 @@ export async function registrarComprobante(entrada: ComprobanteEntrada, sesion: 
   const config = await obtenerConfigNubefact();
   const serie = entrada.tipo_documento === "01" ? config.serie_factura || "FFF1" : config.serie_boleta || "BBB1";
 
-  return transaccion(async (cliente) => {
-    const anio = new Date().getFullYear();
-    const sec = await cliente.query(
-      `SELECT COUNT(*)::int + 1 AS n FROM comprobante_proveedor WHERE codigo LIKE $1`,
-      [`CPE-${anio}-%`]
-    );
-    const codigo = `CPE-${anio}-${String(sec.rows[0].n).padStart(4, "0")}`;
-    const ins = await cliente.query(
-      `INSERT INTO comprobante_proveedor
-         (codigo, id_proveedor, id_recepcion, id_contrato, id_departamento_empresa, tipo_documento, serie,
-          fecha_emision, fecha_vencimiento, moneda, forma_pago, subtotal, igv, total, observaciones, usuario_creacion)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
-       RETURNING id_comprobante, codigo`,
-      [
-        codigo, entrada.id_proveedor, entrada.id_recepcion || null, entrada.id_contrato || null,
-        entrada.id_departamento_empresa || null, entrada.tipo_documento, serie, entrada.fecha_emision,
-        entrada.fecha_vencimiento || null, entrada.moneda || "PEN", entrada.forma_pago || "Contado",
-        subtotal, igv, redondear(subtotal + igv), entrada.observaciones || null, sesion.id_usuario,
-      ]
-    );
-    const id = ins.rows[0].id_comprobante as number;
-    for (const i of calculados) {
-      await cliente.query(
-        `INSERT INTO comprobante_proveedor_detalle
-           (id_comprobante, id_activo, codigo, descripcion, unidad, cantidad, valor_unitario, porcentaje_igv, subtotal, igv, total)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-        [id, i.id_activo || null, String(i.codigo || "ITEM").slice(0, 50), String(i.descripcion).slice(0, 500), i.unidad,
-         i.cantidad, i.valor_unitario, i.porcentaje_igv, i.subtotal, i.igv, i.total]
-      );
-    }
-    await registrarEvento(cliente, id, "REGISTRO", sesion, null, "BORRADOR", { total: redondear(subtotal + igv), items: calculados.length });
-    return ins.rows[0];
-  });
+  return llamarProcedimiento<{ id_comprobante: number; codigo: string }>(
+    "sp_comprobante_registrar",
+    [
+      entrada.id_proveedor, entrada.id_recepcion || null, entrada.id_contrato || null, entrada.id_departamento_empresa || null,
+      entrada.tipo_documento, serie, entrada.fecha_emision, entrada.fecha_vencimiento || null, entrada.moneda || "PEN",
+      entrada.forma_pago || "Contado", subtotal, igv, redondear(subtotal + igv), entrada.observaciones || null,
+      JSON.stringify(
+        calculados.map((i) => ({
+          id_activo: i.id_activo || null, codigo: String(i.codigo || "ITEM").slice(0, 50), descripcion: String(i.descripcion).slice(0, 500),
+          unidad: i.unidad, cantidad: i.cantidad, valor_unitario: i.valor_unitario, porcentaje_igv: i.porcentaje_igv,
+          subtotal: i.subtotal, igv: i.igv, total: i.total,
+        }))
+      ),
+      sesion.id_usuario, perfil(sesion),
+    ],
+    2
+  );
 }
 
 export async function anularBorrador(id: number, sesion: SesionUsuario) {
   const c = await obtenerComprobante(id, sesion);
   if (c.estado !== "BORRADOR") throw new ErrorDominio("Solo se anulan comprobantes en borrador (aún no enviados a SUNAT).", 409);
-  await query(`UPDATE comprobante_proveedor SET estado = 'ANULADO', usuario_modificacion = $2, fecha_modificacion = now() WHERE id_comprobante = $1`, [id, sesion.id_usuario]);
-  await registrarEvento(null, id, "ANULACION", sesion, "BORRADOR", "ANULADO");
+  await llamarProcedimiento("sp_comprobante_anular", [id, sesion.id_usuario, perfil(sesion)]);
 }
 
 // ---------------------------------------------------------------------------
@@ -392,17 +293,8 @@ function armarPayload(c: any, config: Awaited<ReturnType<typeof obtenerConfigNub
  * sistema lo envíe). El bloqueo evita que dos emisiones tomen el mismo número.
  */
 async function reservarNumero(id: number, tipo: TipoComprobante, serie: string, minimo = 1): Promise<number> {
-  return transaccion(async (cliente) => {
-    await cliente.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`cpe:${tipo}:${serie}`]);
-    const r = await cliente.query(
-      `SELECT COALESCE(MAX(correlativo::int), 0) + 1 AS n FROM comprobante_proveedor
-        WHERE tipo_documento = $1 AND serie = $2 AND correlativo ~ '^[0-9]{1,8}$' AND id_comprobante <> $3`,
-      [tipo, serie, id]
-    );
-    const numero = Math.max(Number(r.rows[0].n), minimo);
-    await cliente.query(`UPDATE comprobante_proveedor SET serie = $2, correlativo = $3 WHERE id_comprobante = $1`, [id, serie, String(numero)]);
-    return numero;
-  });
+  const r = await llamarProcedimiento<{ numero: number }>("sp_comprobante_reservar_numero", [id, tipo, serie, minimo], 1);
+  return Number(r!.numero);
 }
 
 async function guardarRespuesta(
@@ -415,18 +307,13 @@ async function guardarRespuesta(
 ) {
   const estado = clasificar(r);
   const mensaje = mensajeSunat(r);
-  await query(
-    `UPDATE comprobante_proveedor
-        SET estado = $2, estado_sunat = $3, codigo_respuesta_sunat = $4, mensaje_sunat = $5,
-            id_documento_api = COALESCE($6, id_documento_api), fecha_emision = COALESCE($7::date, fecha_emision),
-            fecha_envio_sunat = COALESCE(fecha_envio_sunat, now()), usuario_modificacion = $8, fecha_modificacion = now()
-      WHERE id_comprobante = $1`,
-    [id, estado, ESTADO_SUNAT[estado], r.sunat_responsecode ? String(r.sunat_responsecode).slice(0, 20) : null, mensaje,
-     r.numero ?? null, fechaEmision, sesion.id_usuario]
-  );
-  await registrarEvento(null, id, accion, sesion, estadoAnterior, estado, {
+  const detalle = {
     serie: r.serie, numero: r.numero, aceptada_por_sunat: r.aceptada_por_sunat ?? null, codigo_sunat: r.sunat_responsecode ?? null, mensaje,
-  });
+  };
+  await llamarProcedimiento("sp_comprobante_guardar_respuesta", [
+    id, estado, ESTADO_SUNAT[estado], r.sunat_responsecode ? String(r.sunat_responsecode).slice(0, 20) : null, mensaje,
+    r.numero ?? null, fechaEmision, accion, estadoAnterior, JSON.stringify(detalle), sesion.id_usuario, perfil(sesion),
+  ]);
   const archivos = await almacenarArchivos(id, r, sesion);
   return { estado, mensaje, archivos_almacenados: archivos };
 }
@@ -491,13 +378,10 @@ async function descargarDeNubefact(url: string): Promise<{ contenido: Buffer; ti
 async function almacenarArchivos(id: number, r: RespuestaNubefact, sesion: SesionUsuario): Promise<TipoArchivo[]> {
   const guardados: TipoArchivo[] = [];
   try {
-    const existentes = await query<{ tipo: TipoArchivo }>(`SELECT tipo FROM comprobante_proveedor_archivo WHERE id_comprobante = $1`, [id]);
+    const existentes = await llamarFuncion<{ tipo: TipoArchivo }>("fn_comprobante_archivos", [id]);
     const faltan = TIPOS_ARCHIVO.filter((t) => !existentes.some((e) => e.tipo === t));
     if (faltan.length === 0) return guardados;
-    const c = await queryRow<{ tipo_documento: string; serie: string; correlativo: string }>(
-      `SELECT tipo_documento, serie, correlativo FROM comprobante_proveedor WHERE id_comprobante = $1`,
-      [id]
-    );
+    const c = await llamarFuncionFila<{ tipo_documento: string; serie: string; correlativo: string }>("fn_comprobante_numero", [id]);
     if (!c?.correlativo) return guardados;
 
     const detalle: Record<string, unknown> = {};
@@ -512,25 +396,22 @@ async function almacenarArchivos(id: number, r: RespuestaNubefact, sesion: Sesio
           continue;
         }
         const nombre = `${tipo === "cdr" ? "R-" : ""}${c.tipo_documento}-${c.serie}-${c.correlativo}.${extension(tipo, tipoContenido, contenido)}`;
-        const hash = sha256(contenido);
-        const ins = await query(
-          `INSERT INTO comprobante_proveedor_archivo
-             (id_comprobante, tipo, nombre, tipo_contenido, tamano_bytes, hash_sha256, contenido, origen, id_usuario)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-           ON CONFLICT (id_comprobante, tipo) DO NOTHING
-           RETURNING tipo`,
-          [id, tipo, nombre, tipoContenido, contenido.length, hash, contenido, new URL(url).hostname, sesion.id_usuario]
+        const huella = sha256(contenido);
+        const ins = await llamarProcedimiento<{ guardado: boolean }>(
+          "sp_comprobante_archivo_guardar",
+          [id, tipo, nombre, tipoContenido, huella, contenido, new URL(url).hostname, sesion.id_usuario],
+          1
         );
-        if (ins.length > 0) {
+        if (ins?.guardado) {
           guardados.push(tipo);
-          detalle[tipo] = { bytes: contenido.length, sha256: hash };
+          detalle[tipo] = { bytes: contenido.length, sha256: huella };
         }
       } catch (e: any) {
         detalle[tipo] = e?.message || "no disponible";
       }
     }
     if (Object.keys(detalle).length > 0) {
-      await registrarEvento(null, id, guardados.length > 0 ? "ARCHIVOS_ALMACENADOS" : "ARCHIVOS_PENDIENTES", sesion, null, null, detalle);
+      await registrarEvento(id, guardados.length > 0 ? "ARCHIVOS_ALMACENADOS" : "ARCHIVOS_PENDIENTES", sesion, null, detalle);
     }
   } catch (e: any) {
     console.error("No se pudieron almacenar los archivos del comprobante", id, e?.message);
@@ -539,11 +420,7 @@ async function almacenarArchivos(id: number, r: RespuestaNubefact, sesion: Sesio
 }
 
 async function marcarError(id: number, sesion: SesionUsuario, estadoAnterior: string, accion: string, mensaje: string) {
-  await query(
-    `UPDATE comprobante_proveedor SET estado = 'ERROR', mensaje_sunat = $2, usuario_modificacion = $3, fecha_modificacion = now() WHERE id_comprobante = $1`,
-    [id, mensaje.slice(0, 1000), sesion.id_usuario]
-  );
-  await registrarEvento(null, id, accion, sesion, estadoAnterior, "ERROR", { mensaje });
+  await llamarProcedimiento("sp_comprobante_marcar_error", [id, accion, estadoAnterior, mensaje, sesion.id_usuario, perfil(sesion)]);
 }
 
 /**
@@ -612,7 +489,7 @@ export async function actualizarEstadoSunat(id: number, sesion: SesionUsuario) {
   const r = await consultarComprobante(c.tipo_documento, c.serie, Number(c.correlativo));
   if (r.json.errors) {
     const detalle = describirError(r.json);
-    await registrarEvento(null, id, "CONSULTA_SUNAT_FALLIDA", sesion, c.estado, c.estado, { mensaje: detalle });
+    await registrarEvento(id, "CONSULTA_SUNAT_FALLIDA", sesion, c.estado, { mensaje: detalle });
     throw new ErrorDominio(`Nubefact: ${detalle}`, 502);
   }
   return guardarRespuesta(id, r.json, sesion, c.estado, "CONSULTA_SUNAT");
@@ -627,10 +504,7 @@ export async function archivoComprobante(id: number, sesion: SesionUsuario, arch
   if (!c.correlativo || ["BORRADOR", "ERROR"].includes(c.estado)) throw new ErrorDominio("El comprobante aún no fue emitido.", 409);
 
   const leerGuardado = () =>
-    queryRow<{ nombre: string; tipo_contenido: string; hash_sha256: string; contenido: Buffer }>(
-      `SELECT nombre, tipo_contenido, hash_sha256, contenido FROM comprobante_proveedor_archivo WHERE id_comprobante = $1 AND tipo = $2`,
-      [id, archivo]
-    );
+    llamarFuncionFila<{ nombre: string; tipo_contenido: string; huella_sha256: string; contenido: Buffer }>("fn_comprobante_archivo", [id, archivo]);
 
   let guardado = await leerGuardado();
   if (!guardado) {
@@ -642,11 +516,11 @@ export async function archivoComprobante(id: number, sesion: SesionUsuario, arch
       throw new ErrorDominio(archivo === "cdr" ? "SUNAT aún no devolvió la constancia de recepción (CDR)." : "Nubefact aún no generó el archivo.", 409);
     }
   }
-  if (sha256(guardado.contenido) !== guardado.hash_sha256.trim()) {
-    await registrarEvento(null, id, "INTEGRIDAD_FALLIDA", sesion, null, null, { archivo });
+  if (sha256(guardado.contenido) !== guardado.huella_sha256.trim()) {
+    await registrarEvento(id, "INTEGRIDAD_FALLIDA", sesion, null, { archivo });
     throw new ErrorDominio("La huella del archivo no coincide: el archivo fue alterado.", 500);
   }
-  return { contenido: guardado.contenido, tipoContenido: guardado.tipo_contenido, nombre: guardado.nombre, hash: guardado.hash_sha256.trim() };
+  return { contenido: guardado.contenido, tipoContenido: guardado.tipo_contenido, nombre: guardado.nombre, hash: guardado.huella_sha256.trim() };
 }
 
 // ---------------------------------------------------------------------------
@@ -668,28 +542,7 @@ export async function registrarConformidad(
   if (c.conformidad === "CONFORME") throw new ErrorDominio("El comprobante ya tiene conformidad.", 409);
   const config = await obtenerConfigNubefact();
 
-  await transaccion(async (cliente) => {
-    await cliente.query(
-      `UPDATE comprobante_proveedor
-          SET conformidad = $2, observacion_conformidad = $3, id_usuario_conformidad = $4, fecha_conformidad = now(),
-              usuario_modificacion = $4, fecha_modificacion = now()
-        WHERE id_comprobante = $1`,
-      [id, decision, observacion || null, sesion.id_usuario]
-    );
-    let activosActualizados = 0;
-    if (decision === "CONFORME" && config.exigir_conformidad_para_costo) {
-      // Costo de adquisición de cada activo = valor unitario con IGV del comprobante
-      const r = await cliente.query(
-        `UPDATE activo a
-            SET costo_compra = ROUND(d.valor_unitario * (1 + d.porcentaje_igv / 100), 2),
-                fecha_adquisicion = COALESCE(a.fecha_adquisicion, $2::date),
-                usuario_modificacion = $3, fecha_modificacion = now()
-           FROM comprobante_proveedor_detalle d
-          WHERE d.id_comprobante = $1 AND d.id_activo = a.id_activo`,
-        [id, c.fecha_emision, sesion.id_usuario]
-      );
-      activosActualizados = r.rowCount || 0;
-    }
-    await registrarEvento(cliente, id, "CONFORMIDAD", sesion, c.conformidad, decision, { observacion, activos_actualizados: activosActualizados });
-  });
+  // Con la conformidad, el costo de cada activo pasa a ser su valor unitario con IGV del comprobante.
+  const actualizarCosto = decision === "CONFORME" && config.exigir_conformidad_para_costo;
+  await llamarProcedimiento("sp_comprobante_conformidad", [id, decision, observacion || null, actualizarCosto, sesion.id_usuario, perfil(sesion)]);
 }

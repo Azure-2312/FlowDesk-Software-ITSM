@@ -1,5 +1,4 @@
-import { query, queryRow, llamarFuncion } from "@/shared/lib/db";
-import { sqlPorVencer, sqlVencidoActivo } from "@/shared/lib/sla-sql";
+import { llamarFuncion, llamarFuncionFila } from "@/shared/lib/db";
 
 export interface MetadatosInforme {
   fecha_emision: string;
@@ -50,8 +49,8 @@ export interface SlaOlaMetricas {
   cumplimiento_respuesta_pct: number;
   tickets_en_riesgo: number;
   tickets_vencidos: number;
-  ola_promedio_horas: number;
-  cumplimiento_ola_pct: number;
+  ola_promedio_horas: number | null;
+  cumplimiento_ola_pct: number | null;
 }
 
 export interface ResumenTickets {
@@ -98,10 +97,7 @@ export interface DatosInformeSupervision {
 
 export async function generarInformeSupervision(idUsuarioSupervisor: number): Promise<DatosInformeSupervision> {
   // 1. Metadatos del supervisor
-  const supInfo = await queryRow<{ nombre: string; correo: string }>(`
-    SELECT CONCAT(nombres, ' ', apellido_paterno) AS nombre, correo_electronico AS correo
-    FROM usuario WHERE id_usuario = $1
-  `, [idUsuarioSupervisor]);
+  const supInfo = await llamarFuncionFila<{ nombre: string; correo: string }>("fn_usuario_nombre", [idUsuarioSupervisor]);
 
   const metadatos: MetadatosInforme = {
     fecha_emision: new Date().toLocaleString("es-PE", { dateStyle: "long", timeStyle: "medium" }),
@@ -112,21 +108,7 @@ export async function generarInformeSupervision(idUsuarioSupervisor: number): Pr
   };
 
   // 2. Resumen global de tickets
-  const tGlobal = await queryRow<any>(`
-    SELECT
-      COUNT(*)::int AS total,
-      COUNT(*) FILTER (WHERE id_estado IN (1, 2, 3, 4))::int AS abiertos,
-      COUNT(*) FILTER (WHERE id_estado = 5)::int AS resueltos,
-      COUNT(*) FILTER (WHERE id_estado = 6)::int AS cancelados,
-      COUNT(*) FILTER (WHERE id_prioridad = 1)::int AS p1_criticos,
-      COUNT(*) FILTER (WHERE id_prioridad = 2)::int AS p2_altos,
-      COUNT(*) FILTER (WHERE id_prioridad = 3)::int AS p3_medios,
-      COUNT(*) FILTER (WHERE id_prioridad = 4)::int AS p4_bajos,
-      COUNT(*) FILTER (WHERE id_tipo_ticket = 1)::int AS incidentes,
-      COUNT(*) FILTER (WHERE id_tipo_ticket = 2)::int AS solicitudes
-    FROM ticket
-    WHERE estado_registro = true
-  `);
+  const tGlobal = await llamarFuncionFila<any>("fn_informe_tickets");
 
   const resumenTickets: ResumenTickets = {
     total: tGlobal?.total || 0,
@@ -142,18 +124,11 @@ export async function generarInformeSupervision(idUsuarioSupervisor: number): Pr
   };
 
   // 3. Métricas SLA / OLA
-  const slaStats = await queryRow<any>(`
-    SELECT
-      COUNT(*)::int AS total,
-      COUNT(*) FILTER (WHERE sla_cumplido = true)::int AS cump_resolucion,
-      COUNT(*) FILTER (WHERE fecha_primera_respuesta IS NOT NULL AND (fecha_limite_respuesta_sla IS NULL OR fecha_primera_respuesta <= fecha_limite_respuesta_sla))::int AS cump_respuesta,
-      COUNT(*) FILTER (WHERE sla_cumplido IS NOT NULL)::int AS evaluados_resolucion,
-      COUNT(*) FILTER (WHERE fecha_primera_respuesta IS NOT NULL)::int AS evaluados_respuesta,
-      COUNT(*) FILTER (WHERE ${sqlVencidoActivo("ticket")})::int AS vencidos,
-      COUNT(*) FILTER (WHERE ${sqlPorVencer(4, "ticket")})::int AS en_riesgo
-    FROM ticket
-    WHERE estado_registro = true
-  `);
+  const [slaStats, ola] = await Promise.all([
+    llamarFuncionFila<any>("fn_informe_sla"),
+    // OLA: horas hasta la primera atención del grupo, frente a su tiempo OLA configurado.
+    llamarFuncionFila<any>("fn_informe_ola"),
+  ]);
 
   // Porcentaje sobre los tickets ya evaluados (resueltos / respondidos), no sobre
   // el total: un ticket abierto todavía no cumple ni incumple.
@@ -168,33 +143,12 @@ export async function generarInformeSupervision(idUsuarioSupervisor: number): Pr
     cumplimiento_respuesta_pct: cumpRespPct,
     tickets_en_riesgo: slaStats?.en_riesgo || 0,
     tickets_vencidos: slaStats?.vencidos || 0,
-    ola_promedio_horas: 3.5,
-    cumplimiento_ola_pct: 95,
+    ola_promedio_horas: ola?.horas_promedio ?? null,
+    cumplimiento_ola_pct: ola?.evaluados > 0 ? porcentaje(ola.cumplidos, ola.evaluados) : null,
   };
 
   // 4. Estadísticas individuales por técnico
-  const tecRows = await query<any>(`
-    SELECT
-      u.id_usuario,
-      CONCAT(u.nombres, ' ', u.apellido_paterno) AS nombre,
-      u.correo_electronico AS correo,
-      COALESCE(d.nombre, 'Mesa de Servicio TI') AS departamento,
-      CASE WHEN td.nivel_soporte = 1 THEN 'N1' WHEN td.nivel_soporte = 2 THEN 'N2' WHEN td.nivel_soporte = 3 THEN 'N3' ELSE 'N1' END AS nivel,
-      COUNT(t.id_ticket)::int AS asignados,
-      COUNT(t.id_ticket) FILTER (WHERE t.id_estado = 5)::int AS resueltos,
-      COUNT(t.id_ticket) FILTER (WHERE t.id_estado = 6)::int AS cancelados,
-      COUNT(t.id_ticket) FILTER (WHERE t.id_estado IN (2, 3, 4))::int AS en_atencion,
-      ROUND(AVG(EXTRACT(EPOCH FROM (t.fecha_cierre - t.fecha_creacion))/3600)::numeric, 1) AS horas_promedio,
-      COUNT(t.id_ticket) FILTER (WHERE t.id_estado = 5 AND (t.fecha_limite_sla IS NULL OR t.fecha_cierre <= t.fecha_limite_sla))::int AS resueltos_en_sla
-    FROM usuario u
-    JOIN usuario_perfiles up ON up.id_usuario = u.id_usuario AND up.id_perfil = 2 AND up.estado_registro = true
-    LEFT JOIN departamento_ti d ON d.id_departamento = u.id_departamento
-    LEFT JOIN tecnico_detalle td ON td.id_usuario = u.id_usuario AND td.estado_registro = true
-    LEFT JOIN ticket t ON t.id_usuario_asignado = u.id_usuario AND t.estado_registro = true
-    WHERE u.estado_registro = true
-    GROUP BY u.id_usuario, u.nombres, u.apellido_paterno, u.correo_electronico, d.nombre, td.nivel_soporte
-    ORDER BY resueltos DESC, asignados DESC
-  `);
+  const tecRows = await llamarFuncion<any>("fn_informe_tecnicos");
 
   const tecnicos: TecnicoRendimiento[] = tecRows.map((r) => {
     const totalRes = r.resueltos || 0;
@@ -209,65 +163,24 @@ export async function generarInformeSupervision(idUsuarioSupervisor: number): Pr
       resueltos: r.resueltos || 0,
       cancelados: r.cancelados || 0,
       en_atencion: r.en_atencion || 0,
-      horas_promedio: r.horas_promedio ? Number(r.horas_promedio) : null,
+      horas_promedio: r.horas_promedio ?? null,
       cumplimiento_sla_pct: slaPct,
-      csat_promedio: 4.8,
+      csat_promedio: r.csat_promedio ?? null,
     };
   });
 
   // 5. Equipos de trabajo por módulo
-  const deptosTI = await query<any>(`
-    SELECT d.id_departamento, d.codigo, d.nombre,
-           CONCAT(s.nombres, ' ', s.apellido_paterno) AS supervisor,
-           (SELECT COUNT(*)::int FROM usuario u WHERE u.id_departamento = d.id_departamento AND u.estado_registro = true) AS total_especialistas
-    FROM departamento_ti d
-    LEFT JOIN usuario s ON s.id_usuario = d.id_supervisor
-    WHERE d.estado_registro = true
-    ORDER BY d.nombre
-  `);
-
-  const modulosCasos = await query<any>(`
-    SELECT
-      u.id_departamento,
-      COUNT(t.id_ticket) FILTER (WHERE t.id_tipo_ticket = 1 AND t.id_estado IN (2, 3, 4))::int AS incidentes_activos,
-      COUNT(t.id_ticket) FILTER (WHERE t.id_tipo_ticket = 2 AND t.id_estado IN (2, 3, 4))::int AS solicitudes_activas
-    FROM usuario u
-    LEFT JOIN ticket t ON t.id_usuario_asignado = u.id_usuario AND t.estado_registro = true
-    GROUP BY u.id_departamento
-  `);
-
-  const cambiosActivosDepto = await query<any>(`
-    SELECT u.id_departamento, COUNT(c.id_cambio)::int AS total
-    FROM cambio c
-    JOIN usuario u ON u.id_usuario = c.id_usuario_responsable
-    WHERE c.estado_registro = true AND c.id_estado IN (2, 3, 4)
-    GROUP BY u.id_departamento
-  `);
-
-  const problemasActivosDepto = await query<any>(`
-    SELECT p.id_departamento, COUNT(p.id_problema)::int AS total
-    FROM problema p
-    WHERE p.estado_registro = true AND p.id_estado IN (1, 2, 3, 4) AND p.id_departamento IS NOT NULL
-    GROUP BY p.id_departamento
-  `);
-
-  const mapaCasos = new Map<number, any>();
-  modulosCasos.forEach((m) => mapaCasos.set(m.id_departamento, m));
-  const mapaCambios = new Map<number, number>();
-  cambiosActivosDepto.forEach((c) => mapaCambios.set(c.id_departamento, c.total));
-  const mapaProblemas = new Map<number, number>();
-  problemasActivosDepto.forEach((p) => mapaProblemas.set(p.id_departamento, p.total));
+  const deptosTI = await llamarFuncion<any>("fn_informe_equipos");
 
   const equiposModulos: EquipoModulo[] = [];
   for (const d of deptosTI) {
-    const casos = mapaCasos.get(d.id_departamento);
     equiposModulos.push({
       modulo: "Mesa de Incidentes",
       departamento: d.nombre,
       codigo_depto: d.codigo || `DEP-${d.id_departamento}`,
       supervisor: d.supervisor || "Supervisor TI",
       total_especialistas: d.total_especialistas || 0,
-      casos_activos: casos?.incidentes_activos || 0,
+      casos_activos: d.incidentes_activos,
     });
     equiposModulos.push({
       modulo: "Mesa de Solicitudes",
@@ -275,7 +188,7 @@ export async function generarInformeSupervision(idUsuarioSupervisor: number): Pr
       codigo_depto: d.codigo || `DEP-${d.id_departamento}`,
       supervisor: d.supervisor || "Supervisor TI",
       total_especialistas: d.total_especialistas || 0,
-      casos_activos: casos?.solicitudes_activas || 0,
+      casos_activos: d.solicitudes_activas,
     });
     equiposModulos.push({
       modulo: "Gestión de Cambios",
@@ -283,7 +196,7 @@ export async function generarInformeSupervision(idUsuarioSupervisor: number): Pr
       codigo_depto: d.codigo || `DEP-${d.id_departamento}`,
       supervisor: d.supervisor || "Supervisor TI",
       total_especialistas: d.total_especialistas || 0,
-      casos_activos: mapaCambios.get(d.id_departamento) || 0,
+      casos_activos: d.cambios_activos,
     });
     equiposModulos.push({
       modulo: "Gestión de Problemas",
@@ -291,26 +204,12 @@ export async function generarInformeSupervision(idUsuarioSupervisor: number): Pr
       codigo_depto: d.codigo || `DEP-${d.id_departamento}`,
       supervisor: d.supervisor || "Supervisor TI",
       total_especialistas: d.total_especialistas || 0,
-      casos_activos: mapaProblemas.get(d.id_departamento) || 0,
+      casos_activos: d.problemas_activos,
     });
   }
 
   // 6. Relación institucional de gestores de área
-  const gestoresRows = await query<any>(`
-    SELECT
-      de.id_departamento_empresa,
-      de.codigo,
-      de.nombre AS nombre_area,
-      COALESCE(CONCAT(u.nombres, ' ', u.apellido_paterno), 'Gestor no asignado') AS gestor_nombre,
-      COALESCE(u.correo_electronico, '—') AS gestor_correo,
-      CASE WHEN de.estado_registro = true THEN 'Activo' ELSE 'Inactivo' END AS estado
-    FROM departamento_empresa de
-    LEFT JOIN usuario u ON u.id_departamento_empresa = de.id_departamento_empresa AND u.id_usuario IN (
-      SELECT up.id_usuario FROM usuario_perfiles up WHERE up.id_perfil = 5 AND up.estado_registro = true
-    )
-    WHERE de.estado_registro = true
-    ORDER BY de.nombre
-  `);
+  const gestoresRows = await llamarFuncion<any>("fn_informe_gestores_area");
 
   const gestoresArea: GestorAreaItem[] = gestoresRows.map((g) => ({
     id_departamento_empresa: g.id_departamento_empresa,
@@ -334,21 +233,7 @@ export async function generarInformeSupervision(idUsuarioSupervisor: number): Pr
   }));
 
   // 8. Resultados de auditorías
-  const audRows = await query<any>(`
-    SELECT
-      id_informe,
-      codigo_informe,
-      titulo,
-      periodo,
-      hallazgos,
-      recomendaciones,
-      estado,
-      fecha_creacion AS fecha
-    FROM informe_auditoria
-    WHERE estado_registro = true
-    ORDER BY fecha_creacion DESC
-    LIMIT 6
-  `);
+  const audRows = await llamarFuncion<any>("fn_informe_auditorias");
 
   const auditorias: AuditoriaResumen[] = audRows.map((a) => ({
     id_informe: a.id_informe,
