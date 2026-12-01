@@ -55,7 +55,7 @@ Cuando el token vence (respuesta `401`), se pide otro con el paso 1.
 |---|---|---|
 | `pagina` | entero ≥ 1 | 1 |
 | `por_pagina` | 1 a 100 | 50 |
-| `correo` | correo exacto, opcional (para cruzar con sus clientes) | — |
+| `correo` | correo **corporativo** exacto de FlowDesk, opcional | — |
 
 Para traer todo: se pide la `pagina=1` y luego se recorre hasta `total_paginas`.
 
@@ -84,7 +84,7 @@ Para traer todo: se pide la `pagina=1` y luego se recorre hasta `total_paginas`.
 }
 ```
 
-No se entregan contraseñas, el DNI completo, perfiles internos ni usuarios que no sean Solicitantes o que estén inactivos o bloqueados.
+No se entregan contraseñas, el DNI completo, perfiles internos ni usuarios que no sean Solicitantes o que estén inactivos o bloqueados. Tampoco se devuelven los clientes que FlowDesk importó del Equipo 10, para que no "reboten".
 
 ## 4. Códigos de respuesta
 
@@ -94,8 +94,9 @@ No se entregan contraseñas, el DNI completo, perfiles internos ni usuarios que 
 | 400 | `parametro_invalido` / `https_requerido` | Parámetro fuera de rango, o la conexión no es HTTPS |
 | 401 | `no_autorizado` | Credencial o token inválido, vencido o revocado |
 | 403 | `ip_no_permitida` / `permiso_insuficiente` | Origen no autorizado o recurso no permitido |
-| 405 | `metodo_no_permitido` | Solo se permite `GET` (la API es de solo lectura) |
+| 405 | `metodo_no_permitido` | `/solicitantes` solo admite `GET`; `/auth/token`, solo `POST` |
 | 429 | `limite_excedido` / `bloqueo_temporal` | Más de N peticiones por minuto, o bloqueo por intentos fallidos. Ver el encabezado `Retry-After` |
+| 500 | `error_interno` | Error del servidor: reintentar más tarde |
 | 503 | `servicio_no_disponible` | Servicio en mantenimiento |
 
 Los errores son genéricos a propósito: no indican si falló el `client_id` o el secreto.
@@ -105,14 +106,14 @@ Los errores son genéricos a propósito: no indican si falló el `client_id` o e
 1. **Ningún enlace directo:** sin token vigente, la API no devuelve datos.
 2. **Tokens temporales de 15 minutos:** se guardan hasheados, así que una filtración de la base de datos no permite usarlos.
 3. **Secreto no recuperable:** se guarda con HMAC-SHA256 y una clave del servidor (*pepper*) que no está en la base de datos.
-4. **Vigencia, revocación y rotación:** la credencial vence (de 7 a 180 días). El administrador puede revocarla o cambiar el secreto, y eso anula todos sus tokens al instante.
+4. **Vigencia, revocación y rotación:** la credencial vence (de 1 a 180 días). El administrador puede revocarla o cambiar el secreto, y eso anula todos sus tokens al instante.
 5. **IPs permitidas (opcional):** se puede restringir la credencial a las IPs de su servidor.
 6. **Anti fuerza bruta:**
    - 5 intentos fallidos sobre un `client_id` lo bloquean 15 minutos.
    - 10 fallos desde una misma IP la bloquean 15 minutos.
 7. **Límite por minuto:** cada credencial tiene su propio límite (60 peticiones por minuto por defecto).
-8. **Solo lectura y datos mínimos:** `POST`, `PUT`, `PATCH` y `DELETE` responden `405`, y el DNI va enmascarado.
-9. **Bitácora inmutable:** cada petición queda registrada (quién, cuándo, desde qué IP y con qué resultado). La base de datos impide modificar o borrar esos registros.
+8. **Solo lectura y datos mínimos:** en `/solicitantes`, `POST`, `PUT`, `PATCH` y `DELETE` responden `405`, y el DNI va enmascarado.
+9. **Bitácora inmutable:** cada petición de token o de datos que se atiende, aceptada o rechazada, queda registrada (quién, cuándo, desde qué IP y con qué resultado). La base de datos impide modificar o borrar esos registros.
 10. **HTTPS obligatorio, sin caché (`no-store`) y sin CORS:** la API se consume de servidor a servidor, nunca desde el navegador.
 
 ## 6. Prueba rápida con curl

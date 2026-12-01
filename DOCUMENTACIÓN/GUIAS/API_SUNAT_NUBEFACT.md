@@ -42,6 +42,10 @@ src/app/plataforma/activos/comprobantes/page.tsx   ← página de comprobantes
 
 db/06_facturacion_electronica_proveedores.sql      ← tablas comprobante_proveedor, _detalle, _evento
 db/08_comprobantes_archivos.sql                    ← tabla inmutable de archivos (XML, CDR, PDF)
+db/15_ruc_proveedor_unico.sql                      ← RUC del proveedor en una sola columna y regla de formato
+
+src/shared/lib/validaciones.ts                     ← validarRuc(), única regla del RUC (pantallas y servidor)
+src/modules/proveedores/                           ← alta de proveedores, también con su RUC
 ```
 
 ---
@@ -73,7 +77,7 @@ export function tokenConfigurado(): boolean {
 
 ## 3. Paso 1 · Configurar la integración
 
-**Ubicación:** Activos → Configuración de activos → **Facturación electrónica (SUNAT)**. Solo la ve quien tiene la capacidad `FACTURACION_CONFIGURAR`.
+**Ubicación:** Activos → Configuración de activos → **Facturación electrónica (SUNAT)**. Solo la ve quien tiene la capacidad `FACTURACION_CONFIGURAR` (hoy, solo el **Administrador**).
 
 Se registran la ruta, las series (`FFF1` facturas, `BBB1` boletas), el tiempo de espera y los datos de la institución (RUC, razón social y dirección). Al guardar se llama a `PUT /api/facturacion/configuracion` → `guardarConfiguracion()`:
 
@@ -81,7 +85,8 @@ Se registran la ruta, las series (`FFF1` facturas, `BBB1` boletas), el tiempo de
 // configuracionFacturacionService.ts
 if (ruta && !rutaValida(ruta)) throw new ErrorDominio("La ruta debe ser la de su cuenta de Nubefact...");
 if (!/^F[A-Z0-9]{3}$/.test(s)) throw new ErrorDominio("La serie de facturas debe ... empezar con F (ej. FFF1).");
-if (ruc && !/^(10|15|17|20)\d{9}$/.test(ruc)) throw new ErrorDominio("El RUC de la institución debe tener 11 dígitos válidos.");
+const v = validarRuc(ruc, false);               // 11 dígitos, prefijo y dígito verificador de SUNAT
+if (!v.valido) throw new ErrorDominio(`RUC de la institución: ${v.mensaje}`);
 if (nueva.habilitado && (!nueva.ruc_institucion || !nueva.ruta))
   throw new ErrorDominio("Para habilitar la integración registre la ruta de Nubefact y el RUC de la institución.");
 ```
@@ -110,6 +115,24 @@ const autenticado = r.json.codigo === 24 || (!r.json.errors && r.status === 200)
 
 ### Datos de los proveedores
 En la misma pantalla, cada proveedor recibe su **RUC y razón social** (`PUT /api/facturacion/proveedores/[id]` → `guardarVinculoProveedor`). El RUC es obligatorio para registrar una **factura**.
+
+**El RUC vive en un solo lugar: `proveedor_ti.ruc`.** Se puede registrar de dos formas y ambas guardan el mismo dato:
+
+| Desde | Quién | Endpoint |
+|---|---|---|
+| Proveedores y contratos (al crear el proveedor) | Gestor de Activos, Administrador | `POST /api/proveedores` |
+| Configuración de facturación electrónica | Administrador | `PUT /api/facturacion/proveedores/[id]` |
+
+Reglas del RUC:
+
+| Regla | Dónde se controla |
+|---|---|
+| 11 dígitos, sin letras ni guiones | Pantalla y servidor (`validarRuc`) y la base (`ck_proveedor_ti_ruc_formato`, `db/15`) |
+| Empieza con 10, 15, 17 o 20 | `validarRuc` y la misma regla de la base |
+| Dígito verificador de SUNAT (módulo 11, pesos 5 4 3 2 7 6 5 4 3 2) | Solo `validarRuc` |
+| No repetido entre proveedores activos → **409** | La base (`ux_proveedor_ti_ruc`, `db/06`), también al reactivar un proveedor |
+
+> `validarRuc` comprueba que el número esté bien formado. **No consulta a la SUNAT**, así que no confirma que el RUC exista ni a quién pertenece.
 
 ---
 
@@ -231,12 +254,12 @@ Cada paso queda registrado en `comprobante_proveedor_evento`:
 
 ## 8. Permisos por endpoint
 
-| Capacidad | Endpoints |
-|---|---|
-| `COMPROBANTES_VER` | listar, detalle, descargar archivo |
-| `COMPROBANTES_GESTIONAR` | registrar, anular, emitir, consultar estado, catálogos |
-| `COMPROBANTES_CONFORMIDAD` | registrar conformidad |
-| `FACTURACION_CONFIGURAR` | ver y editar configuración, probar conexión, RUC de proveedores |
+| Capacidad | Endpoints | Perfiles |
+|---|---|---|
+| `COMPROBANTES_VER` | listar, detalle, descargar archivo | Administrador, Auditor y Gestor de Activos (todos); Gestor de Área (solo los de su área) |
+| `COMPROBANTES_GESTIONAR` | registrar, anular, emitir, consultar estado, catálogos | Administrador, Gestor de Activos |
+| `COMPROBANTES_CONFORMIDAD` | registrar conformidad | Administrador, Gestor de Área (los de su área) |
+| `FACTURACION_CONFIGURAR` | ver y editar configuración, probar conexión, RUC de proveedores | Administrador |
 
 ---
 

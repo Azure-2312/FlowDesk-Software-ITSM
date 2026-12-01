@@ -1,81 +1,56 @@
-# Guía de Explicación y Defensa Académica — API de Clientes y Usuarios
+# Guía de sustentación: cómo están conectadas las APIs de FlowDesk
 
-> **Destinado a:** El equipo de desarrollo de FlowDesk ITSM  
-> **Objetivo:** Explicar con fundamentos de ingeniería y seguridad al profesor cómo se diseñó, construyó y protegió la API de Clientes para la integración entre grupos de trabajo.
+Resumen para explicar las integraciones al profesor. El detalle está en [API de clientes y solicitantes](GUIAS/API_CLIENTES_Y_SOLICITANTES.md) y en [Facturación SUNAT con Nubefact](GUIAS/API_SUNAT_NUBEFACT.md).
 
----
+> La API anterior (`/api/v1/clientes`, `/api/v1/usuarios`, `/api/v1/trazabilidad` y `/panel`, con una clave fija `X-API-KEY`) se **retiró**. Sus claves quedan revocadas al ejecutar `db/07_api_integraciones_seguras.sql`.
 
-## 1. ¿Qué se construyó y por qué?
+## 1. Las tres conexiones
 
-En cumplimiento del requerimiento de interoperabilidad e integración de software:
-* Se desarrolló una **API RESTful modular y desacoplada** para la gestión de clientes/trabajadores.
-* Permite a un **grupo externo (otro grupo de estudiantes o sistema aliado)**:
-  1. Consultar el padrón de clientes existentes (`GET /api/v1/clientes` o `/api/v1/usuarios`).
-  2. Buscar trabajadores por DNI peruano (`GET /api/v1/usuarios/dni/:dni` o `/documento/:dni`).
-  3. Registrar nuevos trabajadores directamente en nuestra base de datos corporativa (`POST /api/v1/clientes`).
-  4. Actualizar información de trabajadores (`PUT /api/v1/clientes/:id`).
-  5. Consultar la bitácora inmutable de trazabilidad con aislamiento por grupo (`GET /api/v1/trazabilidad`).
+| Conexión | Sentido | Para qué |
+|---|---|---|
+| Clientes del Equipo 10 | FlowDesk → Equipo 10 | Consultar, descargar o importar a sus clientes como Solicitantes |
+| Solicitantes de FlowDesk | Otros equipos → FlowDesk | Que otro equipo lea nuestros solicitantes activos |
+| SUNAT con Nubefact | FlowDesk → Nubefact → SUNAT | Emitir comprobantes electrónicos y guardar XML, PDF y CDR |
 
----
+## 2. Preguntas probables
 
-## 2. Argumentación de Seguridad: "Las claves no quedan sueltas en el código"
+### ¿Dónde están las claves? ¿Están en el código?
+No. Los secretos son variables de entorno del servidor (`EQUIPO10_API_KEY`, `API_KEY_SALT`, `NUBEFACT_TOKEN`). De las credenciales que emitimos, la base solo guarda un HMAC-SHA256: el secreto se muestra una vez y no se puede recuperar.
 
-Si el profesor pregunta:  
-> *"¿Dónde guardaron las contraseñas o API Keys? ¿Están escritas en el código?"*
+### ¿Cómo entra otro equipo a nuestra API?
+1. El Administrador emite una credencial (`client_id` + `client_secret`).
+2. El otro equipo la canjea en `POST /api/v1/auth/token` por un token de 15 minutos.
+3. Con ese token consulta `GET /api/v1/solicitantes`.
 
-### Tu Respuesta Técnica:
-> *"No, profesor. Siguiendo las directrices de **OWASP API Security** y la norma **ISO/IEC 27001**, las claves nunca se almacenan en texto plano ni quedan expuestas en el código fuente ni en el HTML.*  
-> 
-> *Implementamos un esquema criptográfico de **API Keys con Hash HMAC-SHA256 y Salt corporativo secreto**:*  
-> 1. *Cuando se le genera una clave al grupo externo (ej: `fdk_live_grupo_aliado...`), se le entrega una sola vez al representante del otro grupo.*  
-> 2. *En nuestra base de datos (tabla `api_credenciales_externas`), únicamente guardamos el hash criptográfico SHA-256 (`api_key_hash`) junto a un prefijo de auditoría (`api_key_prefijo`).*  
-> 3. *Si un atacante lograra descargar nuestra base de datos o revisar nuestro código en GitHub, **no podrá obtener las claves originales**, porque una función hash HMAC es estrictamente unidireccional.*  
-> 4. *Cuando el otro grupo realiza una petición con el header `X-API-KEY`, nuestro middleware calcula en milisegundos el hash de la clave recibida y lo compara contra la base de datos de manera segura contra ataques de canal lateral (*Timing Attacks*) usando `crypto.timingSafeEqual()`."*
+Código: `src/shared/lib/seguridad-api-externa.ts`.
 
----
+### ¿Qué datos entregamos?
+Solo Solicitantes activos y no bloqueados, con campos mínimos y el DNI enmascarado. Es de solo lectura. No se devuelven los clientes que importamos del Equipo 10. Código: `solicitantesApiService.ts`.
 
-## 3. Las 7 Preguntas Clave del Profesor y sus Respuestas Técnicas
+### ¿Cómo evitan duplicados al importar?
+Se compara el DNI y el correo con los usuarios existentes y con las demás filas del lote. Todo va en una transacción: si algo falla, no se registra nadie. Código: `importacionClientesService.ts`.
 
-### 📦 1. ¿Qué datos carga?
-* **Respuesta:** *"Consulta la tabla corporativa `usuario` oficial de FlowDesk, devolviendo el identificador, DNI, nombres, apellidos, correo electrónico, celular, departamento asignado y el perfil Solicitante."*
-* **Código:** `src/modules/identidades/services/apiClientesService.ts` &rarr; `listarUsuarios()`.
+### ¿Cuántos intentos se permiten?
+Con 5 fallos por `client_id`, o 10 por IP, en 15 minutos, se bloquea el acceso (429). Además hay un límite por minuto por credencial (60 por defecto). Se calcula sobre la bitácora en la base, por eso funciona en Vercel.
 
-### 📜 2. Trazabilidad del API (Bitácora Append-Only)
-* **Respuesta:** *"Cada petición (exitosa o rechazada) se registra en la tabla `api_log_auditoria`. Para cumplir con estándares forenses, creamos un trigger nativo en PostgreSQL (`trg_proteger_log_auditoria`) que prohíbe terminantemente `UPDATE` y `DELETE`. La tabla es estrictamente Append-Only."*
-* **Código:** `scripts/protect_audit_log.js` y `GET /api/v1/trazabilidad`.
+### ¿Hay trazabilidad?
+Sí. `api_log_auditoria` guarda las peticiones atendidas, y `api_importacion_usuario` el resultado de cada fila importada. Un trigger impide modificarlas o borrarlas. Cada registro se descarga en PDF desde Integraciones API → Bitácora.
 
-### 🛡️ 3. Validar si ya existen (Evitar Duplicados)
-* **Respuesta:** *"Validamos el formato formal de documentos peruanos (DNI de exactamente 8 dígitos) y correo RFC 5322. Si el DNI o correo ya existen en la base de datos, la API aborta inmediatamente devolviendo un código estándar `409 Conflict` con un mensaje descriptivo."*
+### ¿Qué pasa si una API se cae?
+| Falla | Respuesta |
+|---|---|
+| Equipo 10 "dormido" o sin conexión | Un reintento; si no responde, 504 con aviso |
+| Nubefact sin conexión | El comprobante queda en ERROR con su número; al reintentar primero consulta, para no duplicar |
+| Falta `API_KEY_SALT` o no hay base de datos | `/api/v1/health` responde 503 y `degradado` |
 
-### ⏱️ 4. ¿Cuántos intentos tiene? (Rate Limiting)
-* **Respuesta:** *"Implementamos un middleware de límite de peticiones por ventana deslizante de 1 minuto (120 RPM para grupos externos). Se ejecuta **antes** de procesar claves para frenar ataques de fuerza bruta. Inyecta los encabezados estándar `X-RateLimit-Limit`, `X-RateLimit-Remaining` y `X-RateLimit-Reset`. Si se excede, devuelve `429 Too Many Requests`."*
+### ¿Se conectan directo a la SUNAT?
+No. Nubefact firma el XML y lo envía. El RUC se valida con su dígito verificador, pero no se consulta en la SUNAT.
 
-### 🔄 5. Ver el Flujo que Tiene (Paso a Paso)
-* **Respuesta:**  
-  1. *Petición HTTP entrante con `X-API-KEY`.*  
-  2. *Rate Limiter verifica cuota disponible de la IP/Credencial.*  
-  3. *Autenticación HMAC-SHA256 valida hash y scopes (`clientes:read` / `clientes:write`).*  
-  4. *Validación de dominio: DNI 8 dígitos, unicidad y sanitización de texto.*  
-  5. *Persistencia segura en transacción: genera clave criptográfica aleatoria de 32 bytes con bcrypt y `debe_cambiar_clave = true`.*  
-  6. *Auditoría inmutable: registra evento en `api_log_auditoria` y retorna respuesta JSON (`200` o `201`).*
+## 3. Demostración
 
-### ⚡ 6. ¿Qué pasa si el API se cae o se cierra?
-* **Respuesta:**  
-  * *Si se detiene el servidor: El puerto deja de escuchar y el cliente recibe `ECONNREFUSED` a nivel de socket sin corrupción de transacciones.*  
-  * *Si la base de datos pierde conectividad: El endpoint `/api/v1/health` responde inmediatamente `503 Service Unavailable` con estado `DEGRADADO`, distinguiendo caídas de BD de problemas de credenciales (`401`).*
-
-### 🔒 7. Seguridad Criptográfica y Scopes
-* **Respuesta:** *"Cualquier petición sin clave o con clave adulterada es bloqueada perimetralmente con `401 Unauthorized` y registrada en la bitácora forense como intento no autorizado."*
-
----
-
-## 4. Demostración en Vivo en 1 Minuto ante el Profesor
-
-1. **Abrir el Panel de Verificación en el Navegador:**  
-   👉 `http://localhost:3000/panel`  
-   *Mostrar las 7 tarjetas interactivas que responden exactamente a cada uno de sus puntos de evaluación.*
-2. **Ejecutar la Suite Automatizada de Pruebas:**
-   ```bash
-   npm run test:api-clientes
-   ```
-   *Verificar que las 12 pruebas pasan con 100% de éxito.*
+1. Abrir `/api/v1/health`: debe responder `operativo`.
+2. Entrar como Administrador a **Plataforma → Seguridad → Integraciones API**.
+3. **Credenciales:** emitir una y pedir un token con ella (ejemplos en la [guía para otros equipos](../docs/integraciones/GUIA_API_SOLICITANTES.md)).
+4. Repetir con un secreto incorrecto: 401.
+5. **Clientes de empresa externa:** listar y descargar el Excel. *Agregar todos a FlowDesk* crea usuarios reales; úselo solo si quiere registrarlos.
+6. **Bitácora:** mostrar los accesos anteriores y descargar el reporte de uno.

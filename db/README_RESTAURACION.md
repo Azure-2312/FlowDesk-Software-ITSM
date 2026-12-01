@@ -1,7 +1,7 @@
 # 🛡️ Guía de Restauración y Disaster Recovery — FlowDesk BD
 
 Esta carpeta contiene la arquitectura consolidada de la base de datos de **FlowDesk ITSM v2.0**.
-Si Supabase presenta caídas, se cambia de instancia en la nube o se desea desplegar el sistema en un PostgreSQL local o en Docker, solo se deben ejecutar estos 3 archivos en orden secuencial.
+Si Supabase presenta caídas, se cambia de instancia en la nube o se desea desplegar el sistema en un PostgreSQL local o en Docker, se deben ejecutar estos archivos en orden secuencial (`01` a `15`).
 
 ---
 
@@ -17,6 +17,13 @@ Si Supabase presenta caídas, se cambia de instancia en la nube o se desea despl
 | **`06_facturacion_electronica_proveedores.sql`** | Integración SUNAT vía Nubefact (proveedor autorizado) para comprobantes de proveedores de activos | RUC y razón social en `proveedor_ti`, tablas `comprobante_proveedor` (+ detalle y bitácora), clave `integracion_nubefact`, menú *Activos → Comprobantes electrónicos* (#21276) y vistas por perfil (9 registro/consulta, 5 conformidad, 6 consulta). Idempotente. Requiere `NUBEFACT_TOKEN` en el entorno; la ruta de la cuenta se registra en la pantalla de configuración. |
 | **`07_api_integraciones_seguras.sql`** | API de Solicitantes para otros equipos y consumo de la API de clientes del Equipo 10 | Credenciales con `client_id`, vigencia, IPs permitidas y rotación; tabla `api_token_acceso` (tokens temporales hasheados); columnas `direccion`/`id_usuario`/`detalle` en la bitácora inmutable `api_log_auditoria`; clave `integracion_equipo10_clientes`; menú *Plataforma → Integraciones API* (#21277, solo Administrador). Revoca las claves del esquema anterior. Idempotente. Requiere `API_KEY_SALT` (≥ 32 caracteres) y `EQUIPO10_API_KEY`. |
 | **`08_comprobantes_archivos.sql`** | Archivo propio de los comprobantes electrónicos | Tabla `comprobante_proveedor_archivo` con el XML firmado, el CDR de SUNAT y el PDF de cada comprobante, su huella SHA-256 y un trigger que impide modificarlos o borrarlos. Requiere `06`. Idempotente. |
+| **`09_vista_en_atencion_bandejas.sql`** | Pestaña "En atención" en las bandejas | Vistas por perfil. Idempotente. |
+| **`10_incidentes_mayores_y_limpieza.sql`** | Incidentes mayores unificados y limpieza | Estados, severidad y reglas de umbral. Idempotente, en una transacción. |
+| **`11_cambio_desde_solicitud.sql`** | Cambio (RFC) originado por una solicitud | Columna `cambio.id_solicitud_origen`. Idempotente. |
+| **`12_ciclo_vida_activos.sql`** | El Aprobador decide las bajas por monto | Menú y pestañas de *Centro de aprobaciones* (#21275). Idempotente. |
+| **`13_aprobaciones_del_aprobador.sql`** | Pantallas del Aprobador | Cierre de problemas mayores (#21278) y renovaciones de licencias. Requiere `12`. Idempotente. |
+| **`14_importacion_clientes_externos.sql`** | Importación de los clientes del Equipo 10 como Solicitantes | Tabla inmutable `api_importacion_usuario` con el resultado de cada fila. Requiere `07`. Idempotente. |
+| **`15_ruc_proveedor_unico.sql`** | RUC del proveedor en `proveedor_ti.ruc` | Pasa los RUC que estaban en observaciones y agrega la regla de formato. Requiere `06`. Idempotente. |
 | **`archive/migrations_historicas.zip`** | Respaldo histórico | Las 67 migraciones incrementales previas comprimidas para trazabilidad |
 
 ---
@@ -30,9 +37,9 @@ Si Supabase presenta caídas, se cambia de instancia en la nube o se desea despl
    1. Pega y corre el contenido de **`db/01_schema_completo.sql`** *(Crea las 129 tablas y relaciones)*.
    2. Pega y corre el contenido de **`db/02_stored_procedures.sql`** *(Crea los procedimientos almacenados y triggers)*.
    3. Pega y corre el contenido de **`db/03_seed_data.sql`** *(Inserta los catálogos, roles, menús y usuarios)*.
-   4. Corre en orden los complementos **`04`** a **`08`** (todos son idempotentes).
+   4. Corre en orden los complementos **`04`** a **`15`** (todos son idempotentes).
 4. En el archivo `.env.local` de FlowDesk, actualiza la variable `DATABASE_URL` con la nueva cadena de conexión.
-5. ¡Listo! La aplicación y la suite de pruebas estarán 100% operativas.
+5. Comprueba el resultado con la verificación del final de esta guía.
 
 ---
 
@@ -51,6 +58,13 @@ Si Supabase presenta caídas, se cambia de instancia en la nube o se desea despl
    psql -U postgres -h localhost -d flowdesk -f db/06_facturacion_electronica_proveedores.sql
    psql -U postgres -h localhost -d flowdesk -f db/07_api_integraciones_seguras.sql
    psql -U postgres -h localhost -d flowdesk -f db/08_comprobantes_archivos.sql
+   psql -U postgres -h localhost -d flowdesk -f db/09_vista_en_atencion_bandejas.sql
+   psql -U postgres -h localhost -d flowdesk -f db/10_incidentes_mayores_y_limpieza.sql
+   psql -U postgres -h localhost -d flowdesk -f db/11_cambio_desde_solicitud.sql
+   psql -U postgres -h localhost -d flowdesk -f db/12_ciclo_vida_activos.sql
+   psql -U postgres -h localhost -d flowdesk -f db/13_aprobaciones_del_aprobador.sql
+   psql -U postgres -h localhost -d flowdesk -f db/14_importacion_clientes_externos.sql
+   psql -U postgres -h localhost -d flowdesk -f db/15_ruc_proveedor_unico.sql
    ```
 3. En `.env.local`, configurar:
    ```env
@@ -61,9 +75,5 @@ Si Supabase presenta caídas, se cambia de instancia en la nube o se desea despl
 
 ## 🧪 Verificación de Salud Post-Restauración
 
-Para validar que todo quedó íntegro, ejecuta desde la raíz del proyecto:
-```bash
-npm run test:api-clientes
-```
-El resultado debe arrojar:
-`🏁 RESULTADO FINAL: 14 Aprobadas, 0 Fallidas`
+Con la aplicación en marcha (`npm run dev`) y `API_KEY_SALT` configurado, abre `http://localhost:3000/api/v1/health`.
+Debe responder `"estado": "operativo"`. Si responde `degradado` (503), falla la base de datos o falta `API_KEY_SALT`.

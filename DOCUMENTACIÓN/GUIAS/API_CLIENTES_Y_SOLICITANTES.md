@@ -6,6 +6,7 @@ FlowDesk tiene **dos conexiones** con otros equipos. Son distintas y conviene no
 |---|---|---|
 | Dirección | **Saliente**: FlowDesk le pide datos al Equipo 10 | **Entrante**: otros equipos le piden datos a FlowDesk |
 | Qué datos | Clientes de su tienda | Nuestros solicitantes activos |
+| Qué pasa con los datos | Se consultan o descargan; opcionalmente se **importan** como Solicitantes | Solo lectura: no se puede escribir en FlowDesk |
 | Seguridad | Una clave fija (`X-API-Key`) que **ellos** nos dieron | Credencial + token temporal que **nosotros** emitimos |
 | Quién la usa | El Administrador, desde Integraciones API | El sistema del otro equipo, desde su servidor |
 
@@ -14,30 +15,34 @@ FlowDesk tiene **dos conexiones** con otros equipos. Son distintas y conviene no
 ## 1. Mapa de carpetas y archivos
 
 ```
-APIS COMPARTIDAS/
+APIS COMPARTIDAS/                        (carpeta local: todavía no está en Git)
 ├── API_CLIENTES.md                     ← documento que nos entregó el Equipo 10
 └── API_SOLICITANTES_FLOWDESK.md        ← documento que entregamos a los otros equipos
 
 db/07_api_integraciones_seguras.sql     ← tablas, bitácora inmutable, configuración y opción de menú
+db/14_importacion_clientes_externos.sql ← detalle inmutable de cada importación (api_importacion_usuario)
 
 src/shared/lib/seguridad-api-externa.ts ← toda la seguridad de la API entrante (tokens, bloqueos, bitácora)
 
 src/modules/integraciones/
 ├── services/
 │   ├── clientesExternosService.ts      ← llamada a la API del Equipo 10 (saliente)
+│   ├── importacionClientesService.ts   ← registra a esos clientes como Solicitantes de FlowDesk
 │   ├── credencialesApiService.ts       ← emitir, revocar y rotar credenciales; consultar la bitácora
 │   └── solicitantesApiService.ts       ← qué datos de solicitantes se entregan (entrante)
-├── api/integracionesController.ts      ← solo Administrador; genera JSON, CSV, Excel y PDF
+├── api/integracionesController.ts      ← solo Administrador; genera los archivos y el reporte PDF de la bitácora
 └── views/
-    ├── VistaClientesExternos.tsx       ← vista previa y descarga de clientes
+    ├── VistaClientesExternos.tsx       ← vista previa, descarga e importación de clientes
     ├── VistaCredencialesApi.tsx        ← credenciales emitidas
-    └── VistaBitacoraApi.tsx            ← bitácora de accesos
+    └── VistaBitacoraApi.tsx            ← bitácora de accesos y reporte de cada registro
 
 src/app/api/integraciones/              ← rutas INTERNAS (requieren sesión de Administrador)
 ├── credenciales/            GET lista · POST emitir
 ├── credenciales/[id]/       PATCH revocar / rotar
 ├── bitacora/                GET bitácora
-└── clientes-externos/       GET vista previa o descarga (?formato=json|csv|xlsx|pdf)
+├── bitacora/[id]/reporte/   GET reporte PDF de un registro
+├── clientes-externos/       GET vista previa o descarga (?formato=json|csv|xlsx|pdf)
+└── clientes-externos/importar/  POST registrar a todos como Solicitantes
 
 src/app/api/v1/                         ← rutas PÚBLICAS (para los otros equipos)
 ├── auth/token/              POST canjear credencial por token
@@ -46,7 +51,7 @@ src/app/api/v1/                         ← rutas PÚBLICAS (para los otros equi
 └── info/                    GET  descripción de la API
 ```
 
-**Pantalla:** Plataforma → Seguridad → **Integraciones API**. Solo la ve el **Administrador** (perfil 1).
+**Pantalla:** Plataforma → Seguridad → **Integraciones API** (`/plataforma/seguridad/integraciones-api`). Solo la ve el **Administrador** (perfil 1).
 
 ---
 
@@ -62,7 +67,7 @@ El Equipo 10 nos entregó el documento `APIS COMPARTIDAS/API_CLIENTES.md` con lo
 - **Identificador común:** el **correo**. Si un cliente ya existe con ese correo, no se duplica.
 - **Hosting:** Render gratuito. Si nadie lo usa por unos 15 minutos, la primera petición tarda de 30 a 60 s, así que hay que esperar al menos 90 s.
 
-Respuesta de ejemplo:
+Respuesta de ejemplo (la del documento que nos entregaron):
 
 ```json
 {
@@ -74,6 +79,8 @@ Respuesta de ejemplo:
   ]
 }
 ```
+
+> **DNI:** la importación necesita el DNI del cliente, que el documento entregado todavía no menciona. `normalizar()` lo lee de `dni` o, si cambiara de nombre, de `numero_documento`, `nro_documento` o `documento`. Un cliente sin DNI se puede ver y descargar, pero no importar.
 
 ## A.2 Dónde guardamos cada dato
 
@@ -128,19 +135,52 @@ res = await fetch(url, {
 
 ## A.4 Qué hacemos con los datos
 
-- **No se guardan en FlowDesk.** Se consultan, se muestran o se exportan, y se descartan.
-- Desde la pantalla hay dos opciones:
+- **Consultar y descargar no guarda nada en FlowDesk.** Solo los guarda la importación (A.5).
+- Desde la pantalla hay tres opciones:
   - **Vista previa:** una tabla en pantalla.
   - **Descarga:** en **JSON, CSV, Excel o PDF** (`generarArchivo` en el controlador).
     - El **CSV** evita la inyección de fórmulas: si un valor empieza con `=`, `+`, `-` o `@`, le antepone una comilla.
     - El **Excel** congela la fila de títulos, añade autofiltro y una hoja **"Origen"** con la empresa, el servidor, la fecha y el total.
     - El **PDF** incluye un subtítulo con el total, el origen y la fecha de extracción.
-- Cada extracción, exitosa o fallida, queda en la **bitácora** con dirección `SALIENTE`: quién la hizo, cuántos clientes trajo y en qué formato.
+  - **Agregar todos a FlowDesk:** la importación de A.5.
+- Cada extracción o importación, exitosa o fallida, queda en la **bitácora** con dirección `SALIENTE`: quién la hizo, cuántos clientes trajo y en qué formato.
 
 ```ts
 await registrarBitacora({ direccion: "SALIENTE", grupo: "Equipo 10 · API de clientes", idUsuario,
   codigo: 200, detalle: `${datos.clientes.length} clientes · descarga XLSX` });
 ```
+
+## A.5 Importar a los clientes como Solicitantes
+
+El botón **Agregar todos a FlowDesk** llama a `POST /api/integraciones/clientes-externos/importar` → `importarClientesEquipo10()`:
+
+1. **Vuelve a pedir los datos** al Equipo 10 desde el servidor. Nunca usa lo que envíe el navegador.
+2. Abre una **transacción** y toma un bloqueo (`pg_advisory_xact_lock`), para que dos importaciones a la vez no generen el mismo DNI o correo.
+3. **Clasifica cada fila** con `clasificarLote()`:
+
+| Resultado | Cuándo |
+|---|---|
+| `INSERTADO` | Datos correctos y no existe en FlowDesk |
+| `YA_EXISTE` | Ya hay un usuario con el mismo DNI, o con ese correo como corporativo o personal. No se modifica |
+| `DUPLICADO_LOTE` | Repite el ID, el DNI o el correo de una fila anterior del mismo lote |
+| `INVALIDO` | Sin DNI de 8 dígitos, o con nombre, apellido o correo vacío, mal formado o demasiado largo |
+
+4. Por cada `INSERTADO` crea el usuario:
+   - perfil **Solicitante (3)** y `creado_por_grupo = 'EQUIPO10'`;
+   - **correo corporativo** con la regla del sistema (`generarCorreoCorporativo`), sin repetir; su correo del Equipo 10 queda como **correo personal**;
+   - **contraseña temporal** aleatoria, de la que solo se guarda el hash, con cambio obligatorio en el primer ingreso (`debe_cambiar_clave`).
+5. Registra la operación en la bitácora y **una línea por fila** en `api_importacion_usuario`.
+
+Si algo falla, **se deshace todo**: no queda ningún usuario a medias, y el intento fallido sí queda en la bitácora.
+
+- Las contraseñas temporales se entregan **una sola vez**, en esa respuesta. Hay que pulsar **Descargar credenciales** antes de salir de la pantalla.
+- El detalle es inmutable (`trg_proteger_importacion_usuario`) y no contiene contraseñas.
+- Repetir la importación no duplica: los ya registrados salen como `YA_EXISTE`.
+- Los usuarios importados **no se devuelven** en la API de solicitantes (B.4), para que no "reboten" al Equipo 10.
+
+## A.6 Reporte de la bitácora
+
+`GET /api/integraciones/bitacora/[id]/reporte` genera un **PDF** de un registro. Si fue una importación, lista cada fila con su resultado y el motivo; si no, muestra los datos de la petición.
 
 ---
 
@@ -173,7 +213,7 @@ En **Integraciones API → Credenciales** se registra:
 |---|---|
 | Nombre del equipo o sistema | Mínimo 3 caracteres |
 | Contacto | Opcional |
-| Vigencia | 1 a 180 días (30 por defecto) |
+| Vigencia | 1 a 180 días (30 por defecto). La pantalla ofrece 7, 30, 60, 90 y 180 |
 | Límite por minuto | 5 a 600 peticiones (60 por defecto) |
 | IPs permitidas | Opcional, hasta 10 (IPv4/IPv6) |
 
@@ -224,9 +264,10 @@ Authorization: Bearer fdt_...
 `validarToken()` repite los controles: formato del token, hash, vigencia, revocación, IP, permiso `solicitantes:leer` y límite por minuto. Después, `listarSolicitantes()` entrega:
 
 - **Solo** usuarios activos, no bloqueados y con perfil **Solicitante (3)**.
+- **Nunca** los que importamos del Equipo 10 (`creado_por_grupo = 'EQUIPO10'`).
 - Campos mínimos: id, nombres, apellidos, correo, teléfono, departamento y fecha de registro.
 - El **DNI enmascarado** (`****5678`).
-- Paginación (`pagina`, `por_pagina` hasta 100, `total`, `total_paginas`) y búsqueda exacta por `correo`.
+- Paginación (`pagina`, `por_pagina` hasta 100, `total`, `total_paginas`) y búsqueda exacta por `correo`, que es el correo **corporativo** de FlowDesk (no el personal).
 
 ```json
 {
@@ -240,7 +281,7 @@ Authorization: Bearer fdt_...
 }
 ```
 
-La API es de **solo lectura**: POST, PUT, PATCH y DELETE responden **405**. Cada respuesta indica el límite y las peticiones restantes con `X-RateLimit-Limit` y `X-RateLimit-Remaining`.
+`/api/v1/solicitantes` es de **solo lectura**: POST, PUT, PATCH y DELETE responden **405**. Con un token válido, la respuesta indica el límite y las peticiones restantes con `X-RateLimit-Limit` y `X-RateLimit-Remaining`.
 
 **Cabeceras de seguridad en todas las respuestas:** `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`. No hay CORS (no se puede llamar desde un navegador ajeno), y los errores son genéricos para no revelar detalles internos.
 
@@ -256,9 +297,9 @@ Las credenciales del esquema antiguo (sin `client_id`) quedaron revocadas autom�
 
 ## B.6 Bitácora inmutable
 
-La tabla `api_log_auditoria` registra **cada petición**: dirección (`ENTRANTE`, `SALIENTE` o `ADMIN`), credencial, usuario interno, método, ruta, código HTTP, IP, tiempo de respuesta, error y detalle.
+La tabla `api_log_auditoria` registra las peticiones atendidas (aceptadas, rechazadas y bloqueadas). No registra las que se cortan antes: falta de `API_KEY_SALT` (503), conexión sin HTTPS y método no permitido (405); tampoco `/health` ni `/info`. Guarda: dirección (`ENTRANTE`, `SALIENTE` o `ADMIN`), credencial, usuario interno, método, ruta, código HTTP, IP, tiempo de respuesta, error y detalle.
 
-- Un trigger (`trg_proteger_log_auditoria`) **impide modificarla o borrarla**.
+- Un trigger (`trg_proteger_log_auditoria`) **impide modificarla o borrarla**. Su función es `fn_prevenir_modificacion_log_auditoria` (`db/02_stored_procedures.sql`).
 - Los bloqueos por fuerza bruta y el límite por minuto se **calculan sobre esta bitácora** en la base de datos. Por eso funcionan en Vercel, que es serverless y no guarda memoria entre peticiones.
 - La pantalla muestra un resumen de las últimas 24 horas: exitosas, rechazadas (401/403), bloqueadas (429) y extracciones salientes.
 
@@ -281,7 +322,9 @@ La tabla `api_log_auditoria` registra **cada petición**: dirección (`ENTRANTE`
 ### API de clientes (saliente)
 | Resultado | Cuándo |
 |---|---|
-| Vista previa o archivo | Todo correcto; se registra en la bitácora `SALIENTE` |
+| Vista previa o archivo (**200**) | Todo correcto; se registra en la bitácora `SALIENTE` |
+| Importación (**201**) | Resumen de ingresados, ya existentes, duplicados e inválidos, con las contraseñas temporales |
+| **401** / **403** | Sin sesión, o quien lo pide no es Administrador (al importar, también si viene de otro origen) |
 | **503** | Falta `EQUIPO10_API_KEY` en el servidor |
 | **502** | El Equipo 10 rechazó la clave, falló o devolvió un formato inesperado |
 | **504** | No respondió a tiempo (Render "dormido") o no hubo conexión |
@@ -290,5 +333,5 @@ La tabla `api_log_auditoria` registra **cada petición**: dirección (`ENTRANTE`
 
 ## D. Resumen para la sustentación
 
-- **Hacia afuera** usamos la clave que nos dieron, **siempre desde el servidor**, sin guardar sus datos y dejando registro de cada consulta.
+- **Hacia afuera** usamos la clave que nos dieron, **siempre desde el servidor**, y dejamos registro de cada consulta. Los datos solo se guardan si el Administrador los importa: con validación, sin duplicados y en una sola transacción.
 - **Hacia adentro** nunca hay una clave fija: hay una **credencial que vence y se puede revocar**, un **token de 15 minutos**, **solo hashes** en la base de datos, **límites contra abuso**, **datos mínimos** (DNI enmascarado) y una **bitácora que no se puede modificar**.
