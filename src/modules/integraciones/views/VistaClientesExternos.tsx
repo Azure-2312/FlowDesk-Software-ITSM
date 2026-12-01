@@ -46,7 +46,7 @@ interface FilaImportacion {
 }
 
 interface Importacion {
-  id_log: number;
+  id_bitacora: number;
   fecha_importacion: string;
   resumen: { recibidos: number; insertados: number; ya_existen: number; duplicados_lote: number; invalidos: number };
   filas: FilaImportacion[];
@@ -118,19 +118,19 @@ export default function VistaClientesExternos() {
     ];
     guardarArchivo(
       new Blob(["\ufeff" + lineas.join("\r\n")], { type: "text/csv;charset=utf-8" }),
-      `credenciales-importacion-${importacion.id_log}.csv`
+      `credenciales-importacion-${importacion.id_bitacora}.csv`
     );
   }
 
-  async function descargarReporte(idLog: number) {
+  async function descargarReporte(idBitacora: number) {
     setError(null);
     try {
-      const res = await fetch(`/api/integraciones/bitacora/${idLog}/reporte`, { cache: "no-store" });
+      const res = await fetch(`/api/integraciones/bitacora/${idBitacora}/reporte`, { cache: "no-store" });
       if (!res.ok) {
         const cuerpo = await res.json().catch(() => ({}));
         throw new Error(cuerpo.error || "No se pudo generar el reporte");
       }
-      guardarArchivo(await res.blob(), `bitacora-${idLog}.pdf`);
+      guardarArchivo(await res.blob(), `bitacora-${idBitacora}.pdf`);
     } catch (e: any) {
       setError(e.message || "Error de conexión");
     }
@@ -223,7 +223,7 @@ export default function VistaClientesExternos() {
             <div>
               <h2 style={{ margin: 0, fontSize: 15 }}>Resultado de la importación</h2>
               <div style={{ fontSize: 12.5, color: "#64748b", marginTop: 4 }}>
-                Registro #{importacion.id_log} de la bitácora · {new Date(importacion.fecha_importacion).toLocaleString("es-PE")}
+                Registro #{importacion.id_bitacora} de la bitácora · {new Date(importacion.fecha_importacion).toLocaleString("es-PE")}
               </div>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -232,7 +232,7 @@ export default function VistaClientesExternos() {
                   Descargar credenciales
                 </button>
               )}
-              <button type="button" className="boton-secundario boton-sm" onClick={() => descargarReporte(importacion.id_log)}>
+              <button type="button" className="boton-secundario boton-sm" onClick={() => descargarReporte(importacion.id_bitacora)}>
                 Descargar reporte
               </button>
             </div>

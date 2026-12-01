@@ -11,7 +11,7 @@
 // · Las contraseñas temporales se devuelven una sola vez en la respuesta; en la base de
 //   datos solo queda su hash.
 import crypto from "crypto";
-import { query, transaccion } from "@/shared/lib/db";
+import { llamarFuncion, llamarProcedimiento, transaccion } from "@/shared/lib/db";
 import { hashearClave, validarFortalezaClave } from "@/shared/lib/auth";
 import { generarCorreoCorporativo } from "@/shared/lib/correo-util";
 import { validarCelular, validarCorreo, validarDni, validarNombre } from "@/shared/lib/validaciones";
@@ -219,13 +219,9 @@ export async function importarClientesEquipo10(ctx: ContextoImportacion) {
 
   return transaccion(async (client) => {
     // Bloqueo transaccional: dos importaciones simultáneas no generan el mismo correo ni DNI.
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('importacion_usuarios_externos'))");
+    await llamarProcedimiento("sp_importacion_bloquear", [], 0, client);
 
-    const existentes = (
-      await client.query<UsuarioExistente>(
-        `SELECT id_usuario, dni, correo_electronico, correo_personal FROM usuario`
-      )
-    ).rows;
+    const existentes = await llamarFuncion<UsuarioExistente>("fn_importacion_usuarios_existentes", [], client);
     const filas = clasificarLote(datos.clientes, existentes);
     const ocupados = existentes.map((u) => (u.correo_electronico || "").trim().toLowerCase());
     const credenciales: { fila: number; correo_corporativo: string; clave_temporal: string }[] = [];
@@ -239,57 +235,44 @@ export async function importarClientesEquipo10(ctx: ContextoImportacion) {
       if (validarFortalezaClave(clave)) throw new Error("Contraseña temporal no cumple la política");
       const celular = validarCelular(f.telefono, false).valido && f.telefono ? f.telefono.replace(/[\s-]/g, "") : null;
 
-      const { rows } = await client.query<{ id_usuario: number }>(
-        `INSERT INTO usuario
-           (dni, nombres, apellido_paterno, apellido_materno, celular, correo_personal, correo_electronico,
-            clave, nivel_prioridad, usuario_creacion, estado_registro, debe_cambiar_clave, creado_por_grupo)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 5, $9, true, true, $10)
-         RETURNING id_usuario`,
+      // Crea el usuario y le asigna el perfil Solicitante.
+      const creado = await llamarProcedimiento<{ id_usuario: number }>(
+        "sp_importar_usuario_externo",
         [f.dni, f.nombres, paterno, materno || null, celular, f.correo_personal, correo,
-         await hashearClave(clave), ctx.idUsuario, GRUPO_EQUIPO10]
+         await hashearClave(clave), ctx.idUsuario, GRUPO_EQUIPO10, PERFIL_SOLICITANTE],
+        1,
+        client
       );
-      f.id_usuario = rows[0].id_usuario;
+      f.id_usuario = creado!.id_usuario;
       f.correo_corporativo = correo;
-      await client.query(
-        `INSERT INTO usuario_perfiles (id_usuario, id_perfil, estado_registro) VALUES ($1, $2, true)
-         ON CONFLICT (id_usuario, id_perfil) DO UPDATE SET estado_registro = true`,
-        [f.id_usuario, PERFIL_SOLICITANTE]
-      );
       credenciales.push({ fila: f.fila, correo_corporativo: correo, clave_temporal: clave });
     }
 
     const resumen = resumir(filas);
-    const { rows: log } = await client.query<{ id_log: string }>(
-      `INSERT INTO api_log_auditoria
-         (direccion, grupo_identificado, id_usuario, metodo, ruta, codigo_estado, ip_origen,
-          tiempo_respuesta_ms, detalle)
-       VALUES ('SALIENTE', $1, $2, 'POST', 'equipo10:/api/clientes -> usuarios', 201, $3, $4, $5)
-       RETURNING id_log`,
+    const log = await llamarProcedimiento<{ id_bitacora: string }>(
+      "sp_api_registrar_importacion",
       ["Equipo 10 · Importación de usuarios", ctx.idUsuario, ctx.ip, Date.now() - ctx.inicio,
-       textoResumen(resumen).substring(0, 255)]
+       textoResumen(resumen).substring(0, 255),
+       JSON.stringify(filas.map((f) => ({
+         fila: f.fila,
+         id_externo: f.id_externo || null,
+         dni: f.dni || null,
+         nombres: f.nombres.substring(0, 120),
+         apellidos: f.apellidos.substring(0, 120),
+         correo_personal: f.correo_personal.substring(0, 150) || null,
+         telefono: f.telefono.substring(0, 30) || null,
+         resultado: f.resultado,
+         motivo: f.motivo ? f.motivo.substring(0, 255) : null,
+         id_usuario: f.id_usuario,
+         correo_corporativo: f.correo_corporativo,
+       })))],
+      1,
+      client
     );
-    const idLog = Number(log[0].id_log);
-
-    if (filas.length) {
-      const valores: unknown[] = [];
-      const marcas = filas.map((f, i) => {
-        valores.push(idLog, f.fila, f.id_externo || null, f.dni || null, f.nombres.substring(0, 120),
-          f.apellidos.substring(0, 120), f.correo_personal.substring(0, 150) || null, f.telefono.substring(0, 30) || null,
-          f.resultado, f.motivo ? f.motivo.substring(0, 255) : null, f.id_usuario, f.correo_corporativo);
-        const b = i * 12;
-        return `(${Array.from({ length: 12 }, (_, k) => `$${b + k + 1}`).join(",")})`;
-      });
-      await client.query(
-        `INSERT INTO api_importacion_usuario
-           (id_log, fila, id_externo, dni, nombres, apellidos, correo_personal, telefono,
-            resultado, motivo, id_usuario, correo_corporativo)
-         VALUES ${marcas.join(",")}`,
-        valores
-      );
-    }
+    const idBitacora = Number(log!.id_bitacora);
 
     return {
-      id_log: idLog,
+      id_bitacora: idBitacora,
       origen: datos.origen,
       fecha_importacion: new Date().toISOString(),
       resumen,
@@ -301,14 +284,6 @@ export async function importarClientesEquipo10(ctx: ContextoImportacion) {
 }
 
 /** Detalle de una importación para el reporte de la bitácora (sin contraseñas). */
-export async function listarDetalleImportacion(idLog: number) {
-  return query<FilaImportacion>(
-    `SELECT fila, COALESCE(id_externo, '') AS id_externo, COALESCE(dni, '') AS dni, nombres, apellidos,
-            COALESCE(correo_personal, '') AS correo_personal, COALESCE(telefono, '') AS telefono,
-            resultado, motivo, id_usuario, correo_corporativo
-       FROM api_importacion_usuario
-      WHERE id_log = $1
-      ORDER BY CASE resultado WHEN 'INSERTADO' THEN 1 WHEN 'YA_EXISTE' THEN 2 WHEN 'DUPLICADO_LOTE' THEN 3 ELSE 4 END, fila`,
-    [idLog]
-  );
+export async function listarDetalleImportacion(idBitacora: number) {
+  return llamarFuncion<FilaImportacion>("fn_api_detalle_importacion", [idBitacora]);
 }

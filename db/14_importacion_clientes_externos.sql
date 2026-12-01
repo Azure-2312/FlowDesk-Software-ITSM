@@ -28,7 +28,12 @@ CREATE TABLE IF NOT EXISTS api_importacion_usuario (
   correo_corporativo  VARCHAR(60),
   fecha_registro      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS ix_api_importacion_usuario_log ON api_importacion_usuario (id_log, fila);
+DO $$
+BEGIN
+  IF to_regclass('public.ix_api_importacion_usuario_log') IS NULL THEN
+    CREATE INDEX ix_api_importacion_usuario_log ON api_importacion_usuario (id_log, fila);
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION fn_bloquear_modificacion_importacion()
 RETURNS TRIGGER AS $$

@@ -19,7 +19,7 @@
 
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 
 export const PERMISO_SOLICITANTES = "solicitantes:leer";
 export const TTL_TOKEN_MINUTOS = 15;
@@ -134,11 +134,7 @@ export interface EntradaBitacora {
 
 export async function registrarBitacora(e: EntradaBitacora): Promise<void> {
   try {
-    await query(
-      `INSERT INTO api_log_auditoria
-         (direccion, id_credencial, grupo_identificado, id_usuario, metodo, ruta, codigo_estado,
-          ip_origen, tiempo_respuesta_ms, mensaje_error, detalle)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+    await llamarProcedimiento("sp_api_registrar_bitacora",
       [
         e.direccion ?? "ENTRANTE",
         e.idCredencial ?? null,
@@ -163,16 +159,9 @@ export async function registrarBitacora(e: EntradaBitacora): Promise<void> {
 // ---------------------------------------------------------------------------
 
 async function segundosDeBloqueo(ip: string, clientId?: string): Promise<number> {
-  const fila = await queryRow<{ por_ip: string; por_cliente: string; ultimo: Date | null }>(
-    `SELECT COUNT(*) FILTER (WHERE ip_origen = $1)                             AS por_ip,
-            COUNT(*) FILTER (WHERE $2::text IS NOT NULL AND grupo_identificado = $2) AS por_cliente,
-            MAX(fecha_registro)                                                AS ultimo
-       FROM api_log_auditoria
-      WHERE direccion = 'ENTRANTE'
-        AND codigo_estado = 401
-        AND fecha_registro > now() - ($3 || ' minutes')::interval
-        AND (ip_origen = $1 OR ($2::text IS NOT NULL AND grupo_identificado = $2))`,
-    [ip, clientId ? `client:${clientId}` : null, String(VENTANA_BLOQUEO_MIN)]
+  const fila = await llamarFuncionFila<{ por_ip: string; por_cliente: string; ultimo: Date | null }>(
+    "fn_api_fallos_recientes",
+    [ip, clientId ? `client:${clientId}` : null, VENTANA_BLOQUEO_MIN]
   );
   const porIp = Number(fila?.por_ip || 0);
   const porCliente = Number(fila?.por_cliente || 0);
@@ -182,12 +171,7 @@ async function segundosDeBloqueo(ip: string, clientId?: string): Promise<number>
 }
 
 async function peticionesUltimoMinuto(idCredencial: number): Promise<number> {
-  const fila = await queryRow<{ total: string }>(
-    `SELECT COUNT(*) AS total FROM api_log_auditoria
-      WHERE id_credencial = $1 AND direccion = 'ENTRANTE'
-        AND fecha_registro > now() - interval '1 minute'`,
-    [idCredencial]
-  );
+  const fila = await llamarFuncionFila<{ total: string }>("fn_api_peticiones_ultimo_minuto", [idCredencial]);
   return Number(fila?.total || 0);
 }
 
@@ -259,16 +243,11 @@ export async function emitirToken(req: NextRequest): Promise<NextResponse> {
     return NO_AUTORIZADO();
   }
 
-  const cred = await queryRow<any>(
-    `SELECT id_credencial, nombre_grupo, api_key_hash, permisos, estado, fecha_expiracion,
-            ips_permitidas, limite_rpm
-       FROM api_credenciales_externas WHERE client_id = $1`,
-    [clientId]
-  );
+  const cred = await llamarFuncionFila<any>("fn_api_credencial_por_cliente", [clientId]);
 
   // Se calcula el HMAC aunque el cliente no exista para no revelar por tiempo de respuesta.
   const hashRecibido = hmacSecreto(secreto);
-  const valida = !!cred && igualesSeguro(hashRecibido, cred.api_key_hash);
+  const valida = !!cred && igualesSeguro(hashRecibido, cred.huella_secreto);
   const vencida = !!cred?.fecha_expiracion && new Date(cred.fecha_expiracion).getTime() <= Date.now();
 
   if (!valida || !cred.estado || vencida) {
@@ -283,23 +262,15 @@ export async function emitirToken(req: NextRequest): Promise<NextResponse> {
   }
 
   const usadas = await peticionesUltimoMinuto(cred.id_credencial);
-  const limite = Number(cred.limite_rpm) || 60;
+  const limite = Number(cred.limite_por_minuto) || 60;
   if (usadas >= limite) {
     await registrarBitacora({ ...base, idCredencial: cred.id_credencial, grupo: cred.nombre_grupo, codigo: 429, error: "Límite por minuto" });
     return errorApi(429, "limite_excedido", `Límite de ${limite} peticiones por minuto superado.`, { "Retry-After": "60" });
   }
 
   const token = generarToken();
-  await query(
-    `INSERT INTO api_token_acceso (id_credencial, token_hash, ip_origen, fecha_expiracion)
-     VALUES ($1, $2, $3, now() + ($4 || ' minutes')::interval)`,
-    [cred.id_credencial, hmacSecreto(token), ip, String(TTL_TOKEN_MINUTOS)]
-  );
-  await query(
-    `UPDATE api_credenciales_externas SET ultimo_acceso = now(), total_peticiones = total_peticiones + 1
-      WHERE id_credencial = $1`,
-    [cred.id_credencial]
-  );
+  // Guarda la huella del token y marca el acceso de la credencial en una sola operación.
+  await llamarProcedimiento("sp_api_emitir_token", [cred.id_credencial, hmacSecreto(token), ip, TTL_TOKEN_MINUTOS]);
   await registrarBitacora({ ...base, idCredencial: cred.id_credencial, grupo: cred.nombre_grupo, codigo: 200, detalle: "Token emitido" });
 
   const permisos: string[] = Array.isArray(cred.permisos) ? cred.permisos : [];
@@ -357,17 +328,7 @@ export async function validarToken(req: NextRequest, permiso: string): Promise<R
     return { ok: false, respuesta: NO_AUTORIZADO() };
   }
 
-  const fila = await queryRow<any>(
-    `SELECT t.id_token, c.id_credencial, c.nombre_grupo, c.permisos, c.ips_permitidas, c.limite_rpm
-       FROM api_token_acceso t
-       JOIN api_credenciales_externas c ON c.id_credencial = t.id_credencial
-      WHERE t.token_hash = $1
-        AND t.revocado = false
-        AND t.fecha_expiracion > now()
-        AND c.estado = true
-        AND (c.fecha_expiracion IS NULL OR c.fecha_expiracion > now())`,
-    [hmacSecreto(token)]
-  );
+  const fila = await llamarFuncionFila<any>("fn_api_token_vigente", [hmacSecreto(token)]);
   if (!fila) {
     await registrarBitacora({ ...base, codigo: 401, error: "Token inválido, vencido o revocado" });
     return { ok: false, respuesta: NO_AUTORIZADO() };
@@ -386,7 +347,7 @@ export async function validarToken(req: NextRequest, permiso: string): Promise<R
     return { ok: false, respuesta: errorApi(403, "permiso_insuficiente", "La credencial no tiene acceso a este recurso.") };
   }
 
-  const limite = Number(fila.limite_rpm) || 60;
+  const limite = Number(fila.limite_por_minuto) || 60;
   const usadas = await peticionesUltimoMinuto(fila.id_credencial);
   if (usadas >= limite) {
     await registrarBitacora({ ...ctxBase, codigo: 429, error: "Límite por minuto" });
@@ -400,11 +361,7 @@ export async function validarToken(req: NextRequest, permiso: string): Promise<R
     };
   }
 
-  query(
-    `UPDATE api_credenciales_externas SET ultimo_acceso = now(), total_peticiones = total_peticiones + 1
-      WHERE id_credencial = $1`,
-    [fila.id_credencial]
-  ).catch(() => {});
+  llamarProcedimiento("sp_api_marcar_acceso", [fila.id_credencial]).catch(() => {});
 
   return {
     ok: true,

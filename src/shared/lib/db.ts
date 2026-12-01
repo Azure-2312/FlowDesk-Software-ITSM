@@ -55,6 +55,54 @@ export async function queryRow<T = any>(text: string, params: any[] = []): Promi
   return rows.length > 0 ? rows[0] : null;
 }
 
+/** Cualquiera que pueda ejecutar SQL: el pool o la conexión de una transacción. */
+type Ejecutor = Pick<PoolClient, "query">;
+
+function marcadores(n: number): string {
+  return Array.from({ length: n }, (_, i) => `$${i + 1}`).join(", ");
+}
+
+/**
+ * Lee datos con una función de la base (fn_...). Devuelve todas las filas.
+ * Dentro de una transacción, pasar su conexión en `cliente`.
+ */
+export async function llamarFuncion<T = any>(nombre: string, params: any[] = [], cliente?: Ejecutor): Promise<T[]> {
+  if (!/^fn_[a-z0-9_]+$/.test(nombre)) throw new Error(`Función no válida: ${nombre}`);
+  const r = await (cliente ?? pool).query(`SELECT * FROM ${nombre}(${marcadores(params.length)})`, params);
+  return r.rows as T[];
+}
+
+/** Igual que llamarFuncion, pero devuelve una sola fila o null. */
+export async function llamarFuncionFila<T = any>(nombre: string, params: any[] = [], cliente?: Ejecutor): Promise<T | null> {
+  return (await llamarFuncion<T>(nombre, params, cliente))[0] ?? null;
+}
+
+/**
+ * Modifica datos con un procedimiento de la base (sp_...). `salidas` es la
+ * cantidad de parámetros OUT; si los hay, devuelve la fila con sus valores.
+ */
+export async function llamarProcedimiento<T = any>(
+  nombre: string,
+  params: any[] = [],
+  salidas = 0,
+  cliente?: Ejecutor
+): Promise<T | null> {
+  if (!/^sp_[a-z0-9_]+$/.test(nombre)) throw new Error(`Procedimiento no válido: ${nombre}`);
+  const args = [marcadores(params.length), ...Array(salidas).fill("NULL")].filter(Boolean).join(", ");
+  const r = await (cliente ?? pool).query(`CALL ${nombre}(${args})`, params);
+  return (r.rows?.[0] as T) ?? null;
+}
+
+/** Comprueba que la base responde. */
+export async function baseDisponible(): Promise<boolean> {
+  try {
+    await pool.query("SELECT 1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Ejecuta varias consultas como una sola operación "todo o nada".
  * Ejemplo de uso: crear un usuario Y asignarle sus perfiles — si falla

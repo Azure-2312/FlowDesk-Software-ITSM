@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 interface Registro {
-  id_log: number;
+  id_bitacora: number;
   direccion: "ENTRANTE" | "SALIENTE" | "ADMIN";
   grupo_identificado: string | null;
   metodo: string;
@@ -44,11 +44,11 @@ export default function VistaBitacoraApi() {
   const [error, setError] = useState<string | null>(null);
   const [descargando, setDescargando] = useState<number | null>(null);
 
-  async function descargarReporte(idLog: number) {
-    setDescargando(idLog);
+  async function descargarReporte(idBitacora: number) {
+    setDescargando(idBitacora);
     setError(null);
     try {
-      const res = await fetch(`/api/integraciones/bitacora/${idLog}/reporte`, { cache: "no-store" });
+      const res = await fetch(`/api/integraciones/bitacora/${idBitacora}/reporte`, { cache: "no-store" });
       if (!res.ok) {
         const cuerpo = await res.json().catch(() => ({}));
         throw new Error(cuerpo.error || "No se pudo generar el reporte");
@@ -56,7 +56,7 @@ export default function VistaBitacoraApi() {
       const url = URL.createObjectURL(await res.blob());
       const enlace = document.createElement("a");
       enlace.href = url;
-      enlace.download = `bitacora-${idLog}.pdf`;
+      enlace.download = `bitacora-${idBitacora}.pdf`;
       document.body.appendChild(enlace);
       enlace.click();
       enlace.remove();
@@ -162,7 +162,7 @@ export default function VistaBitacoraApi() {
             </thead>
             <tbody>
               {registros.map((r) => (
-                <tr key={r.id_log}>
+                <tr key={r.id_bitacora}>
                   <td style={{ fontSize: 12, whiteSpace: "nowrap" }}>{new Date(r.fecha_registro).toLocaleString("es-PE")}</td>
                   <td style={{ fontSize: 12 }}>{DIRECCIONES[r.direccion] || r.direccion}</td>
                   <td style={{ fontSize: 12.5 }}>
@@ -176,8 +176,8 @@ export default function VistaBitacoraApi() {
                   <td style={{ fontSize: 12, color: r.mensaje_error ? "#b91c1c" : "#334155" }}>{r.mensaje_error || r.detalle || "—"}</td>
                   <td>
                     <button type="button" className="boton-secundario boton-sm" style={{ whiteSpace: "nowrap" }}
-                      disabled={descargando !== null} onClick={() => descargarReporte(r.id_log)}>
-                      {descargando === r.id_log ? "Generando..." : "Descargar reporte"}
+                      disabled={descargando !== null} onClick={() => descargarReporte(r.id_bitacora)}>
+                      {descargando === r.id_bitacora ? "Generando..." : "Descargar reporte"}
                     </button>
                   </td>
                 </tr>

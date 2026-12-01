@@ -4,7 +4,7 @@
 // · La consulta y la descarga no guardan nada; solo la importación (botón «Agregar
 //   todos a FlowDesk», importacionClientesService.ts) los registra como usuarios.
 // · Cada extracción queda en la bitácora inmutable (quién, cuándo, cuántos, formato).
-import { queryRow } from "@/shared/lib/db";
+import { llamarFuncionFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 export interface ClienteExterno {
@@ -29,9 +29,7 @@ interface ConfigEquipo10 {
 const MAX_PAGINAS = 50; // tope de seguridad: 50 × 100 = 5000 clientes
 
 async function leerConfig(): Promise<ConfigEquipo10> {
-  const fila = await queryRow<{ valor: any }>(
-    `SELECT valor FROM configuracion_sistema WHERE clave = 'integracion_equipo10_clientes'`
-  );
+  const fila = await llamarFuncionFila<{ valor: any }>("fn_configuracion_valor", ["integracion_equipo10_clientes"]);
   const v = fila?.valor || {};
   const config: ConfigEquipo10 = {
     url_base: process.env.EQUIPO10_API_URL || v.url_base || "https://carrito-equipo10.onrender.com",

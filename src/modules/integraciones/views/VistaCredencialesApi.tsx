@@ -6,8 +6,8 @@ interface Credencial {
   id_credencial: number;
   nombre_grupo: string;
   contacto: string | null;
-  client_id: string;
-  limite_rpm: number;
+  identificador_cliente: string;
+  limite_por_minuto: number;
   estado: boolean;
   vigente: boolean;
   fecha_creacion: string;
@@ -40,7 +40,7 @@ export default function VistaCredencialesApi() {
   const [formAbierto, setFormAbierto] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [errorForm, setErrorForm] = useState<string | null>(null);
-  const [form, setForm] = useState({ nombre_grupo: "", contacto: "", dias_vigencia: "30", limite_rpm: "60", ips_permitidas: "" });
+  const [form, setForm] = useState({ nombre_grupo: "", contacto: "", dias_vigencia: "30", limite_por_minuto: "60", ips_permitidas: "" });
   const [secreto, setSecreto] = useState<SecretoEmitido | null>(null);
   const [copiado, setCopiado] = useState<string | null>(null);
   const [confirmacion, setConfirmacion] = useState<Confirmacion>(null);
@@ -78,13 +78,13 @@ export default function VistaCredencialesApi() {
         body: JSON.stringify({
           ...form,
           dias_vigencia: Number(form.dias_vigencia),
-          limite_rpm: Number(form.limite_rpm),
+          limite_por_minuto: Number(form.limite_por_minuto),
         }),
       });
       const datos = await res.json();
       if (!res.ok) throw new Error(datos.error || "No se pudo emitir la credencial");
       setFormAbierto(false);
-      setForm({ nombre_grupo: "", contacto: "", dias_vigencia: "30", limite_rpm: "60", ips_permitidas: "" });
+      setForm({ nombre_grupo: "", contacto: "", dias_vigencia: "30", limite_por_minuto: "60", ips_permitidas: "" });
       setSecreto({ ...datos.credencial, titulo: "Credencial emitida" });
       cargar();
     } catch (e: any) {
@@ -184,7 +184,7 @@ export default function VistaCredencialesApi() {
                     <div style={{ fontWeight: 600 }}>{c.nombre_grupo}</div>
                     {c.contacto && <div style={{ fontSize: 11.5, color: "#64748b" }}>{c.contacto}</div>}
                   </td>
-                  <td style={{ fontFamily: "monospace", fontSize: 12 }}>{c.client_id}</td>
+                  <td style={{ fontFamily: "monospace", fontSize: 12 }}>{c.identificador_cliente}</td>
                   <td>{insigniaEstado(c)}</td>
                   <td style={{ fontSize: 12, whiteSpace: "nowrap" }}>{fecha(c.fecha_expiracion)}</td>
                   <td style={{ fontSize: 12, whiteSpace: "nowrap" }}>{fecha(c.ultimo_acceso)}</td>
@@ -262,8 +262,8 @@ export default function VistaCredencialesApi() {
                 </div>
                 <div className="campo">
                   <label htmlFor="cred-limite">Peticiones por minuto</label>
-                  <input id="cred-limite" type="number" min={5} max={600} value={form.limite_rpm}
-                    onChange={(e) => setForm({ ...form, limite_rpm: e.target.value })} />
+                  <input id="cred-limite" type="number" min={5} max={600} value={form.limite_por_minuto}
+                    onChange={(e) => setForm({ ...form, limite_por_minuto: e.target.value })} />
                 </div>
               </div>
               <div className="campo">

@@ -18,7 +18,7 @@ import {
   listarDetalleImportacion,
   resumir,
 } from "@/modules/integraciones/services/importacionClientesService";
-import { queryRow } from "@/shared/lib/db";
+import { llamarFuncionFila } from "@/shared/lib/db";
 
 const SIN_CACHE = { "Cache-Control": "no-store" };
 
@@ -290,28 +290,20 @@ const RESULTADO_TEXTO: Record<string, string> = {
 export async function getReporteBitacora(req: NextRequest, id: string) {
   const { error } = exigirAdmin(req);
   if (error) return error;
-  const idLog = Number(id);
-  if (!Number.isSafeInteger(idLog) || idLog < 1) return json({ error: "Identificador inválido" }, 400);
+  const idBitacora = Number(id);
+  if (!Number.isSafeInteger(idBitacora) || idBitacora < 1) return json({ error: "Identificador inválido" }, 400);
   try {
-    const r = await queryRow<any>(
-      `SELECT l.id_log, l.direccion, l.grupo_identificado, l.metodo, l.ruta, l.codigo_estado, l.ip_origen,
-              l.tiempo_respuesta_ms, l.mensaje_error, l.detalle, l.fecha_registro,
-              TRIM(CONCAT(u.nombres, ' ', u.apellido_paterno)) AS usuario, u.correo_electronico AS usuario_correo
-         FROM api_log_auditoria l
-         LEFT JOIN usuario u ON u.id_usuario = l.id_usuario
-        WHERE l.id_log = $1`,
-      [idLog]
-    );
+    const r = await llamarFuncionFila<any>("fn_api_registro_bitacora", [idBitacora]);
     if (!r) return json({ error: "El registro no existe" }, 404);
 
     const fecha = formatoFecha(new Date(r.fecha_registro).toISOString());
-    const detalle = await listarDetalleImportacion(idLog);
+    const detalle = await listarDetalleImportacion(idBitacora);
     let pdf: Buffer;
 
     if (detalle.length) {
       const res = resumir(detalle);
       pdf = generarPdfTabla({
-        titulo: `Reporte de bitácora #${r.id_log} · Importación de usuarios del Equipo 10`,
+        titulo: `Reporte de bitácora #${r.id_bitacora} · Importación de usuarios del Equipo 10`,
         subtitulo:
           `${fecha} · por ${r.usuario || "-"} · ${res.recibidos} recibidos: ${res.insertados} ingresados, ` +
           `${res.ya_existen} ya existían, ${res.duplicados_lote} duplicados en el lote, ${res.invalidos} inválidos`,
@@ -338,7 +330,7 @@ export async function getReporteBitacora(req: NextRequest, id: string) {
       });
     } else {
       const campos: string[][] = [
-        ["Registro", `#${r.id_log}`],
+        ["Registro", `#${r.id_bitacora}`],
         ["Fecha y hora", fecha],
         ["Dirección", DIRECCION_TEXTO[r.direccion] || r.direccion],
         ["Origen o destino", r.grupo_identificado || "Sin identificar"],
@@ -352,7 +344,7 @@ export async function getReporteBitacora(req: NextRequest, id: string) {
         ["Error", r.mensaje_error || "-"],
       ];
       pdf = generarPdfTabla({
-        titulo: `Reporte de bitácora #${r.id_log}`,
+        titulo: `Reporte de bitácora #${r.id_bitacora}`,
         subtitulo: `${DIRECCION_TEXTO[r.direccion] || r.direccion} · ${fecha}`,
         columnas: [
           { titulo: "Campo", ancho: 160 },
@@ -367,7 +359,7 @@ export async function getReporteBitacora(req: NextRequest, id: string) {
       headers: {
         ...SIN_CACHE,
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="bitacora-${r.id_log}.pdf"`,
+        "Content-Disposition": `attachment; filename="bitacora-${r.id_bitacora}.pdf"`,
         "X-Content-Type-Options": "nosniff",
       },
     });

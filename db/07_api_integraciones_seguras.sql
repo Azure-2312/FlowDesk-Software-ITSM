@@ -15,6 +15,14 @@
 -- ============================================================================
 
 -- 1. Credenciales de cliente ---------------------------------------------------
+-- Después de db/16 (nombres en español) este script ya no se ejecuta.
+DO $$
+BEGIN
+  IF to_regclass('public.api_bitacora') IS NOT NULL THEN
+    RAISE EXCEPTION 'Esta base ya tiene db/16_rutinas_integraciones.sql: no hace falta ejecutar db/07.';
+  END IF;
+END $$;
+
 ALTER TABLE api_credenciales_externas ADD COLUMN IF NOT EXISTS client_id VARCHAR(40);
 ALTER TABLE api_credenciales_externas ADD COLUMN IF NOT EXISTS fecha_expiracion TIMESTAMPTZ;
 ALTER TABLE api_credenciales_externas ADD COLUMN IF NOT EXISTS ips_permitidas TEXT[];

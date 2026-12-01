@@ -1,10 +1,9 @@
 // Datos que FlowDesk comparte con otros equipos: solo Solicitantes activos
 // (perfil 3), con los campos mínimos para identificarlos. El correo es el
 // identificador común acordado entre equipos; el DNI se entrega enmascarado.
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila } from "@/shared/lib/db";
 
 export const POR_PAGINA_MAX = 100;
-const PERFIL_SOLICITANTE = 3;
 
 export interface FiltrosSolicitantes {
   pagina: number;
@@ -31,35 +30,9 @@ function enmascararDni(dni: string | null): string | null {
 }
 
 export async function listarSolicitantes(f: FiltrosSolicitantes) {
-  const condiciones = [
-    "u.estado_registro = true",
-    "u.cuenta_bloqueada = false",
-    // Los que importamos del Equipo 10 no se les devuelven (evita que "reboten").
-    "COALESCE(u.creado_por_grupo, 'SISTEMA_LOCAL') <> 'EQUIPO10'",
-    `EXISTS (SELECT 1 FROM usuario_perfiles up WHERE up.id_usuario = u.id_usuario
-              AND up.id_perfil = ${PERFIL_SOLICITANTE} AND up.estado_registro = true)`,
-  ];
-  const params: unknown[] = [];
-  if (f.correo) {
-    params.push(f.correo);
-    condiciones.push(`lower(u.correo_electronico) = $${params.length}`);
-  }
-  const where = condiciones.join(" AND ");
-
-  const total = Number(
-    (await queryRow<{ total: string }>(`SELECT COUNT(*) AS total FROM usuario u WHERE ${where}`, params))?.total || 0
-  );
-
-  const filas = await query<any>(
-    `SELECT u.id_usuario, u.dni, u.nombres, u.apellido_paterno, u.apellido_materno,
-            u.correo_electronico, u.celular, de.nombre AS departamento, u.fecha_creacion
-       FROM usuario u
-       LEFT JOIN departamento_empresa de ON de.id_departamento_empresa = u.id_departamento_empresa
-      WHERE ${where}
-      ORDER BY u.id_usuario
-      LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
-    [...params, f.porPagina, (f.pagina - 1) * f.porPagina]
-  );
+  const correo = f.correo ?? null;
+  const total = Number((await llamarFuncionFila<{ total: string }>("fn_api_contar_solicitantes", [correo]))?.total || 0);
+  const filas = await llamarFuncion<any>("fn_api_listar_solicitantes", [correo, f.porPagina, (f.pagina - 1) * f.porPagina]);
 
   return {
     sistema: "FlowDesk ITSM",

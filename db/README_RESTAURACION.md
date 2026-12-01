@@ -1,7 +1,7 @@
 # 🛡️ Guía de Restauración y Disaster Recovery — FlowDesk BD
 
 Esta carpeta contiene la arquitectura consolidada de la base de datos de **FlowDesk ITSM v2.0**.
-Si Supabase presenta caídas, se cambia de instancia en la nube o se desea desplegar el sistema en un PostgreSQL local o en Docker, se deben ejecutar estos archivos en orden secuencial (`01` a `15`).
+Si Supabase presenta caídas, se cambia de instancia en la nube o se desea desplegar el sistema en un PostgreSQL local o en Docker, se deben ejecutar estos archivos en orden secuencial (`01` a `16`).
 
 ---
 
@@ -24,6 +24,8 @@ Si Supabase presenta caídas, se cambia de instancia en la nube o se desea despl
 | **`13_aprobaciones_del_aprobador.sql`** | Pantallas del Aprobador | Cierre de problemas mayores (#21278) y renovaciones de licencias. Requiere `12`. Idempotente. |
 | **`14_importacion_clientes_externos.sql`** | Importación de los clientes del Equipo 10 como Solicitantes | Tabla inmutable `api_importacion_usuario` con el resultado de cada fila. Requiere `07`. Idempotente. |
 | **`15_ruc_proveedor_unico.sql`** | RUC del proveedor en `proveedor_ti.ruc` | Pasa los RUC que estaban en observaciones y agrega la regla de formato. Requiere `06`. Idempotente. |
+| **`16_rutinas_integraciones.sql`** | Integraciones sin SQL en el código | 14 funciones `fn_` y 9 procedimientos `sp_`, y nombres en español (`api_log_auditoria` pasa a `api_bitacora`, entre otros). Después de este ya no se ejecuta `07`. Requiere `07` y `14`. Idempotente. |
+| **`EJECUTAR_EN_SUPABASE.sql`** | Todo lo pendiente en un solo script | Reúne `02`, `14`, `15`, la asignación de RUC y `16`, en una transacción. Solo para una base existente; en una base nueva se ejecutan `01` a `16`. |
 | **`archive/migrations_historicas.zip`** | Respaldo histórico | Las 67 migraciones incrementales previas comprimidas para trazabilidad |
 
 ---
@@ -37,7 +39,7 @@ Si Supabase presenta caídas, se cambia de instancia en la nube o se desea despl
    1. Pega y corre el contenido de **`db/01_schema_completo.sql`** *(Crea las 129 tablas y relaciones)*.
    2. Pega y corre el contenido de **`db/02_stored_procedures.sql`** *(Crea los procedimientos almacenados y triggers)*.
    3. Pega y corre el contenido de **`db/03_seed_data.sql`** *(Inserta los catálogos, roles, menús y usuarios)*.
-   4. Corre en orden los complementos **`04`** a **`15`** (todos son idempotentes).
+   4. Corre en orden los complementos **`04`** a **`16`** (todos son idempotentes).
 4. En el archivo `.env.local` de FlowDesk, actualiza la variable `DATABASE_URL` con la nueva cadena de conexión.
 5. Comprueba el resultado con la verificación del final de esta guía.
 
@@ -65,6 +67,7 @@ Si Supabase presenta caídas, se cambia de instancia en la nube o se desea despl
    psql -U postgres -h localhost -d flowdesk -f db/13_aprobaciones_del_aprobador.sql
    psql -U postgres -h localhost -d flowdesk -f db/14_importacion_clientes_externos.sql
    psql -U postgres -h localhost -d flowdesk -f db/15_ruc_proveedor_unico.sql
+   psql -U postgres -h localhost -d flowdesk -f db/16_rutinas_integraciones.sql
    ```
 3. En `.env.local`, configurar:
    ```env

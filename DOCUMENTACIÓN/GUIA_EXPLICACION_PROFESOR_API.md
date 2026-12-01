@@ -34,7 +34,7 @@ Se compara el DNI y el correo con los usuarios existentes y con las demás filas
 Con 5 fallos por `client_id`, o 10 por IP, en 15 minutos, se bloquea el acceso (429). Además hay un límite por minuto por credencial (60 por defecto). Se calcula sobre la bitácora en la base, por eso funciona en Vercel.
 
 ### ¿Hay trazabilidad?
-Sí. `api_log_auditoria` guarda las peticiones atendidas, y `api_importacion_usuario` el resultado de cada fila importada. Un trigger impide modificarlas o borrarlas. Cada registro se descarga en PDF desde Integraciones API → Bitácora.
+Sí. `api_bitacora` guarda las peticiones atendidas, y `api_importacion_usuario` el resultado de cada fila importada. Un trigger impide modificarlas o borrarlas. Cada registro se descarga en PDF desde Integraciones API → Bitácora.
 
 ### ¿Qué pasa si una API se cae?
 | Falla | Respuesta |

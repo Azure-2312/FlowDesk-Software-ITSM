@@ -574,21 +574,26 @@ FOR EACH ROW EXECUTE FUNCTION fn_ticket_subtipo();
 
 
 -- ----------------------------------------------------------------------------
--- 7. TRIGGER DE SEGURIDAD E INMUTABILIDAD: trg_proteger_log_auditoria
--- Garantiza registro Append-Only inmutable en api_log_auditoria (bloquea UPDATE/DELETE)
+-- 7. BITÁCORA DE LA API INMUTABLE (bloquea UPDATE y DELETE)
+-- Desde db/16 la tabla se llama api_bitacora y su trigger lo crea ese script;
+-- aquí solo se protege una base a la que todavía no se le aplicó.
 -- ----------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION fn_prevenir_modificacion_log_auditoria()
-RETURNS TRIGGER AS $$
+DO $bitacora$
 BEGIN
-    RAISE EXCEPTION 'VIOLACIÓN DE INTEGRIDAD: La bitácora api_log_auditoria es estrictamente inmutable (Append-Only). No se permiten operaciones de UPDATE o DELETE.';
-    RETURN NULL;
-END;
-$$ LANGUAGE plpgsql;
+    IF to_regclass('public.api_bitacora') IS NULL AND to_regclass('public.api_log_auditoria') IS NOT NULL THEN
+        CREATE OR REPLACE FUNCTION fn_prevenir_modificacion_log_auditoria()
+        RETURNS TRIGGER AS $$
+        BEGIN
+            RAISE EXCEPTION 'VIOLACIÓN DE INTEGRIDAD: La bitácora api_log_auditoria es inmutable. No se permite UPDATE ni DELETE.';
+        END;
+        $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trg_proteger_log_auditoria ON api_log_auditoria;
-CREATE TRIGGER trg_proteger_log_auditoria
-BEFORE UPDATE OR DELETE ON api_log_auditoria
-FOR EACH STATEMENT EXECUTE FUNCTION fn_prevenir_modificacion_log_auditoria();
+        DROP TRIGGER IF EXISTS trg_proteger_log_auditoria ON api_log_auditoria;
+        CREATE TRIGGER trg_proteger_log_auditoria
+        BEFORE UPDATE OR DELETE ON api_log_auditoria
+        FOR EACH STATEMENT EXECUTE FUNCTION fn_prevenir_modificacion_log_auditoria();
+    END IF;
+END $bitacora$;
 -- Nombre anterior, sin prefijo fn_
 DROP FUNCTION IF EXISTS prevenir_modificacion_log_auditoria();
 

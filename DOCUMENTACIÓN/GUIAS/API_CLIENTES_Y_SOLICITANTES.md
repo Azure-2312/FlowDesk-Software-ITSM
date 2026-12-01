@@ -21,6 +21,7 @@ APIS COMPARTIDAS/                        (carpeta local: todavía no está en Gi
 
 db/07_api_integraciones_seguras.sql     ← tablas, bitácora inmutable, configuración y opción de menú
 db/14_importacion_clientes_externos.sql ← detalle inmutable de cada importación (api_importacion_usuario)
+db/16_rutinas_integraciones.sql        ← funciones (fn_) y procedimientos (sp_) que usa este módulo, con nombres en español
 
 src/shared/lib/seguridad-api-externa.ts ← toda la seguridad de la API entrante (tokens, bloqueos, bitácora)
 
@@ -297,9 +298,9 @@ Las credenciales del esquema antiguo (sin `client_id`) quedaron revocadas autom�
 
 ## B.6 Bitácora inmutable
 
-La tabla `api_log_auditoria` registra las peticiones atendidas (aceptadas, rechazadas y bloqueadas). No registra las que se cortan antes: falta de `API_KEY_SALT` (503), conexión sin HTTPS y método no permitido (405); tampoco `/health` ni `/info`. Guarda: dirección (`ENTRANTE`, `SALIENTE` o `ADMIN`), credencial, usuario interno, método, ruta, código HTTP, IP, tiempo de respuesta, error y detalle.
+La tabla `api_bitacora` registra las peticiones atendidas (aceptadas, rechazadas y bloqueadas). No registra las que se cortan antes: falta de `API_KEY_SALT` (503), conexión sin HTTPS y método no permitido (405); tampoco `/health` ni `/info`. Guarda: dirección (`ENTRANTE`, `SALIENTE` o `ADMIN`), credencial, usuario interno, método, ruta, código HTTP, IP, tiempo de respuesta, error y detalle.
 
-- Un trigger (`trg_proteger_log_auditoria`) **impide modificarla o borrarla**. Su función es `fn_prevenir_modificacion_log_auditoria` (`db/02_stored_procedures.sql`).
+- Un trigger (`trg_proteger_bitacora`) **impide modificarla o borrarla**. Su función es `fn_proteger_bitacora` (`db/16_rutinas_integraciones.sql`).
 - Los bloqueos por fuerza bruta y el límite por minuto se **calculan sobre esta bitácora** en la base de datos. Por eso funcionan en Vercel, que es serverless y no guarda memoria entre peticiones.
 - La pantalla muestra un resumen de las últimas 24 horas: exitosas, rechazadas (401/403), bloqueadas (429) y extracciones salientes.
 
