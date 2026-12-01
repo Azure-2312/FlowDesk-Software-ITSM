@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { CAPACIDADES, sesionTieneCapacidad } from "@/shared/lib/capacidades";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { validarCargaTecnico } from "./tecnicoCargaService";
@@ -7,112 +7,7 @@ import { Ticket, ComentarioTicket, ActualizarTicketPayload, TicketAprobacion, Ad
 import { calcularSla, ticketEnAtencion, ticketEsperaAprobacion } from "@/shared/lib/reglas-ticket";
 
 export async function obtenerDetalleTicket(sesion: any, idTicket: number) {
-  const sqlTicket = `
-    SELECT 
-      t.id_ticket,
-      t.codigo_ticket,
-      t.titulo,
-      t.descripcion,
-      t.id_tipo_ticket,
-      tt.nombre as tipo_nombre,
-      tt.codigo as tipo_codigo,
-      t.id_categoria,
-      cat.nombre as categoria_nombre,
-      t.id_servicio,
-      s.nombre as servicio_nombre,
-      s.codigo_servicio as servicio_codigo,
-      s.requiere_aprobacion as servicio_requiere_aprobacion,
-      t.id_departamento,
-      t.id_departamento_empresa,
-      de.nombre as departamento_empresa_nombre,
-      dep.nombre as departamento_nombre,
-      dep.codigo as departamento_codigo,
-      t.canal_comunicacion,
-      t.estado_aprobacion,
-      t.id_paso_actual,
-      swp.nombre_paso as paso_actual_nombre,
-      t.categoria_resolucion,
-      t.calificacion_csat,
-      t.comentario_csat,
-      t.fecha_csat,
-      t.tiempo_pausado_minutos,
-      t.fecha_ultima_pausa,
-      t.id_impacto,
-      imp.nombre as impacto_nombre,
-      imp.nivel as impacto_nivel,
-      t.id_urgencia,
-      urg.nombre as urgencia_nombre,
-      urg.nivel as urgencia_nivel,
-      t.id_prioridad,
-      prio.codigo as prioridad_codigo,
-      prio.nombre as prioridad_nombre,
-      prio.color as prioridad_color,
-      prio.tiempo_resolucion_horas,
-      t.id_estado,
-      et.codigo as estado_codigo,
-      et.nombre as estado_nombre,
-      et.color as estado_color,
-      et.pausa_sla,
-      et.es_terminal,
-      t.id_motivo_espera,
-      me.nombre as motivo_espera_nombre,
-      t.id_usuario_solicitante,
-      CONCAT(us.nombres, ' ', us.apellido_paterno) as solicitante_nombre,
-      us.correo_electronico as solicitante_correo,
-      t.id_usuario_asignado,
-      CONCAT(ua.nombres, ' ', ua.apellido_paterno) as tecnico_nombre,
-      ua.correo_electronico as tecnico_correo,
-      t.solucion_aplicada,
-      t.motivo_cancelacion,
-      t.fecha_limite_sla,
-      t.fecha_limite_respuesta_sla,
-      t.fecha_primera_respuesta,
-      t.fecha_resolucion,
-      t.fecha_cierre,
-      t.sla_cumplido,
-      t.fecha_creacion,
-      t.fecha_modificacion,
-      t.campos_adicionales,
-      t.id_problema,
-      t.es_incidente_mayor,
-      (SELECT COALESCE(json_agg(json_build_object(
-                'id_cambio', c.id_cambio, 'codigo_cambio', c.codigo_cambio, 'titulo', c.titulo,
-                'estado', CASE c.id_estado WHEN 1 THEN 'Registrado' WHEN 2 THEN 'Evaluación CAB' WHEN 3 THEN 'Aprobado'
-                          WHEN 4 THEN 'En planificación' WHEN 5 THEN 'En ejecución' WHEN 6 THEN 'Exitoso'
-                          WHEN 7 THEN 'Fallido' WHEN 8 THEN 'Cancelado' END)
-              ORDER BY c.id_cambio), '[]'::json)
-         FROM cambio c
-        WHERE c.estado_registro = true
-          AND (c.id_solicitud_origen = t.id_ticket OR c.id_incidente_origen = t.id_ticket)) AS cambios_vinculados,
-      p.codigo_problema,
-      p.titulo as problema_titulo,
-      t.id_ci,
-      ci.codigo_ci,
-      ci.nombre as ci_nombre,
-      t.fecha_reapertura,
-      t.motivo_reapertura,
-      COALESCE(t.conteo_reaperturas, 0) as conteo_reaperturas,
-      t.estado_registro
-    FROM vista_ticket t
-    INNER JOIN tipo_ticket tt ON tt.id_tipo_ticket = t.id_tipo_ticket
-    INNER JOIN categoria_ticket cat ON cat.id_categoria = t.id_categoria
-    LEFT JOIN servicio_catalogo s ON s.id_servicio = t.id_servicio
-    LEFT JOIN departamento_ti dep ON dep.id_departamento = t.id_departamento
-    LEFT JOIN departamento_empresa de ON de.id_departamento_empresa = t.id_departamento_empresa
-    LEFT JOIN servicio_workflow_paso swp ON swp.id_paso = t.id_paso_actual
-    INNER JOIN impacto_ticket imp ON imp.id_impacto = t.id_impacto
-    INNER JOIN urgencia_ticket urg ON urg.id_urgencia = t.id_urgencia
-    INNER JOIN prioridad_ticket prio ON prio.id_prioridad = t.id_prioridad
-    INNER JOIN estado_ticket et ON et.id_estado = t.id_estado
-    LEFT JOIN motivo_espera_ticket me ON me.id_motivo_espera = t.id_motivo_espera
-    INNER JOIN usuario us ON us.id_usuario = t.id_usuario_solicitante
-    LEFT JOIN usuario ua ON ua.id_usuario = t.id_usuario_asignado
-    LEFT JOIN problema p ON p.id_problema = t.id_problema
-    LEFT JOIN elemento_configuracion ci ON ci.id_ci = t.id_ci
-    WHERE t.id_ticket = $1 AND t.estado_registro = true
-  `;
-
-  const ticket = await queryRow<Ticket>(sqlTicket, [idTicket]);
+  const ticket = await llamarFuncionFila<Ticket>("fn_ticket_detalle", [idTicket]);
 
   if (!ticket) {
     throw new ErrorDominio("Ticket no encontrado", 404);
@@ -125,25 +20,16 @@ export async function obtenerDetalleTicket(sesion: any, idTicket: number) {
   } else if (idPerfil === 3) {
     autorizado = ticket.id_usuario_solicitante === sesion.id_usuario;
   } else if (idPerfil === 2) {
-    const asignacion = await queryRow<{ id_departamento: number }>(
-      "SELECT id_departamento FROM tecnico_detalle WHERE id_usuario = $1 AND estado_registro = true",
-      [sesion.id_usuario]
-    );
+    const asignacion = await llamarFuncionFila<{ id_departamento: number }>("fn_tecnico_departamento", [sesion.id_usuario]);
     autorizado = ticket.id_usuario_asignado === sesion.id_usuario ||
       (!!asignacion && ticket.id_departamento === asignacion.id_departamento);
   } else if (idPerfil === 5) {
-    const gestor = await queryRow<{ id_departamento_empresa: number | null }>(
-      "SELECT id_departamento_empresa FROM usuario WHERE id_usuario = $1 AND estado_registro = true",
-      [sesion.id_usuario]
-    );
+    const gestor = await llamarFuncionFila<{ id_departamento_empresa: number | null }>("fn_usuario_area", [sesion.id_usuario, true]);
     if (gestor?.id_departamento_empresa) {
       if (ticket.id_departamento_empresa === gestor.id_departamento_empresa) {
         autorizado = true;
       } else {
-        const solDepto = await queryRow<{ id_departamento_empresa: number | null }>(
-          "SELECT id_departamento_empresa FROM usuario WHERE id_usuario = $1",
-          [ticket.id_usuario_solicitante]
-        );
+        const solDepto = await llamarFuncionFila<{ id_departamento_empresa: number | null }>("fn_usuario_area", [ticket.id_usuario_solicitante, false]);
         autorizado = solDepto?.id_departamento_empresa === gestor.id_departamento_empresa;
       }
     }
@@ -153,11 +39,8 @@ export async function obtenerDetalleTicket(sesion: any, idTicket: number) {
     autorizado = Number(ticket.id_tipo_ticket) === 2 && !!ticket.estado_aprobacion;
   }
   if (idPerfil === 4 && autorizado) {
-    const supervisaDepartamento = await queryRow<{ existe: boolean }>(
-      `SELECT EXISTS (
-         SELECT 1 FROM departamento_ti
-         WHERE id_departamento = $1 AND id_supervisor = $2 AND estado_registro = true
-       ) AS existe`,
+    const supervisaDepartamento = await llamarFuncionFila<{ existe: boolean }>(
+      "fn_supervisor_tiene_departamento",
       [ticket.id_departamento, sesion.id_usuario]
     );
     autorizado = supervisaDepartamento?.existe === true;
@@ -172,9 +55,7 @@ export async function obtenerDetalleTicket(sesion: any, idTicket: number) {
   }
 
   // Reglas operativas (vistas_ticket_perfil): misma fuente que usa la pantalla
-  const filaReglas = await queryRow<{ valor: any }>(
-    "SELECT valor FROM configuracion_sistema WHERE clave = 'vistas_ticket_perfil'"
-  );
+  const filaReglas = await llamarFuncionFila<{ valor: any }>("fn_configuracion_valor", ["vistas_ticket_perfil"]);
   const reglas = resolverReglasVistaTicket(filaReglas?.valor, idPerfil ?? null, sesion.id_usuario);
   const esIncidenteTicket = Number(ticket.id_tipo_ticket) === 1;
   if (esIncidenteTicket ? !reglas.ver_incidentes : !reglas.ver_solicitudes) {
@@ -183,10 +64,7 @@ export async function obtenerDetalleTicket(sesion: any, idTicket: number) {
       403
     );
   }
-  const userRow = await queryRow<{ nivel_prioridad: number }>(
-    "SELECT COALESCE(nivel_prioridad, 5) AS nivel_prioridad FROM usuario WHERE id_usuario = $1",
-    [sesion.id_usuario]
-  );
+  const userRow = await llamarFuncionFila<{ nivel_prioridad: number }>("fn_usuario_nivel_prioridad", [sesion.id_usuario]);
   const esPersonalTI = [1, 2, 4, 6, 8, 9, 10].includes(idPerfil || 0);
   const esPrioridadEjecutivaOVip = Number(userRow?.nivel_prioridad || 5) <= 2;
   // Notas internas: lo define la regla configurada; sin configuración se mantiene
@@ -202,84 +80,21 @@ export async function obtenerDetalleTicket(sesion: any, idTicket: number) {
   ticket.sla_vencido = sla.sla_vencido;
 
   // Obtener comentarios
-  let sqlComentarios = `
-    SELECT 
-      c.id_comentario,
-      c.id_ticket,
-      c.id_usuario,
-      CONCAT(u.nombres, ' ', u.apellido_paterno) as usuario_nombre,
-      u.correo_electronico as usuario_correo,
-      c.comentario,
-      c.es_interno,
-      c.id_estado_cambiado,
-      et.nombre as estado_nombre,
-      c.fecha_creacion,
-      c.estado_registro
-    FROM comentario_ticket c
-    INNER JOIN usuario u ON u.id_usuario = c.id_usuario
-    LEFT JOIN estado_ticket et ON et.id_estado = c.id_estado_cambiado
-    WHERE c.id_ticket = $1 AND c.estado_registro = true
-  `;
-
-  if (!puedeVerNotasInternas) {
-    sqlComentarios += " AND c.es_interno = false";
-  }
-
-  sqlComentarios += " ORDER BY c.fecha_creacion ASC";
-
-  const comentarios = await query<ComentarioTicket>(sqlComentarios, [idTicket]);
+  const comentarios = await llamarFuncion<ComentarioTicket>("fn_ticket_comentarios", [idTicket, puedeVerNotasInternas]);
 
   // Obtener historial de aprobaciones jerárquicas
-  const sqlAprobaciones = `
-    SELECT 
-      ta.id_ticket_aprobacion,
-      ta.id_ticket,
-      ta.id_usuario_aprobador,
-      CONCAT(u.nombres, ' ', u.apellido_paterno) as aprobador_nombre,
-      u.correo_electronico as aprobador_correo,
-      ta.id_paso_workflow,
-      ta.estado_decision,
-      ta.comentario,
-      ta.fecha_decision,
-      ta.estado_registro
-    FROM ticket_aprobacion ta
-    INNER JOIN usuario u ON u.id_usuario = ta.id_usuario_aprobador
-    WHERE ta.id_ticket = $1 AND ta.estado_registro = true
-    ORDER BY ta.fecha_decision ASC
-  `;
-
-  const aprobaciones = await query<TicketAprobacion>(sqlAprobaciones, [idTicket]);
+  const aprobaciones = await llamarFuncion<TicketAprobacion>("fn_ticket_aprobaciones", [idTicket]);
   ticket.aprobaciones = aprobaciones;
 
   // Obtener evidencias técnicas y archivos adjuntos
-  const sqlAdjuntos = `
-    SELECT 
-      a.id_adjunto,
-      a.id_ticket,
-      a.nombre_archivo,
-      a.tipo_mime,
-      a.tamano_bytes,
-      a.datos_base64,
-      a.id_usuario_subio,
-      CONCAT(u.nombres, ' ', u.apellido_paterno) as usuario_nombre,
-      a.fecha_creacion
-    FROM adjunto_ticket a
-    INNER JOIN usuario u ON u.id_usuario = a.id_usuario_subio
-    WHERE a.id_ticket = $1 AND a.estado_registro = true
-    ORDER BY a.fecha_creacion ASC
-  `;
-
-  const adjuntos = await query<AdjuntoTicket>(sqlAdjuntos, [idTicket]);
+  const adjuntos = await llamarFuncion<AdjuntoTicket>("fn_ticket_adjuntos", [idTicket]);
   ticket.adjuntos = adjuntos;
 
   return { ticket, comentarios };
 }
 
 export async function actualizarTicket(sesion: any, idTicket: number, body: ActualizarTicketPayload) {
-  const actual = await queryRow<any>(
-    "SELECT * FROM vista_ticket WHERE id_ticket = $1 AND estado_registro = true",
-    [idTicket]
-  );
+  const actual = await llamarFuncionFila<any>("fn_ticket_obtener", [idTicket, true]);
 
   if (!actual) {
     throw new ErrorDominio("Ticket no encontrado", 404);
@@ -294,11 +109,8 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
   const esSupervisorOAdmin = esSupervisor || esAdmin;
 
   if (esSupervisor) {
-    const supervisaDepartamento = await queryRow<{ existe: boolean }>(
-      `SELECT EXISTS (
-         SELECT 1 FROM departamento_ti
-         WHERE id_departamento = $1 AND id_supervisor = $2 AND estado_registro = true
-       ) AS existe`,
+    const supervisaDepartamento = await llamarFuncionFila<{ existe: boolean }>(
+      "fn_supervisor_tiene_departamento",
       [actual.id_departamento, sesion.id_usuario]
     );
     if (!supervisaDepartamento?.existe) {
@@ -328,15 +140,9 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
 
     // Principio SoD por Departamento (ISO 27001): El Gestor de Área solo puede dictaminar tickets de su propia área
     if (idPerfilActivo === 5) {
-      const gestor = await queryRow<{ id_departamento_empresa: number | null }>(
-        "SELECT id_departamento_empresa FROM usuario WHERE id_usuario = $1",
-        [sesion.id_usuario]
-      );
+      const gestor = await llamarFuncionFila<{ id_departamento_empresa: number | null }>("fn_usuario_area", [sesion.id_usuario, false]);
       const ticketDeptoEmpresa = actual.id_departamento_empresa || (
-        await queryRow<{ id_departamento_empresa: number | null }>(
-          "SELECT id_departamento_empresa FROM usuario WHERE id_usuario = $1",
-          [actual.id_usuario_solicitante]
-        )
+        await llamarFuncionFila<{ id_departamento_empresa: number | null }>("fn_usuario_area", [actual.id_usuario_solicitante, false])
       )?.id_departamento_empresa;
 
       if (!gestor?.id_departamento_empresa || gestor.id_departamento_empresa !== ticketDeptoEmpresa) {
@@ -355,12 +161,13 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
 
     // Delegar compuerta de aprobación al Stored Procedure: sp_resolver_aprobacion_ticket
     // Registra ticket_aprobacion, actualiza ticket_solicitud, transiciona ticket y bitácora en una llamada atómica.
-    await queryRow(
-      `CALL sp_resolver_aprobacion_ticket($1, $2, $3, $4, NULL, NULL, NULL, NULL)`,
-      [idTicket, sesion.id_usuario, decision, body.comentario_aprobacion?.trim() || null]
+    await llamarProcedimiento(
+      "sp_resolver_aprobacion_ticket",
+      [idTicket, sesion.id_usuario, decision, body.comentario_aprobacion?.trim() || null],
+      4
     );
 
-    const ticketActualizado = await queryRow("SELECT * FROM vista_ticket WHERE id_ticket = $1", [idTicket]);
+    const ticketActualizado = await llamarFuncionFila("fn_ticket_obtener", [idTicket, false]);
     return { ticket: ticketActualizado };
   }
 
@@ -374,12 +181,9 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
     const comentCsat = body.comentario_csat?.trim() || null;
 
     // Delegar evaluación de satisfacción al Stored Procedure: sp_evaluar_csat_ticket
-    await queryRow(
-      `CALL sp_evaluar_csat_ticket($1, $2, $3, $4, NULL, NULL, NULL, NULL)`,
-      [idTicket, sesion.id_usuario, estrellas, comentCsat]
-    );
+    await llamarProcedimiento("sp_evaluar_csat_ticket", [idTicket, sesion.id_usuario, estrellas, comentCsat], 4);
 
-    const ticketActualizado = await queryRow("SELECT * FROM vista_ticket WHERE id_ticket = $1", [idTicket]);
+    const ticketActualizado = await llamarFuncionFila("fn_ticket_obtener", [idTicket, false]);
     return { ticket: ticketActualizado };
   }
 
@@ -440,10 +244,7 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
           403
         );
       }
-      const tecnico = await queryRow<{ id_departamento: number }>(
-        "SELECT id_departamento FROM tecnico_detalle WHERE id_usuario = $1 AND estado_registro = true",
-        [sesion.id_usuario]
-      );
+      const tecnico = await llamarFuncionFila<{ id_departamento: number }>("fn_tecnico_departamento", [sesion.id_usuario]);
       if (!tecnico || tecnico.id_departamento !== actual.id_departamento) {
         throw new ErrorDominio("Solo puedes tomar tickets de tu departamento técnico.", 403);
       }
@@ -504,9 +305,7 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
 
       if (actual.fecha_resolucion) {
         // Ventana configurada en Reglas operativas (flujo_estados_acciones.horas_reapertura)
-        const filaFlujo = await queryRow<{ valor: any }>(
-          "SELECT valor FROM configuracion_sistema WHERE clave = 'flujo_estados_acciones'"
-        );
+        const filaFlujo = await llamarFuncionFila<{ valor: any }>("fn_configuracion_valor", ["flujo_estados_acciones"]);
         const { horas_reapertura } = resolverFlujoEstados(filaFlujo?.valor);
         const horasDesdeResolucion = (Date.now() - new Date(actual.fecha_resolucion).getTime()) / (1000 * 60 * 60);
         if (horasDesdeResolucion > horas_reapertura) {
@@ -558,12 +357,9 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
 
   // Stored Procedure sp_cambiar_estado_ticket: en una sola operación actualiza el ticket,
   // calcula pausas y SLA, resolución, cierre y reapertura, paso del workflow, problema
-  // vinculado y deja la nota en la bitácora. Los 6 NULL finales son sus parámetros OUT.
-  await query(
-    `CALL sp_cambiar_estado_ticket(
-      $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
-      NULL, NULL, NULL, NULL, NULL, NULL
-    )`,
+  // vinculado y deja la nota en la bitácora.
+  await llamarProcedimiento(
+    "sp_cambiar_estado_ticket",
     [
       idTicket,
       sesion.id_usuario,
@@ -583,13 +379,11 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
       body.id_problema || null,
       body.nota_cambio?.trim() || null,
       body.es_nota_interna ?? false,
-    ]
+    ],
+    6
   );
 
-  const ticketActualizado = await queryRow<Ticket>(
-    "SELECT * FROM vista_ticket WHERE id_ticket = $1",
-    [idTicket]
-  );
+  const ticketActualizado = await llamarFuncionFila<Ticket>("fn_ticket_obtener", [idTicket, false]);
 
   return { ticket: ticketActualizado };
 }

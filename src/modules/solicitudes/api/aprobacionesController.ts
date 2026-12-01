@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verificarTokenSesion, COOKIE_SESION } from "@/shared/lib/auth";
 import { CAPACIDADES, sesionTieneCapacidad } from "@/shared/lib/capacidades";
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio, respuestaError } from "@/shared/lib/errores";
 
 export const dynamic = "force-dynamic";
@@ -31,78 +31,8 @@ export async function GET(req: NextRequest) {
   const vista = req.nextUrl.searchParams.get("vista") || "pendientes";
 
   try {
-    const params: any[] = [];
-    let filtroJurisdiccion = "";
-
-    // RN-33: Delimitación Departamental Estricta para Gestor de Área (Perfil 5)
-    if (idPerfil === 5) {
-      params.push(sesion.id_usuario);
-      filtroJurisdiccion = `AND t.id_departamento_empresa = (
-        SELECT id_departamento_empresa FROM usuario WHERE id_usuario = $1
-      )`;
-    }
-
-    const esHistorial = vista === "historial";
-    const condicionEstado = esHistorial
-      ? `AND ts.estado_aprobacion IN ('APROBADO', 'RECHAZADO')`
-      : `AND ts.estado_aprobacion = 'PENDIENTE_APROBACION'`;
-    const orden = esHistorial
-      ? `ORDER BY COALESCE(ult_ap.fecha_decision, t.fecha_modificacion, t.fecha_creacion) DESC LIMIT 100`
-      : `ORDER BY p.nivel ASC, t.fecha_creacion ASC`;
-
-    const sql = `
-      SELECT 
-        t.id_ticket,
-        t.codigo_ticket,
-        t.titulo,
-        t.descripcion,
-        t.id_tipo_ticket,
-        t.id_categoria,
-        t.id_impacto,
-        t.id_urgencia,
-        t.id_prioridad,
-        t.id_estado,
-        t.id_usuario_solicitante,
-        t.id_departamento,
-        t.id_departamento_empresa,
-        t.fecha_creacion,
-        t.fecha_limite_sla,
-        ts.estado_aprobacion,
-        ts.id_paso_actual,
-        u.nombres || ' ' || u.apellido_paterno AS solicitante_nombre,
-        u.correo_electronico AS solicitante_correo,
-        c.nombre AS categoria_nombre,
-        p.codigo AS prioridad_codigo,
-        et.nombre AS estado_nombre,
-        et.color AS estado_color,
-        ult_ap.estado_decision,
-        ult_ap.comentario AS comentario_decision,
-        ult_ap.fecha_decision,
-        ult_ap.aprobador_nombre,
-        (t.id_usuario_solicitante = ${sesion.id_usuario}) AS es_solicitante_propietario,
-        (t.id_usuario_solicitante != ${sesion.id_usuario}) AS puede_dictaminar
-      FROM ticket t
-      INNER JOIN ticket_solicitud ts ON ts.id_ticket = t.id_ticket
-      INNER JOIN usuario u ON u.id_usuario = t.id_usuario_solicitante
-      INNER JOIN categoria_ticket c ON c.id_categoria = t.id_categoria
-      INNER JOIN prioridad_ticket p ON p.id_prioridad = t.id_prioridad
-      INNER JOIN estado_ticket et ON et.id_estado = t.id_estado
-      LEFT JOIN LATERAL (
-        SELECT ta.estado_decision, ta.comentario, ta.fecha_decision,
-               CONCAT(uap.nombres, ' ', uap.apellido_paterno) AS aprobador_nombre
-        FROM ticket_aprobacion ta
-        LEFT JOIN usuario uap ON uap.id_usuario = ta.id_usuario_aprobador
-        WHERE ta.id_ticket = t.id_ticket AND ta.estado_registro = true
-        ORDER BY ta.fecha_decision DESC
-        LIMIT 1
-      ) ult_ap ON true
-      WHERE t.estado_registro = true
-        ${condicionEstado}
-        ${filtroJurisdiccion}
-      ${orden}
-    `;
-
-    const tickets = await query(sql, params);
+    // RN-33: el Gestor de Área (perfil 5) solo ve las solicitudes de su departamento.
+    const tickets = await llamarFuncion("fn_aprobacion_listar", [sesion.id_usuario, idPerfil === 5, vista === "historial"]);
 
     return NextResponse.json({
       tickets,
@@ -164,7 +94,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 1. Obtener ticket actual y validar estado
-    const actual = await queryRow<{
+    const actual = await llamarFuncionFila<{
       id_ticket: number;
       codigo_ticket: string;
       titulo: string;
@@ -175,19 +105,7 @@ export async function POST(req: NextRequest) {
       estado_aprobacion: string;
       id_paso_actual: number | null;
     }>(
-      `SELECT 
-        t.id_ticket,
-        t.codigo_ticket,
-        t.titulo,
-        t.id_tipo_ticket,
-        t.id_usuario_solicitante,
-        t.id_departamento_empresa,
-        t.id_estado,
-        ts.estado_aprobacion,
-        ts.id_paso_actual
-      FROM ticket t
-      INNER JOIN ticket_solicitud ts ON ts.id_ticket = t.id_ticket
-      WHERE t.id_ticket = $1 AND t.estado_registro = true`,
+      "fn_aprobacion_solicitud",
       [idTicket]
     );
 
@@ -219,10 +137,7 @@ export async function POST(req: NextRequest) {
     // 3. BLINDAJE SoD - Delimitación Departamental (RN-33)
     const idPerfil = sesion.perfilActivo?.id_perfil || 0;
     if (idPerfil === 5) {
-      const gestor = await queryRow<{ id_departamento_empresa: number | null }>(
-        "SELECT id_departamento_empresa FROM usuario WHERE id_usuario = $1",
-        [sesion.id_usuario]
-      );
+      const gestor = await llamarFuncionFila<{ id_departamento_empresa: number | null }>("fn_usuario_area", [sesion.id_usuario, false]);
 
       if (!gestor?.id_departamento_empresa || gestor.id_departamento_empresa !== actual.id_departamento_empresa) {
         return NextResponse.json(
@@ -237,10 +152,11 @@ export async function POST(req: NextRequest) {
 
     // 4. Stored Procedure sp_resolver_aprobacion_ticket: registra el dictamen con su paso
     // del workflow, actualiza la solicitud y el ticket (2 si aprobó, 7 si rechazó) y deja
-    // la bitácora en una sola operación. Los 4 NULL finales son sus parámetros OUT.
-    const dictamen = await queryRow<{ nuevo_estado_ticket: number }>(
-      `CALL sp_resolver_aprobacion_ticket($1, $2, $3, $4, NULL, NULL, NULL, NULL)`,
-      [idTicket, sesion.id_usuario, decision, comentario || null]
+    // la bitácora en una sola operación.
+    const dictamen = await llamarProcedimiento<{ nuevo_estado_ticket: number }>(
+      "sp_resolver_aprobacion_ticket",
+      [idTicket, sesion.id_usuario, decision, comentario || null],
+      4
     );
     const resultado = {
       id_ticket: idTicket,

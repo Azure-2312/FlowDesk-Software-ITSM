@@ -1,4 +1,4 @@
-import { queryRow } from "@/shared/lib/db";
+import { llamarFuncionFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 /**
@@ -23,24 +23,8 @@ export async function validarCargaTecnico(
   }
 
   const idExcluirNum = Number(idTicketExcluir);
-  const params: any[] = [idTecnico];
-  let filtroExcluir = "";
-
-  if (idTicketExcluir && !isNaN(idExcluirNum)) {
-    filtroExcluir = "AND t.id_ticket != $2";
-    params.push(idExcluirNum);
-  }
-
-  const res = await queryRow<{ total: string }>(
-    `SELECT COUNT(t.id_ticket) AS total
-     FROM ticket t
-     INNER JOIN estado_ticket et ON et.id_estado = t.id_estado
-     WHERE t.id_usuario_asignado = $1
-       AND t.estado_registro = true
-       AND t.id_estado IN (1, 2, 3, 4) -- en atención (shared/lib/sla-sql)
-       ${filtroExcluir}`,
-    params
-  );
+  const excluir = idTicketExcluir && !isNaN(idExcluirNum) ? idExcluirNum : null;
+  const res = await llamarFuncionFila<{ total: string }>("fn_tecnico_carga", [idTecnico, excluir]);
 
   const cargaActual = parseInt(res?.total || "0", 10);
   if (cargaActual >= MAXIMO_TICKETS_ACTIVOS_POR_TECNICO) {
