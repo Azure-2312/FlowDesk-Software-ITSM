@@ -10,6 +10,20 @@
 -- ============================================================================
 BEGIN;
 
+-- ---------------------------------------------------------------------------
+-- 0. Nombres en español. Si ya están en español, no hace nada.
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE c TEXT;
+BEGIN
+  FOREACH c IN ARRAY ARRAY['respuesta', 'resolucion'] LOOP
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'categoria_ticket' AND column_name = 'sla_default_' || c) THEN
+      EXECUTE format('ALTER TABLE categoria_ticket RENAME COLUMN %I TO %I', 'sla_default_' || c, 'sla_predeterminado_' || c);
+    END IF;
+  END LOOP;
+END $$;
+
 -- Permite volver a ejecutar el script aunque cambien los parámetros o columnas.
 DROP ROUTINE IF EXISTS fn_servicio_detalle, fn_servicio_listar, fn_servicio_fila, fn_servicio_pasos, fn_servicio_perfiles,
   fn_servicio_audiencias, fn_servicio_siguiente_numero, fn_departamento_ti_activo, fn_categoria_activa,
@@ -128,9 +142,10 @@ $$;
 -- ---------------------------------------------------------------------------
 
 CREATE FUNCTION fn_categoria_activa(p_id_categoria INT)
-RETURNS TABLE (id_tipo_ticket integer, codigo_corto character varying, sla_default_respuesta integer, sla_default_resolucion integer)
+RETURNS TABLE (id_tipo_ticket integer, codigo_corto character varying, sla_predeterminado_respuesta integer,
+               sla_predeterminado_resolucion integer)
 LANGUAGE sql STABLE AS $$
-  SELECT c.id_tipo_ticket, c.codigo_corto, c.sla_default_respuesta, c.sla_default_resolucion
+  SELECT c.id_tipo_ticket, c.codigo_corto, c.sla_predeterminado_respuesta, c.sla_predeterminado_resolucion
     FROM categoria_ticket c WHERE c.id_categoria = p_id_categoria AND c.estado_registro = true;
 $$;
 
@@ -142,8 +157,8 @@ $$;
 
 CREATE FUNCTION fn_categoria_detalle(p_id_categoria INT)
 RETURNS TABLE (id_categoria integer, id_tipo_ticket integer, nombre character varying, descripcion character varying,
-               estado_registro boolean, id_padre integer, codigo_corto character varying, sla_default_respuesta integer,
-               sla_default_resolucion integer, tipo_nombre character varying, tipo_codigo character varying,
+               estado_registro boolean, id_padre integer, codigo_corto character varying, sla_predeterminado_respuesta integer,
+               sla_predeterminado_resolucion integer, tipo_nombre character varying, tipo_codigo character varying,
                categoria_padre_nombre character varying, total_servicios integer, total_tickets integer)
 LANGUAGE sql STABLE AS $$
   SELECT c.*, tt.nombre AS tipo_nombre, tt.codigo AS tipo_codigo, cp.nombre AS categoria_padre_nombre,
@@ -554,7 +569,7 @@ LANGUAGE plpgsql AS $$
 BEGIN
   UPDATE categoria_ticket
      SET nombre = p_nombre, codigo_corto = p_codigo, descripcion = p_descripcion, id_tipo_ticket = p_id_tipo,
-         sla_default_respuesta = p_sla_respuesta, sla_default_resolucion = p_sla_resolucion,
+         sla_predeterminado_respuesta = p_sla_respuesta, sla_predeterminado_resolucion = p_sla_resolucion,
          id_padre = p_id_padre, estado_registro = p_estado
    WHERE id_categoria = p_id_categoria;
 END $$;

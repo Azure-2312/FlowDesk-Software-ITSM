@@ -171,8 +171,8 @@ export async function actualizarServicio(
   const categoria = await llamarFuncionFila<{
     id_tipo_ticket: number;
     codigo_corto: string;
-    sla_default_respuesta: number;
-    sla_default_resolucion: number;
+    sla_predeterminado_respuesta: number;
+    sla_predeterminado_resolucion: number;
   }>("fn_categoria_activa", [id_categoria]);
   if (!categoria || Number(categoria.id_tipo_ticket) !== Number(id_tipo_ticket)) {
     throw new ErrorDominio("La categoría seleccionada no pertenece al tipo ITIL elegido.");
@@ -383,15 +383,15 @@ export async function crearServicio(body: any, contexto: ContextoAuditoriaServic
     const categoria = await llamarFuncionFila<{
       id_tipo_ticket: number;
       codigo_corto: string;
-      sla_default_respuesta: number;
-      sla_default_resolucion: number;
+      sla_predeterminado_respuesta: number;
+      sla_predeterminado_resolucion: number;
     }>("fn_categoria_activa", [categoriaId]);
     if (!categoria || Number(categoria.id_tipo_ticket) !== Number(id_tipo_ticket)) {
       throw new ErrorDominio("La categoría seleccionada no pertenece al tipo ITIL elegido.");
     }
     codigoCorto = categoria.codigo_corto;
-    defaultRespuesta = categoria.sla_default_respuesta;
-    defaultResolucion = categoria.sla_default_resolucion;
+    defaultRespuesta = categoria.sla_predeterminado_respuesta;
+    defaultResolucion = categoria.sla_predeterminado_resolucion;
   }
 
   const numResp =

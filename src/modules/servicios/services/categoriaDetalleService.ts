@@ -54,8 +54,8 @@ export async function actualizarCategoria(
   const codigo_corto = body.codigo_corto !== undefined ? String(body.codigo_corto).trim().toUpperCase() : actual.codigo_corto;
   const descripcion = body.descripcion !== undefined ? (typeof body.descripcion === "string" ? body.descripcion.trim() : null) : actual.descripcion;
   const id_tipo_ticket = body.id_tipo_ticket !== undefined ? Number(body.id_tipo_ticket) : actual.id_tipo_ticket;
-  const sla_default_respuesta = body.sla_default_respuesta !== undefined ? Number(body.sla_default_respuesta) : actual.sla_default_respuesta;
-  const sla_default_resolucion = body.sla_default_resolucion !== undefined ? Number(body.sla_default_resolucion) : actual.sla_default_resolucion;
+  const sla_predeterminado_respuesta = body.sla_predeterminado_respuesta !== undefined ? Number(body.sla_predeterminado_respuesta) : actual.sla_predeterminado_respuesta;
+  const sla_predeterminado_resolucion = body.sla_predeterminado_resolucion !== undefined ? Number(body.sla_predeterminado_resolucion) : actual.sla_predeterminado_resolucion;
   const id_padre = body.id_padre !== undefined ? (body.id_padre ? Number(body.id_padre) : null) : actual.id_padre;
   const estado_registro = body.estado_registro !== undefined ? Boolean(body.estado_registro) : actual.estado_registro;
 
@@ -75,13 +75,13 @@ export async function actualizarCategoria(
   }
 
   // Validar SLAs
-  const vResp = validarNumeroPositivo(sla_default_respuesta, "El SLA de primera respuesta", 0.5, 720);
+  const vResp = validarNumeroPositivo(sla_predeterminado_respuesta, "El SLA de primera respuesta", 0.5, 720);
   if (!vResp.valido) throw new ErrorDominio(vResp.mensaje!);
 
-  const vReso = validarNumeroPositivo(sla_default_resolucion, "El SLA de resolución total", 1, 720);
+  const vReso = validarNumeroPositivo(sla_predeterminado_resolucion, "El SLA de resolución total", 1, 720);
   if (!vReso.valido) throw new ErrorDominio(vReso.mensaje!);
 
-  const vSla = validarSlaTiempos(sla_default_respuesta, sla_default_resolucion);
+  const vSla = validarSlaTiempos(sla_predeterminado_respuesta, sla_predeterminado_resolucion);
   if (!vSla.valido) throw new ErrorDominio(vSla.mensaje!);
 
   // Validar descripción
@@ -122,8 +122,8 @@ export async function actualizarCategoria(
     codigoLimpio,
     descripcion,
     id_tipo_ticket,
-    sla_default_respuesta,
-    sla_default_resolucion,
+    sla_predeterminado_respuesta,
+    sla_predeterminado_resolucion,
     id_padre,
     estado_registro,
   ]);

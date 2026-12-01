@@ -153,8 +153,8 @@ export interface CategoriaTicket {
   id_tipo_ticket: number | null;
   nombre: string;
   codigo_corto?: string;
-  sla_default_respuesta?: number;
-  sla_default_resolucion?: number;
+  sla_predeterminado_respuesta?: number;
+  sla_predeterminado_resolucion?: number;
   descripcion: string | null;
   estado_registro: boolean;
 }

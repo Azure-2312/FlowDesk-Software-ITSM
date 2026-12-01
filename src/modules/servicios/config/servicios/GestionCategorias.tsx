@@ -14,8 +14,8 @@ export interface CategoriaAdmin {
   nombre: string;
   codigo_corto: string;
   descripcion: string | null;
-  sla_default_respuesta: number;
-  sla_default_resolucion: number;
+  sla_predeterminado_respuesta: number;
+  sla_predeterminado_resolucion: number;
   estado_registro: boolean;
   id_padre: number | null;
   categoria_padre_nombre: string | null;
@@ -230,8 +230,8 @@ export function GestionCategorias({ onActualizar }: { onActualizar?: () => void 
     setFormTipo(c.id_tipo_ticket);
     setFormCodigoCorto(c.codigo_corto);
     setFormDescripcion(c.descripcion || "");
-    setFormSlaRespuesta(c.sla_default_respuesta || 4);
-    setFormSlaResolucion(c.sla_default_resolucion || 24);
+    setFormSlaRespuesta(c.sla_predeterminado_respuesta || 4);
+    setFormSlaResolucion(c.sla_predeterminado_resolucion || 24);
     setErrorForm(null);
     setTocado({});
     setIntentadoGuardar(false);
@@ -426,8 +426,8 @@ export function GestionCategorias({ onActualizar }: { onActualizar?: () => void 
           id_tipo_ticket: formTipo,
           codigo_corto: codLimpio,
           descripcion: formDescripcion.trim() || null,
-          sla_default_respuesta: numSlaResp,
-          sla_default_resolucion: numSlaReso,
+          sla_predeterminado_respuesta: numSlaResp,
+          sla_predeterminado_resolucion: numSlaReso,
         }),
       });
 
@@ -912,7 +912,7 @@ export function GestionCategorias({ onActualizar }: { onActualizar?: () => void 
 
                     <td style={{ textAlign: "center" }}>
                       <span style={{ fontSize: 12.5, color: "#0f172a", fontWeight: 600 }}>
-                        {c.sla_default_respuesta}h resp. / {c.sla_default_resolucion}h resol.
+                        {c.sla_predeterminado_respuesta}h resp. / {c.sla_predeterminado_resolucion}h resol.
                       </span>
                     </td>
 

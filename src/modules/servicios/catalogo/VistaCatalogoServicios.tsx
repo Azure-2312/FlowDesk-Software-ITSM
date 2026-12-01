@@ -16,8 +16,8 @@ type Categoria = {
   id_tipo_ticket: number | null;
   nombre: string;
   codigo_corto?: string;
-  sla_default_respuesta?: number;
-  sla_default_resolucion?: number;
+  sla_predeterminado_respuesta?: number;
+  sla_predeterminado_resolucion?: number;
   descripcion?: string | null;
   estado_registro?: boolean;
 };
@@ -502,7 +502,7 @@ function ContenidoCatalogo({
                   Categoría: {categoriaSeleccionada.nombre}
                 </h2>
                 <p style={{ margin: "2px 0 0 0", color: "#64748b", fontSize: 12.5 }}>
-                  {categoriaSeleccionada.descripcion || "Servicios catalogados en esta categoría técnica."} (SLA defecto: {categoriaSeleccionada.sla_default_respuesta || 2}h resp. / {categoriaSeleccionada.sla_default_resolucion || 24}h resol.)
+                  {categoriaSeleccionada.descripcion || "Servicios catalogados en esta categoría técnica."} (SLA defecto: {categoriaSeleccionada.sla_predeterminado_respuesta || 2}h resp. / {categoriaSeleccionada.sla_predeterminado_resolucion || 24}h resol.)
                 </p>
               </div>
             </div>

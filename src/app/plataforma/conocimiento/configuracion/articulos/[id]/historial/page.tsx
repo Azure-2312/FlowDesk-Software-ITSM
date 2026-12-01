@@ -43,7 +43,7 @@ interface VersionItem {
 }
 
 interface FeedbackItem {
-  id_feedback: number;
+  id_valoracion: number;
   es_positivo: boolean;
   motivo_negativo?: string;
   comentario?: string;
@@ -239,7 +239,7 @@ export default function PaginaHistorialArticuloDetallado() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {feedbacks.map((f) => (
-                  <tr key={f.id_feedback} className="hover:bg-slate-50/50">
+                  <tr key={f.id_valoracion} className="hover:bg-slate-50/50">
                     <td className="py-2.5 px-3 font-mono text-slate-600">
                       {new Date(f.fecha).toLocaleString()}
                     </td>

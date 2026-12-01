@@ -17,8 +17,8 @@ type Categoria = {
   id_tipo_ticket: number | null;
   nombre: string;
   codigo_corto?: string;
-  sla_default_respuesta?: number;
-  sla_default_resolucion?: number;
+  sla_predeterminado_respuesta?: number;
+  sla_predeterminado_resolucion?: number;
   descripcion?: string | null;
   estado_registro?: boolean;
 };
@@ -291,8 +291,8 @@ export function VistaCatalogoServicios({
     setNuevaDescripcion("");
     setNuevoEntregable("");
     setNuevoRequiereAprobacion(tipoActual === 2);
-    setNuevoSlaRespuesta(c?.sla_default_respuesta || 4);
-    setNuevoSlaResolucion(c?.sla_default_resolucion || 24);
+    setNuevoSlaRespuesta(c?.sla_predeterminado_respuesta || 4);
+    setNuevoSlaResolucion(c?.sla_predeterminado_resolucion || 24);
     setNuevoCosto(0);
     setError(null);
     setMensajeExito(null);
@@ -744,8 +744,8 @@ export function VistaCatalogoServicios({
                     setNuevoTipo(tipo);
                     if (cat) {
                       setNuevaCategoria(cat.id_categoria);
-                      setNuevoSlaRespuesta(cat.sla_default_respuesta ?? 2);
-                      setNuevoSlaResolucion(cat.sla_default_resolucion ?? 24);
+                      setNuevoSlaRespuesta(cat.sla_predeterminado_respuesta ?? 2);
+                      setNuevoSlaResolucion(cat.sla_predeterminado_resolucion ?? 24);
                     }
                   }}
                   style={{ backgroundColor: "white" }}
@@ -765,8 +765,8 @@ export function VistaCatalogoServicios({
                     const cat = categoriaPorId(id);
                     setNuevaCategoria(id);
                     if (cat) {
-                      setNuevoSlaRespuesta(cat.sla_default_respuesta ?? 2);
-                      setNuevoSlaResolucion(cat.sla_default_resolucion ?? 24);
+                      setNuevoSlaRespuesta(cat.sla_predeterminado_respuesta ?? 2);
+                      setNuevoSlaResolucion(cat.sla_predeterminado_resolucion ?? 24);
                     }
                   }}
                   style={{ backgroundColor: "white" }}
@@ -1023,8 +1023,8 @@ export function VistaCatalogoServicios({
                     setFormTipo(tipo);
                     if (cat) {
                       setFormCategoria(cat.id_categoria);
-                      setFormSlaRespuesta(cat.sla_default_respuesta ?? 2);
-                      setFormSlaResolucion(cat.sla_default_resolucion ?? 24);
+                      setFormSlaRespuesta(cat.sla_predeterminado_respuesta ?? 2);
+                      setFormSlaResolucion(cat.sla_predeterminado_resolucion ?? 24);
                     }
                   }}
                   style={{ backgroundColor: "white" }}
@@ -1045,8 +1045,8 @@ export function VistaCatalogoServicios({
                   const cat = categoriaPorId(id);
                   setFormCategoria(id);
                   if (cat) {
-                    setFormSlaRespuesta(cat.sla_default_respuesta ?? 2);
-                    setFormSlaResolucion(cat.sla_default_resolucion ?? 24);
+                    setFormSlaRespuesta(cat.sla_predeterminado_respuesta ?? 2);
+                    setFormSlaResolucion(cat.sla_predeterminado_resolucion ?? 24);
                   }
                 }}
               >
@@ -1928,7 +1928,7 @@ export function VistaCatalogoServicios({
                         Categoría: {categoriaSeleccionada.nombre}
                       </h2>
                       <p style={{ margin: "2px 0 0 0", color: "#64748b", fontSize: 12.5 }}>
-                        {categoriaSeleccionada.descripcion || "Servicios catalogados en esta categoría técnica."} (SLA defecto: {categoriaSeleccionada.sla_default_respuesta}h resp. / {categoriaSeleccionada.sla_default_resolucion}h resol.)
+                        {categoriaSeleccionada.descripcion || "Servicios catalogados en esta categoría técnica."} (SLA defecto: {categoriaSeleccionada.sla_predeterminado_respuesta}h resp. / {categoriaSeleccionada.sla_predeterminado_resolucion}h resol.)
                       </p>
                     </div>
                   </div>
