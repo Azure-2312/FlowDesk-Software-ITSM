@@ -348,7 +348,7 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
   }
   if (nuevoEstado === 5 && (!nuevaSolucion || nuevaSolucion.trim().length === 0)) {
     throw new ErrorDominio(
-      "Según ITIL 4, al resolver un ticket es obligatorio documentar la solución o workaround aplicado"
+      "Según ITIL 4, al resolver un ticket es obligatorio documentar la solución o medida temporal aplicada"
     );
   }
   if (nuevoEstado === 7 && (!nuevoMotivoCancelacion || nuevoMotivoCancelacion.trim().length === 0)) {

@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 
 interface CatalogoItem {
-  id_item: number;
+  id_elemento: number;
   catalogo: string;
   id_padre?: number | null;
   padre_nombre?: string;
@@ -15,7 +15,7 @@ interface CatalogoItem {
   activo: boolean;
   es_sistema: boolean;
   atributos?: any;
-  usos_count: number;
+  cantidad_usos: number;
 }
 
 // Los 10 catálogos ordenados estrictamente según su aparición en el ciclo de vida de un cambio (ITIL v4)
@@ -118,7 +118,7 @@ export const PestanaCatalogos: React.FC = () => {
   const [errorModal, setErrorModal] = useState("");
 
   const categoriasPadre = items.filter((i) => !i.id_padre && i.activo);
-  const catPadreActual = items.find((i) => i.id_item === categoriaPadreActivaId) || null;
+  const catPadreActual = items.find((i) => i.id_elemento === categoriaPadreActivaId) || null;
 
   const cargarCatalogo = async (cat: string) => {
     setCargando(true);
@@ -214,7 +214,7 @@ export const PestanaCatalogos: React.FC = () => {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id_item: itemEditar.id_item,
+          id_elemento: itemEditar.id_elemento,
           nombre: formNombre,
           descripcion: formDescripcion,
           color: formColor,
@@ -240,7 +240,7 @@ export const PestanaCatalogos: React.FC = () => {
       const res = await fetch("/api/cambios/configuracion/catalogos", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id_item: item.id_item, activo: !item.activo }),
+        body: JSON.stringify({ id_elemento: item.id_elemento, activo: !item.activo }),
       });
       const data = await res.json();
       if (res.ok) {
@@ -256,7 +256,7 @@ export const PestanaCatalogos: React.FC = () => {
   const eliminarItem = async (item: CatalogoItem) => {
     if (!confirm(`¿Está seguro de eliminar "${item.nombre}"?`)) return;
     try {
-      const res = await fetch(`/api/cambios/configuracion/catalogos?id_item=${item.id_item}`, {
+      const res = await fetch(`/api/cambios/configuracion/catalogos?id_elemento=${item.id_elemento}`, {
         method: "DELETE",
       });
       const data = await res.json();
@@ -484,12 +484,12 @@ export const PestanaCatalogos: React.FC = () => {
           ) : (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(260px, 100%), 1fr))", gap: 14 }}>
               {categoriasPrincipalesFiltradas.map((cat) => {
-                const subcats = items.filter((sub) => sub.id_padre === cat.id_item);
+                const subcats = items.filter((sub) => sub.id_padre === cat.id_elemento);
                 return (
                   <div
-                    key={cat.id_item}
+                    key={cat.id_elemento}
                     onClick={() => {
-                      setCategoriaPadreActivaId(cat.id_item);
+                      setCategoriaPadreActivaId(cat.id_elemento);
                       setFiltroTexto("");
                     }}
                     role="button"
@@ -634,7 +634,7 @@ export const PestanaCatalogos: React.FC = () => {
                   </tr>
                 ) : (
                   subcategoriasFiltradas.map((it) => (
-                    <tr key={it.id_item}>
+                    <tr key={it.id_elemento}>
                       <td>
                         <span
                           style={{
@@ -668,8 +668,8 @@ export const PestanaCatalogos: React.FC = () => {
                       </td>
                       <td style={{ fontFamily: "monospace", fontSize: 11.5, color: "#64748b" }}>{it.codigo}</td>
                       <td style={{ fontSize: 12, color: "#475569" }}>{it.descripcion || "—"}</td>
-                      <td style={{ textAlign: "center", fontWeight: 700, color: it.usos_count > 0 ? "#2563eb" : "#94a3b8" }}>
-                        {it.usos_count}
+                      <td style={{ textAlign: "center", fontWeight: 700, color: it.cantidad_usos > 0 ? "#2563eb" : "#94a3b8" }}>
+                        {it.cantidad_usos}
                       </td>
                       <td>
                         <span
@@ -703,7 +703,7 @@ export const PestanaCatalogos: React.FC = () => {
                               {it.activo ? "Desact" : "Act"}
                             </button>
                           )}
-                          {!it.es_sistema && it.usos_count === 0 && (
+                          {!it.es_sistema && it.cantidad_usos === 0 && (
                             <button
                               type="button"
                               className="boton-sm boton-peligro"
@@ -744,7 +744,7 @@ export const PestanaCatalogos: React.FC = () => {
                   </tr>
                 ) : (
                   itemsFiltrados.map((it) => (
-                    <tr key={it.id_item}>
+                    <tr key={it.id_elemento}>
                       <td>
                         <span
                           style={{
@@ -778,8 +778,8 @@ export const PestanaCatalogos: React.FC = () => {
                       </td>
                       <td style={{ fontFamily: "monospace", fontSize: 11.5, color: "#64748b" }}>{it.codigo}</td>
                       <td style={{ fontSize: 12, color: "#475569" }}>{it.descripcion || "—"}</td>
-                      <td style={{ textAlign: "center", fontWeight: 700, color: it.usos_count > 0 ? "#2563eb" : "#94a3b8" }}>
-                        {it.usos_count}
+                      <td style={{ textAlign: "center", fontWeight: 700, color: it.cantidad_usos > 0 ? "#2563eb" : "#94a3b8" }}>
+                        {it.cantidad_usos}
                       </td>
                       <td>
                         <span
@@ -813,7 +813,7 @@ export const PestanaCatalogos: React.FC = () => {
                               {it.activo ? "Desact" : "Act"}
                             </button>
                           )}
-                          {!it.es_sistema && it.usos_count === 0 && (
+                          {!it.es_sistema && it.cantidad_usos === 0 && (
                             <button
                               type="button"
                               className="boton-sm boton-peligro"
@@ -973,9 +973,9 @@ export const PestanaCatalogos: React.FC = () => {
                     style={{ width: "100%", fontSize: 12 }}
                   >
                     {categoriasPadre
-                      .filter((cp) => cp.id_item !== itemEditar.id_item)
+                      .filter((cp) => cp.id_elemento !== itemEditar.id_elemento)
                       .map((cp) => (
-                        <option key={cp.id_item} value={cp.id_item}>
+                        <option key={cp.id_elemento} value={cp.id_elemento}>
                           {cp.nombre}
                         </option>
                       ))}

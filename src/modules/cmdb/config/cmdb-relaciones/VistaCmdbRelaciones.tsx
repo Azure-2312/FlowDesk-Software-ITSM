@@ -130,7 +130,7 @@ export default function CmdbRelacionesConfigPage({
         setFechaPublicada(data.version_publicada?.fecha_creacion || "");
         setAutorPublicada(data.version_publicada?.autor_nombre || "Administrador");
 
-        const snapshotActual = data.borrador?.snapshot || data.version_publicada?.snapshot || {};
+        const snapshotActual = data.borrador?.instantanea || data.version_publicada?.instantanea || {};
         setConfigSnapshot(snapshotActual);
         setSnapshotsPorTab((prev) => ({
           ...prev,
@@ -178,9 +178,9 @@ export default function CmdbRelacionesConfigPage({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             pestana: tId,
-            snapshot: snap,
+            instantanea: snap,
             motivo: `Actualización de relaciones CMDB en pestaña ${tId}`,
-            diff: { tipo: "modificacion_cmdb", pestana: tId }
+            diferencias: { tipo: "modificacion_cmdb", pestana: tId }
           })
         });
         const data = await res.json();

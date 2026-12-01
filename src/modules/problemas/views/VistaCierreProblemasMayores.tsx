@@ -18,7 +18,7 @@ interface Pendiente {
   codigo_problema: string;
   titulo: string;
   causa_raiz: string | null;
-  workaround: string | null;
+  solucion_temporal: string | null;
   solucion_definitiva: string | null;
   impacto_nombre: string | null;
   prioridad_nombre: string | null;
@@ -135,7 +135,7 @@ export default function VistaCierreProblemasMayores() {
               <dl style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(240px, 100%), 1fr))", gap: 10, fontSize: 12.5, margin: "12px 0" }}>
                 <div><dt style={{ fontWeight: 700, color: "#374151" }}>Causa raíz</dt><dd style={{ margin: 0 }}>{p.causa_raiz || "Sin registrar"}</dd></div>
                 <div><dt style={{ fontWeight: 700, color: "#374151" }}>Solución definitiva</dt><dd style={{ margin: 0 }}>{p.solucion_definitiva || "Sin registrar"}</dd></div>
-                <div><dt style={{ fontWeight: 700, color: "#374151" }}>Workaround</dt><dd style={{ margin: 0 }}>{p.workaround || "—"}</dd></div>
+                <div><dt style={{ fontWeight: 700, color: "#374151" }}>Workaround</dt><dd style={{ margin: 0 }}>{p.solucion_temporal || "—"}</dd></div>
               </dl>
               {puedeDecidir && (
                 <div style={{ display: "grid", gap: 10, borderTop: "1px solid #f1f5f9", paddingTop: 12 }}>

@@ -1,6 +1,6 @@
 /**
  * Reglas únicas sobre el estado de un ticket, para pantallas y servicios.
- * Son el equivalente en TypeScript de shared/lib/sla-sql.ts: ambas deben
+ * Las funciones de la base (fn_...) aplican las mismas reglas: ambas deben
  * contar lo mismo en todos los perfiles.
  *
  * - En atención: Abierto, Asignado, En proceso o En espera. Un ticket Resuelto

@@ -12,7 +12,7 @@ interface ErrorConocidoItem {
   id_urgencia: number;
   metodo_analisis: string | null;
   causa_raiz: string | null;
-  workaround: string | null;
+  solucion_temporal: string | null;
 }
 
 function FormularioProblemasCrear() {
@@ -75,7 +75,7 @@ function FormularioProblemasCrear() {
 
     setTitulo(encontrado.titulo);
     setDescripcion(
-      `${encontrado.descripcion}\n\n[Causa Raíz Documentada]: ${encontrado.causa_raiz || "N/A"}\n[Solución Temporal (Workaround)]: ${encontrado.workaround || "N/A"}`
+      `${encontrado.descripcion}\n\n[Causa Raíz Documentada]: ${encontrado.causa_raiz || "N/A"}\n[Solución Temporal (Workaround)]: ${encontrado.solucion_temporal || "N/A"}`
     );
     setIdImpacto(encontrado.id_impacto || 2);
     setIdUrgencia(encontrado.id_urgencia || 2);

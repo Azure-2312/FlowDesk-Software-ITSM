@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 export interface FiltrosModelosEstandar {
@@ -13,17 +13,7 @@ export async function listarModelosEstandar(filtros: FiltrosModelosEstandar) {
   const { id, estado, categoriaId, busqueda, soloAprobados } = filtros;
 
   if (id) {
-    const modelo = await queryRow(`
-      SELECT m.*, 
-             c.nombre as categoria_nombre,
-             TRIM(CONCAT(u_prop.nombres, ' ', u_prop.apellido_paterno)) as propietario_nombre,
-             TRIM(CONCAT(u_crea.nombres, ' ', u_crea.apellido_paterno)) as creador_nombre
-      FROM cambio_modelo_estandar m
-      LEFT JOIN cambio_catalogo_item c ON m.categoria_id = c.id_item
-      LEFT JOIN usuario u_prop ON m.propietario_id = u_prop.id_usuario
-      LEFT JOIN usuario u_crea ON m.usuario_creacion = u_crea.id_usuario
-      WHERE m.id_modelo = $1
-    `, [id]);
+    const modelo = await llamarFuncionFila("fn_cambio_modelo_estandar_obtener_modelos_estandar", [id]);
 
     if (!modelo) {
       throw new ErrorDominio("Modelo no encontrado", 404);
@@ -41,41 +31,12 @@ export async function listarModelosEstandar(filtros: FiltrosModelosEstandar) {
     };
   }
 
-  let sql = `
-    SELECT m.*, 
-           c.nombre as categoria_nombre,
-           TRIM(CONCAT(u_prop.nombres, ' ', u_prop.apellido_paterno)) as propietario_nombre,
-           TRIM(CONCAT(u_crea.nombres, ' ', u_crea.apellido_paterno)) as creador_nombre
-    FROM cambio_modelo_estandar m
-    LEFT JOIN cambio_catalogo_item c ON m.categoria_id = c.id_item
-    LEFT JOIN usuario u_prop ON m.propietario_id = u_prop.id_usuario
-    LEFT JOIN usuario u_crea ON m.usuario_creacion = u_crea.id_usuario
-    WHERE 1=1
-  `;
-  const params: any[] = [];
-  let pIdx = 1;
-
-  if (soloAprobados) {
-    sql += ` AND m.estado = 'APROBADO' AND (m.vigencia_hasta IS NULL OR m.vigencia_hasta >= CURRENT_DATE)`;
-  } else if (estado && estado !== "todos") {
-    sql += ` AND m.estado = $${pIdx++}`;
-    params.push(estado.toUpperCase());
-  }
-
-  if (categoriaId) {
-    sql += ` AND m.categoria_id = $${pIdx++}`;
-    params.push(Number(categoriaId));
-  }
-
-  if (busqueda && busqueda.trim()) {
-    sql += ` AND (m.nombre ILIKE $${pIdx} OR m.codigo ILIKE $${pIdx} OR m.descripcion ILIKE $${pIdx})`;
-    params.push(`%${busqueda.trim()}%`);
-    pIdx++;
-  }
-
-  sql += ` ORDER BY m.id_modelo DESC`;
-
-  const res = await query(sql, params);
+  const res = await llamarFuncion("fn_cambio_modelo_estandar_listar_modelos_estandar", [
+    Boolean(soloAprobados),
+    !soloAprobados && estado && estado !== "todos" ? estado.toUpperCase() : null,
+    categoriaId ? Number(categoriaId) : null,
+    busqueda && busqueda.trim() ? `%${busqueda.trim()}%` : null,
+  ]);
   const modelos = (res || []).map((m: any) => {
     const totalUsos = Number(m.veces_usado || 0);
     const exitosos = Number(m.veces_exitoso || 0);
@@ -111,7 +72,7 @@ export async function crearModeloEstandar(userId: number, body: any) {
     anticipacion_horas,
     limite_frecuencia_ci,
     paquete_tareas,
-    checklist_items,
+    lista_verificacion,
     control_calidad_activo,
     umbral_tasa_fallo_pct,
     umbral_fallos_consecutivos,
@@ -124,30 +85,12 @@ export async function crearModeloEstandar(userId: number, body: any) {
   }
 
   const codigoLimpio = codigo.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_");
-  const codExistente = await queryRow(`SELECT id_modelo FROM cambio_modelo_estandar WHERE codigo = $1`, [codigoLimpio]);
+  const codExistente = await llamarFuncionFila("fn_cambio_modelo_estandar_obtener_modelo_estandar_crear", [codigoLimpio]);
   if (codExistente) {
     throw new ErrorDominio(`Ya existe un modelo con el código '${codigoLimpio}'`);
   }
 
-  const ins = await queryRow(`
-    INSERT INTO cambio_modelo_estandar (
-      codigo, nombre, descripcion, categoria_id, estado, version_modelo,
-      propietario_id, vigencia_desde, vigencia_hasta, servicios_aplicables, clases_ci_aplicables,
-      entornos_permitidos, riesgo_fijo, autorizacion_automatica, etapa_minima_id,
-      lista_elegibilidad, contenido_prellenado, campos_bloqueados, ventanas_permitidas,
-      anticipacion_horas, limite_frecuencia_ci, paquete_tareas, checklist_items,
-      control_calidad_activo, umbral_tasa_fallo_pct, umbral_fallos_consecutivos,
-      dias_observacion_calidad, revision_periodica_meses, usuario_creacion, usuario_modificacion
-    ) VALUES (
-      $1, $2, $3, $4, 'BORRADOR', 1,
-      $5, $6, $7, $8, $9,
-      $10, $11, $12, $13,
-      $14, $15, $16, $17,
-      $18, $19, $20, $21,
-      $22, $23, $24,
-      $25, $26, $27, $28
-    ) RETURNING id_modelo, codigo, nombre, estado
-  `, [
+  const ins = await llamarProcedimientoFila("sp_cambio_modelo_estandar_crear_modelo_estandar_crear", [
     codigoLimpio,
     nombre.trim(),
     descripcion || "",
@@ -168,7 +111,7 @@ export async function crearModeloEstandar(userId: number, body: any) {
     anticipacion_horas ? Number(anticipacion_horas) : 24,
     limite_frecuencia_ci ? Number(limite_frecuencia_ci) : 5,
     JSON.stringify(paquete_tareas || []),
-    JSON.stringify(checklist_items || []),
+    JSON.stringify(lista_verificacion || []),
     control_calidad_activo !== false,
     umbral_tasa_fallo_pct ? Number(umbral_tasa_fallo_pct) : 10.0,
     umbral_fallos_consecutivos ? Number(umbral_fallos_consecutivos) : 2,
@@ -176,7 +119,7 @@ export async function crearModeloEstandar(userId: number, body: any) {
     revision_periodica_meses ? Number(revision_periodica_meses) : 6,
     userId,
     userId,
-  ]);
+  ], 4);
 
   return {
     ok: true,
@@ -208,7 +151,7 @@ export async function actualizarModeloEstandar(userId: number, body: any) {
     anticipacion_horas,
     limite_frecuencia_ci,
     paquete_tareas,
-    checklist_items,
+    lista_verificacion,
     control_calidad_activo,
     umbral_tasa_fallo_pct,
     umbral_fallos_consecutivos,
@@ -220,7 +163,7 @@ export async function actualizarModeloEstandar(userId: number, body: any) {
     throw new ErrorDominio("ID del modelo es obligatorio");
   }
 
-  const modeloActual = await queryRow(`SELECT * FROM cambio_modelo_estandar WHERE id_modelo = $1`, [id_modelo]);
+  const modeloActual = await llamarFuncionFila("fn_cambio_modelo_estandar_obtener_cambio_crear", [id_modelo]);
   if (!modeloActual) {
     throw new ErrorDominio("Modelo no encontrado", 404);
   }
@@ -246,7 +189,7 @@ export async function actualizarModeloEstandar(userId: number, body: any) {
       }
 
       const prellenado = modeloActual.contenido_prellenado || {};
-      if (!prellenado.plan_rollback || !prellenado.plan_rollback.trim()) {
+      if (!prellenado.plan_reversion || !prellenado.plan_reversion.trim()) {
         throw new ErrorDominio("El modelo estándar debe definir un Plan de Rollback obligatorio antes de ser aprobado.");
       }
 
@@ -261,14 +204,7 @@ export async function actualizarModeloEstandar(userId: number, body: any) {
       nuevoEstado = "RETIRADO";
     }
 
-    await query(`
-      UPDATE cambio_modelo_estandar
-      SET estado = $1,
-          fecha_ultima_revision = CASE WHEN $1 = 'APROBADO' THEN NOW() ELSE fecha_ultima_revision END,
-          usuario_modificacion = $2,
-          fecha_modificacion = NOW()
-      WHERE id_modelo = $3
-    `, [nuevoEstado, userId, id_modelo]);
+    await llamarProcedimiento("sp_cambio_modelo_estandar_actualizar_modelo_estandar", [nuevoEstado, userId, id_modelo]);
 
     return {
       ok: true,
@@ -281,39 +217,7 @@ export async function actualizarModeloEstandar(userId: number, body: any) {
   const nuevaVersion = modeloActual.estado === "APROBADO" ? Number(modeloActual.version_modelo || 1) + 1 : modeloActual.version_modelo;
   const nuevoEstado = modeloActual.estado === "APROBADO" ? "BORRADOR" : modeloActual.estado;
 
-  await query(`
-    UPDATE cambio_modelo_estandar SET
-      nombre = COALESCE($1, nombre),
-      descripcion = COALESCE($2, descripcion),
-      categoria_id = $3,
-      propietario_id = COALESCE($4, propietario_id),
-      vigencia_desde = $5,
-      vigencia_hasta = $6,
-      servicios_aplicables = COALESCE($7, servicios_aplicables),
-      clases_ci_aplicables = COALESCE($8, clases_ci_aplicables),
-      entornos_permitidos = COALESCE($9, entornos_permitidos),
-      riesgo_fijo = COALESCE($10, riesgo_fijo),
-      autorizacion_automatica = COALESCE($11, autorizacion_automatica),
-      etapa_minima_id = $12,
-      lista_elegibilidad = COALESCE($13, lista_elegibilidad),
-      contenido_prellenado = COALESCE($14, contenido_prellenado),
-      campos_bloqueados = COALESCE($15, campos_bloqueados),
-      ventanas_permitidas = COALESCE($16, ventanas_permitidas),
-      anticipacion_horas = COALESCE($17, anticipacion_horas),
-      limite_frecuencia_ci = COALESCE($18, limite_frecuencia_ci),
-      paquete_tareas = COALESCE($19, paquete_tareas),
-      checklist_items = COALESCE($20, checklist_items),
-      control_calidad_activo = COALESCE($21, control_calidad_activo),
-      umbral_tasa_fallo_pct = COALESCE($22, umbral_tasa_fallo_pct),
-      umbral_fallos_consecutivos = COALESCE($23, umbral_fallos_consecutivos),
-      dias_observacion_calidad = COALESCE($24, dias_observacion_calidad),
-      revision_periodica_meses = COALESCE($25, revision_periodica_meses),
-      version_modelo = $26,
-      estado = $27,
-      usuario_modificacion = $28,
-      fecha_modificacion = NOW()
-    WHERE id_modelo = $29
-  `, [
+  await llamarProcedimiento("sp_cambio_modelo_estandar_editar", [
     nombre,
     descripcion,
     categoria_id ? Number(categoria_id) : null,
@@ -333,7 +237,7 @@ export async function actualizarModeloEstandar(userId: number, body: any) {
     anticipacion_horas ? Number(anticipacion_horas) : null,
     limite_frecuencia_ci ? Number(limite_frecuencia_ci) : null,
     paquete_tareas ? JSON.stringify(paquete_tareas) : null,
-    checklist_items ? JSON.stringify(checklist_items) : null,
+    lista_verificacion ? JSON.stringify(lista_verificacion) : null,
     control_calidad_activo,
     umbral_tasa_fallo_pct ? Number(umbral_tasa_fallo_pct) : null,
     umbral_fallos_consecutivos ? Number(umbral_fallos_consecutivos) : null,
@@ -358,7 +262,7 @@ export async function eliminarModeloEstandar(id: string) {
     throw new ErrorDominio("ID del modelo es obligatorio");
   }
 
-  const modelo = await queryRow(`SELECT id_modelo, veces_usado, codigo FROM cambio_modelo_estandar WHERE id_modelo = $1`, [id]);
+  const modelo = await llamarFuncionFila("fn_cambio_modelo_estandar_obtener_modelo_estandar_eliminar", [id]);
   if (!modelo) {
     throw new ErrorDominio("Modelo no encontrado", 404);
   }
@@ -367,7 +271,7 @@ export async function eliminarModeloEstandar(id: string) {
     throw new ErrorDominio(`El modelo '${modelo.codigo}' ha sido utilizado en ${modelo.veces_usado} RFCs y no puede eliminarse. Debe marcarse como RETIRADO para mantener la trazabilidad e integridad histórica.`);
   }
 
-  await query(`DELETE FROM cambio_modelo_estandar WHERE id_modelo = $1`, [id]);
+  await llamarProcedimiento("sp_cambio_modelo_estandar_eliminar", [id]);
 
   return { ok: true, mensaje: "Modelo eliminado exitosamente" };
 }

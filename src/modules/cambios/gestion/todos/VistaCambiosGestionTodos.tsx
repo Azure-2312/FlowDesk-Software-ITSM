@@ -397,7 +397,7 @@ export default function PaginaTodosCambios() {
             <div style={{ marginBottom: 14 }}>
               <strong style={{ fontSize: 12.5, color: "#991b1b", display: "block", marginBottom: 4 }}>Plan de Contingencia / Rollback:</strong>
               <div style={{ padding: 10, backgroundColor: "#fef2f2", border: "1px solid #fecaca", borderRadius: 6, fontSize: 12.5, whiteSpace: "pre-wrap", lineHeight: 1.5, color: "#7f1d1d" }}>
-                {cambioSeleccionado.plan_rollback}
+                {cambioSeleccionado.plan_reversion}
               </div>
             </div>
 

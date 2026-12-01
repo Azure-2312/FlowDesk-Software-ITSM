@@ -27,7 +27,7 @@ interface ModeloEstandar {
     impacto?: string;
     urgencia?: string;
     plan_implementacion?: string;
-    plan_rollback?: string;
+    plan_reversion?: string;
     plan_pruebas?: string;
     criterios_exito?: string;
     duracion_estimada?: string;
@@ -63,7 +63,7 @@ export default function VistaModelosCambioUnificada() {
     duracion_estimada: "30m",
     anticipacion_horas: 24,
     plan_implementacion: "",
-    plan_rollback: "",
+    plan_reversion: "",
     plan_pruebas: "",
     criterios_exito: "",
     estado: "APROBADO",
@@ -150,7 +150,7 @@ export default function VistaModelosCambioUnificada() {
           duracion_estimada: "30m",
           anticipacion_horas: 24,
           plan_implementacion: "",
-          plan_rollback: "",
+          plan_reversion: "",
           plan_pruebas: "",
           criterios_exito: "",
           estado: "APROBADO",
@@ -490,8 +490,8 @@ export default function VistaModelosCambioUnificada() {
                 <textarea
                   rows={4}
                   placeholder={"1. En caso de timeout, detener proceso.\n2. Restaurar binarios o configuración anterior.\n3. Confirmar estabilización del nodo."}
-                  value={form.plan_rollback}
-                  onChange={(e) => setForm((p) => ({ ...p, plan_rollback: e.target.value }))}
+                  value={form.plan_reversion}
+                  onChange={(e) => setForm((p) => ({ ...p, plan_reversion: e.target.value }))}
                   required
                   style={{ display: "block", width: "100%", marginTop: 4, padding: "8px 12px", border: "1px solid #cbd5e1", borderRadius: 8, fontSize: 13, fontFamily: "monospace" }}
                 />
@@ -615,9 +615,9 @@ export default function VistaModelosCambioUnificada() {
                     <div><strong>Riesgo fijado:</strong> {(m.riesgo_fijo || "Bajo").toUpperCase()}</div>
                     <div><strong>Autorización automática:</strong> {m.autorizacion_automatica ? "Sí" : "No"}</div>
                     <div><strong>Versión:</strong> {m.version_modelo || "1"}</div>
-                    {m.contenido_prellenado?.plan_rollback && (
+                    {m.contenido_prellenado?.plan_reversion && (
                       <div style={{ gridColumn: "1 / -1" }}>
-                        <strong>Plan de Rollback:</strong> {m.contenido_prellenado.plan_rollback}
+                        <strong>Plan de Rollback:</strong> {m.contenido_prellenado.plan_reversion}
                       </div>
                     )}
                   </div>

@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { calcularDiffConfig as calcularDiffBase } from "@/shared/lib/configuracionModulo";
 
@@ -428,62 +428,37 @@ export const VALORES_FABRICA_154: Record<string, any> = {
 
 export async function obtenerConfiguracionCmdbRelaciones(idUsuario: number | undefined, pestana: string) {
     // 1. Versión publicada activa
-    const versionPublicada = await queryRow(`
-      SELECT id_version, numero_version, snapshot, fecha_creacion, motivo, impacto_resumen, id_usuario_creacion
-      FROM configuracion_modulo_versiones
-      WHERE modulo = 'activos_y_cmdb' AND pantalla = '1.5.4' AND pestana = $1 AND es_publicada = true
-      ORDER BY numero_version DESC LIMIT 1
-    `, [pestana]);
+    const versionPublicada = await llamarFuncionFila("fn_version_publicada", ["activos_y_cmdb", "1.5.4", pestana]);
 
     // 2. Borrador activo
-    const borradorActual = await queryRow(`
-      SELECT id_version, numero_version, snapshot, diff, fecha_creacion, motivo, id_usuario_creacion
-      FROM configuracion_modulo_versiones
-      WHERE modulo = 'activos_y_cmdb' AND pantalla = '1.5.4' AND pestana = $1 AND es_borrador = true
-      ORDER BY id_version DESC LIMIT 1
-    `, [pestana]);
+    const borradorActual = await llamarFuncionFila("fn_version_borrador", ["activos_y_cmdb", "1.5.4", pestana]);
 
     // 3. Bloqueo concurrente
     const recursoLock = `activos:1.5.4:${pestana}`;
-    const bloqueoActual = await queryRow(`
-      SELECT b.id_bloqueo, b.id_usuario, b.fecha_bloqueo, b.fecha_expiracion, 
-             CONCAT(u.nombres, ' ', u.apellido_paterno) as nombre_completo, u.correo_electronico as correo
-      FROM bloqueo_edicion_concurrente b
-      LEFT JOIN usuario u ON b.id_usuario = u.id_usuario
-      WHERE b.recurso = $1 AND b.fecha_expiracion > NOW()
-    `, [recursoLock]);
+    const bloqueoActual = await llamarFuncionFila("fn_edicion_bloqueo_detalle", [recursoLock]);
 
-    const snapshotBase = versionPublicada?.snapshot || VALORES_FABRICA_154[pestana] || {};
-    const snapshotActivo = borradorActual?.snapshot || snapshotBase;
-    const diff = calcularDiff(snapshotBase, snapshotActivo);
+    const snapshotBase = versionPublicada?.instantanea || VALORES_FABRICA_154[pestana] || {};
+    const snapshotActivo = borradorActual?.instantanea || snapshotBase;
+    const diferencias = calcularDiff(snapshotBase, snapshotActivo);
 
     // Contar CIs registrados
-    const totalCi = await queryRow(`
-      SELECT COUNT(*) as total FROM elemento_configuracion WHERE estado_registro = true
-    `);
+    const totalCi = await llamarFuncionFila("fn_elemento_configuracion_contar_configuracion_cmdb");
 
     // Historial de versiones
-    const historialVersiones = await query(`
-      SELECT cmv.id_version, cmv.numero_version, cmv.es_publicada, cmv.es_borrador, cmv.fecha_creacion, cmv.motivo, cmv.impacto_resumen, cmv.id_usuario_creacion,
-             CONCAT(u.nombres, ' ', u.apellido_paterno) as autor_nombre
-      FROM configuracion_modulo_versiones cmv
-      LEFT JOIN usuario u ON u.id_usuario = cmv.id_usuario_creacion
-      WHERE cmv.modulo = 'activos_y_cmdb' AND cmv.pantalla = '1.5.4' AND cmv.pestana = $1
-      ORDER BY cmv.id_version DESC LIMIT 20
-    `, [pestana]);
+    const historialVersiones = await llamarFuncion("fn_version_historial", ["activos_y_cmdb", "1.5.4", pestana]);
 
     return {
       pestana,
       version_publicada: versionPublicada ? {
         ...versionPublicada,
-        snapshot: versionPublicada.snapshot || VALORES_FABRICA_154[pestana]
+        instantanea: versionPublicada.instantanea || VALORES_FABRICA_154[pestana]
       } : {
         numero_version: 1,
-        snapshot: VALORES_FABRICA_154[pestana]
+        instantanea: VALORES_FABRICA_154[pestana]
       },
       borrador: borradorActual ? {
         ...borradorActual,
-        snapshot: borradorActual.snapshot
+        instantanea: borradorActual.instantanea
       } : null,
       tiene_borrador: !!borradorActual,
       bloqueo: bloqueoActual ? {
@@ -491,14 +466,14 @@ export async function obtenerConfiguracionCmdbRelaciones(idUsuario: number | und
         usuario_nombre: bloqueoActual.nombre_completo || "Otro usuario",
         expira_en: bloqueoActual.fecha_expiracion
       } : null,
-      diff_preview: diff,
+      diff_preview: diferencias,
       total_activos: parseInt(totalCi?.total || "0", 10),
       historial_versiones: historialVersiones || []
     };
 }
 
 export async function procesarAccionCmdbRelaciones(idUsuario: number, body: any) {
-  const { pestana, snapshot, accion, motivo } = body;
+  const { pestana, instantanea, accion, motivo } = body;
 
   if (!pestana) {
     throw new ErrorDominio("Pestaña no especificada");
@@ -510,45 +485,45 @@ export async function procesarAccionCmdbRelaciones(idUsuario: number, body: any)
       throw new ErrorDominio("No existen valores de fábrica para esta pestaña");
     }
 
-    await query(`
-      DELETE FROM configuracion_modulo_versiones
-      WHERE modulo = 'activos_y_cmdb' AND pantalla = '1.5.4' AND pestana = $1 AND es_borrador = true
-    `, [pestana]);
+    await llamarProcedimiento("sp_version_descartar_borrador", ["activos_y_cmdb", "1.5.4", pestana]);
 
-    await query(`
-      INSERT INTO configuracion_modulo_versiones 
-        (modulo, pantalla, pestana, numero_version, es_publicada, es_borrador, snapshot, motivo, id_usuario_creacion)
-      VALUES
-        ('activos_y_cmdb', '1.5.4', $1, 1, false, true, $2, 'Restauración a valores de fábrica', $3)
-    `, [pestana, JSON.stringify(valoresFabrica), idUsuario]);
+    await llamarProcedimientoFila("sp_version_registrar", [
+      "activos_y_cmdb",
+      "1.5.4",
+      pestana,
+      1,
+      false,
+      true,
+      JSON.stringify(valoresFabrica),
+      null,
+      "Restauración a valores de fábrica",
+      null,
+      idUsuario,
+    ], 3);
 
     return { ok: true, mensaje: "Valores de fábrica restablecidos en el borrador" };
   }
 
   // Guardar borrador
-  await query(`
-    DELETE FROM configuracion_modulo_versiones
-    WHERE modulo = 'activos_y_cmdb' AND pantalla = '1.5.4' AND pestana = $1 AND es_borrador = true
-  `, [pestana]);
+  await llamarProcedimiento("sp_version_descartar_borrador", ["activos_y_cmdb", "1.5.4", pestana]);
 
-  const resBorrador = await queryRow(`
-    INSERT INTO configuracion_modulo_versiones 
-      (modulo, pantalla, pestana, numero_version, es_publicada, es_borrador, snapshot, motivo, id_usuario_creacion)
-    VALUES
-      ('activos_y_cmdb', '1.5.4', $1, 1, false, true, $2, $3, $4)
-    RETURNING id_version
-  `, [pestana, JSON.stringify(snapshot), motivo || "Borrador de configuración CMDB guardado", idUsuario]);
+  const resBorrador = await llamarProcedimientoFila("sp_version_registrar", [
+    "activos_y_cmdb",
+    "1.5.4",
+    pestana,
+    1,
+    false,
+    true,
+    JSON.stringify(instantanea),
+    null,
+    motivo || "Borrador de configuración CMDB guardado",
+    null,
+    idUsuario,
+  ], 3);
 
   // Actualizar bloqueo por 15 minutos
   const recursoLock = `activos:1.5.4:${pestana}`;
-  await query(`
-    INSERT INTO bloqueo_edicion_concurrente (recurso, id_usuario, fecha_bloqueo, fecha_expiracion)
-    VALUES ($1, $2, NOW(), NOW() + INTERVAL '15 minutes')
-    ON CONFLICT (recurso) DO UPDATE
-    SET id_usuario = EXCLUDED.id_usuario,
-        fecha_bloqueo = NOW(),
-        fecha_expiracion = NOW() + INTERVAL '15 minutes'
-  `, [recursoLock, idUsuario]);
+  await llamarProcedimiento("sp_edicion_tomar", [recursoLock, idUsuario]);
 
   return {
     ok: true,
@@ -558,63 +533,47 @@ export async function procesarAccionCmdbRelaciones(idUsuario: number, body: any)
 }
 
 export async function publicarConfiguracionCmdbRelaciones(idUsuario: number, body: any) {
-  const { pestana, snapshot, motivo, diff } = body;
+  const { pestana, instantanea, motivo, diferencias } = body;
 
-  if (!pestana || !snapshot) {
+  if (!pestana || !instantanea) {
     throw new ErrorDominio("Faltan datos obligatorios para publicar");
   }
 
   // 1. Obtener última versión publicada
-  const ultimaVersion = await queryRow(`
-    SELECT numero_version FROM configuracion_modulo_versiones
-    WHERE modulo = 'activos_y_cmdb' AND pantalla = '1.5.4' AND pestana = $1 AND es_publicada = true
-    ORDER BY numero_version DESC LIMIT 1
-  `, [pestana]);
+  const ultimaVersion = await llamarFuncionFila("fn_version_publicada_numero", ["activos_y_cmdb", "1.5.4", pestana]);
 
   const proximaVersion = (ultimaVersion?.numero_version || 0) + 1;
 
   // 2. Marcar anteriores como no publicadas
-  await query(`
-    UPDATE configuracion_modulo_versiones
-    SET es_publicada = false
-    WHERE modulo = 'activos_y_cmdb' AND pantalla = '1.5.4' AND pestana = $1
-  `, [pestana]);
+  await llamarProcedimiento("sp_version_retirar_publicada", ["activos_y_cmdb", "1.5.4", pestana]);
 
   // 3. Insertar nueva versión publicada
-  await query(`
-    INSERT INTO configuracion_modulo_versiones
-      (modulo, pantalla, pestana, numero_version, es_publicada, es_borrador, snapshot, diff, motivo, id_usuario_creacion)
-    VALUES
-      ('activos_y_cmdb', '1.5.4', $1, $2, true, false, $3, $4, $5, $6)
-  `, [
+  await llamarProcedimientoFila("sp_version_registrar", [
+    "activos_y_cmdb",
+    "1.5.4",
     pestana,
     proximaVersion,
-    JSON.stringify(snapshot),
-    JSON.stringify(diff || {}),
+    true,
+    false,
+    JSON.stringify(instantanea),
+    JSON.stringify(diferencias || {}),
     motivo || `Publicación formal de configuración CMDB v${proximaVersion}`,
-    idUsuario
-  ]);
+    null,
+    idUsuario,
+  ], 3);
 
   // 4. Limpiar borrador de esta pestaña
-  await query(`
-    DELETE FROM configuracion_modulo_versiones
-    WHERE modulo = 'activos_y_cmdb' AND pantalla = '1.5.4' AND pestana = $1 AND es_borrador = true
-  `, [pestana]);
+  await llamarProcedimiento("sp_version_descartar_borrador", ["activos_y_cmdb", "1.5.4", pestana]);
 
   // 5. Liberar bloqueo concurrente
   const recursoLock = `activos:1.5.4:${pestana}`;
-  await query(`
-    DELETE FROM bloqueo_edicion_concurrente WHERE recurso = $1
-  `, [recursoLock]);
+  await llamarProcedimiento("sp_edicion_liberar", [recursoLock]);
 
   // 6. Si se publica 'criticidad_entornos', sincronizar o registrar evento
-  await query(`
-    INSERT INTO auditoria_cambio_configuracion 
-      (modulo, pantalla, pestana, version_publicada, id_usuario, motivo, fecha_cambio)
-    VALUES 
-      ('activos_y_cmdb', '1.5.4', $1, $2, $3, $4, NOW())
-    ON CONFLICT DO NOTHING
-  `, [pestana, proximaVersion, idUsuario, motivo || `Publicación v${proximaVersion}`]);
+  await llamarProcedimiento("sp_auditoria_registrar", [
+    idUsuario, "activos_y_cmdb", "PUBLICAR_CONFIGURACION",
+    `Pestaña ${pestana}: ${motivo || `Publicación v${proximaVersion}`}`, JSON.stringify({ pantalla: "1.5.4", pestana, version: proximaVersion }), null,
+  ]);
 
   return {
     ok: true,
@@ -628,15 +587,10 @@ export async function descartarBorradorCmdbRelaciones(idUsuario: number, pestana
     throw new ErrorDominio("Pestaña no especificada");
   }
 
-  await query(`
-    DELETE FROM configuracion_modulo_versiones
-    WHERE modulo = 'activos_y_cmdb' AND pantalla = '1.5.4' AND pestana = $1 AND es_borrador = true
-  `, [pestana]);
+  await llamarProcedimiento("sp_version_descartar_borrador", ["activos_y_cmdb", "1.5.4", pestana]);
 
   const recursoLock = `activos:1.5.4:${pestana}`;
-  await query(`
-    DELETE FROM bloqueo_edicion_concurrente WHERE recurso = $1 AND id_usuario = $2
-  `, [recursoLock, idUsuario]);
+  await llamarProcedimiento("sp_edicion_liberar_propia", [recursoLock, idUsuario]);
 
   return { ok: true, mensaje: "Borrador de CMDB descartado exitosamente" };
 }

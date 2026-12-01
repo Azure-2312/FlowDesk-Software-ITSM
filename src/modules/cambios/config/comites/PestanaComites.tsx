@@ -47,7 +47,7 @@ interface ComiteConfig {
 }
 
 interface PestanaComitesProps {
-  snapshot: {
+  instantanea: {
     comites?: {
       cab?: ComiteConfig;
       ecab?: ComiteConfig;
@@ -80,8 +80,8 @@ function obtenerIniciales(nombre?: string): string {
     .join("");
 }
 
-export const PestanaComites: React.FC<PestanaComitesProps> = ({ snapshot, catalogoUsuarios, onChange, disabled, onGuardar, guardando }) => {
-  const comites = snapshot?.comites || { cab: snapshot?.cab, ecab: snapshot?.ecab };
+export const PestanaComites: React.FC<PestanaComitesProps> = ({ instantanea, catalogoUsuarios, onChange, disabled, onGuardar, guardando }) => {
+  const comites = instantanea?.comites || { cab: instantanea?.cab, ecab: instantanea?.ecab };
   const cabConfig: ComiteConfig = comites?.cab || {
     nombre: "Comité Asesor de Cambios (CAB)",
     descripcion: "",

@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { validarTexto } from "@/shared/lib/validaciones";
 import { anularActasPendientes, registrarActaEntrega } from "./actasService";
@@ -14,46 +14,17 @@ export const DIAS_AVISO_GARANTIA = 30;
 
 export async function obtenerPanelActivos() {
   const [garantias, sobreuso, inexactitudes, campanas, actas, totalActivos] = await Promise.all([
-    queryRow<{ c: number }>(
-      `SELECT COUNT(*)::int AS c FROM activo
-       WHERE estado_registro = true AND fecha_fin_garantia IS NOT NULL
-         AND fecha_fin_garantia BETWEEN CURRENT_DATE AND CURRENT_DATE + ($1 || ' days')::interval`,
-      [DIAS_AVISO_GARANTIA]
-    ),
-    queryRow<{ c: number }>(
-      `SELECT COUNT(*)::int AS c FROM licencia_software
-       WHERE estado_registro = true AND cantidad_en_uso > cantidad_adquirida`
-    ),
-    queryRow<{ c: number }>(
-      `SELECT COUNT(*)::int AS c FROM cmdb_inexactitud WHERE estado_registro = true AND estado <> 'RESUELTA'`
-    ),
-    queryRow<{ c: number }>(
-      `SELECT COUNT(*)::int AS c FROM campana_inventario WHERE estado_registro = true AND estado = 'ABIERTA'`
-    ),
-    queryRow<{ c: number }>(
-      `SELECT COUNT(*)::int AS c FROM solicitud_baja_activo WHERE estado_registro = true AND estado = 'APROBADA' AND acta IS NULL`
-    ),
-    queryRow<{ c: number }>(`SELECT COUNT(*)::int AS c FROM activo WHERE estado_registro = true`),
+    llamarFuncionFila<{ c: number }>("fn_activo_contar_panel_activos", [DIAS_AVISO_GARANTIA]),
+    llamarFuncionFila<{ c: number }>("fn_licencia_software_contar"),
+    llamarFuncionFila<{ c: number }>("fn_cmdb_inexactitud_contar"),
+    llamarFuncionFila<{ c: number }>("fn_campana_inventario_contar"),
+    llamarFuncionFila<{ c: number }>("fn_solicitud_baja_activo_contar_panel_activos"),
+    llamarFuncionFila<{ c: number }>("fn_activo_contar"),
   ]);
 
-  const garantiasPorVencer = await query(
-    `SELECT a.id_activo, a.codigo_patrimonial, a.tipo_activo, a.marca, a.modelo, a.fecha_fin_garantia,
-            (a.fecha_fin_garantia - CURRENT_DATE) AS dias_restantes
-     FROM activo a
-     WHERE a.estado_registro = true AND a.fecha_fin_garantia IS NOT NULL
-       AND a.fecha_fin_garantia <= CURRENT_DATE + ($1 || ' days')::interval
-     ORDER BY a.fecha_fin_garantia ASC LIMIT 10`,
-    [DIAS_AVISO_GARANTIA]
-  );
+  const garantiasPorVencer = await llamarFuncion("fn_activo_listar_panel_activos", [DIAS_AVISO_GARANTIA]);
 
-  const campanasActivas = await query(
-    `SELECT c.id_campana, c.codigo, c.nombre, c.alcance, c.fecha_fin, c.estado,
-            (SELECT COUNT(*)::int FROM campana_inventario_item i WHERE i.id_campana = c.id_campana AND i.estado_registro = true) AS items,
-            (SELECT COUNT(*)::int FROM campana_inventario_item i WHERE i.id_campana = c.id_campana AND i.estado_registro = true AND i.estado_verificacion <> 'PENDIENTE') AS verificados
-     FROM campana_inventario c
-     WHERE c.estado_registro = true AND c.estado = 'ABIERTA'
-     ORDER BY c.fecha_fin ASC`
-  );
+  const campanasActivas = await llamarFuncion("fn_campana_inventario_listar_panel_activos");
 
   return {
     kpis: {
@@ -74,15 +45,7 @@ export async function obtenerPanelActivos() {
 // ---------------------------------------------------------------------------
 
 export async function listarImportaciones() {
-  return query(
-    `SELECT i.id_importacion, i.nombre_archivo, i.total_filas, i.filas_validas, i.filas_invalidas,
-            i.estado, i.fecha_creacion, i.fecha_aplicacion,
-            CONCAT(u.nombres, ' ', u.apellido_paterno) AS usuario_nombre
-     FROM importacion_activos i
-     LEFT JOIN usuario u ON u.id_usuario = i.id_usuario
-     WHERE i.estado_registro = true
-     ORDER BY i.fecha_creacion DESC`
-  );
+  return llamarFuncion("fn_importacion_activos_listar");
 }
 
 export async function validarImportacion(idUsuario: number, body: any) {
@@ -118,19 +81,14 @@ export async function validarImportacion(idUsuario: number, body: any) {
     });
   }
 
-  const fila = await queryRow<any>(
-    `INSERT INTO importacion_activos (nombre_archivo, total_filas, filas_validas, filas_invalidas, estado, detalle, id_usuario)
-     VALUES ($1, $2, $3, $4, 'VALIDADO', $5, $6)
-     RETURNING id_importacion, estado`,
-    [
+  const fila = await llamarProcedimientoFila<any>("sp_importacion_activos_crear", [
       body.nombre_archivo ?? "lote.csv",
       filas.length,
       validas.length,
       invalidas.length,
       JSON.stringify({ validas, invalidas }),
       idUsuario,
-    ]
-  );
+    ], 2);
   return {
     mensaje: `Validación en seco completada: ${validas.length} válidas y ${invalidas.length} con error.`,
     importacion: fila,
@@ -140,55 +98,32 @@ export async function validarImportacion(idUsuario: number, body: any) {
 }
 
 export async function aplicarImportacion(idUsuario: number, idImportacion: number) {
-  const imp = await queryRow<{ estado: string; detalle: any }>(
-    `SELECT estado, detalle FROM importacion_activos WHERE id_importacion = $1 AND estado_registro = true`,
-    [idImportacion]
-  );
+  const imp = await llamarFuncionFila<{ estado: string; detalle: any }>("fn_importacion_activos_obtener", [idImportacion]);
   if (!imp) throw new ErrorDominio("La importación no existe.", 404);
   if (imp.estado !== "VALIDADO") throw new ErrorDominio("Solo se aplican importaciones validadas.", 409);
 
   const validas: any[] = Array.isArray(imp.detalle?.validas) ? imp.detalle.validas : [];
   const insertados: number[] = [];
   for (const v of validas) {
-    const fila = await queryRow<{ id_activo: number }>(
-      `INSERT INTO activo (codigo_patrimonial, numero_serie, tipo_activo, marca, modelo, id_departamento,
-                           estado_activo, fecha_adquisicion, fecha_fin_garantia, costo_compra, usuario_creacion)
-       VALUES ($1, $2, $3, $4, $5, $6, 'EN_STOCK', $7, $8, $9, $10)
-       ON CONFLICT (codigo_patrimonial) DO NOTHING
-       RETURNING id_activo`,
-      [v.codigo_patrimonial, v.numero_serie, v.tipo_activo, v.marca, v.modelo, v.id_departamento,
-       v.fecha_adquisicion, v.fecha_fin_garantia, v.costo_compra, idUsuario]
-    );
+    const fila = await llamarProcedimientoFila<{ id_activo: number }>("sp_activo_crear_importacion_aplicar", [v.codigo_patrimonial, v.numero_serie, v.tipo_activo, v.marca, v.modelo, v.id_departamento,
+       v.fecha_adquisicion, v.fecha_fin_garantia, v.costo_compra, idUsuario], 1);
     if (fila) insertados.push(fila.id_activo);
   }
 
-  await query(
-    `UPDATE importacion_activos
-     SET estado = 'APLICADO', fecha_aplicacion = now(),
-         detalle = jsonb_set(COALESCE(detalle, '{}'::jsonb), '{insertados}', $1::jsonb)
-     WHERE id_importacion = $2`,
-    [JSON.stringify(insertados), idImportacion]
-  );
+  await llamarProcedimiento("sp_importacion_activos_cambiar_estado_importacion_aplicar", [JSON.stringify(insertados), idImportacion]);
   return { mensaje: `Importación aplicada: ${insertados.length} activos creados.`, insertados: insertados.length };
 }
 
 export async function revertirImportacion(idUsuario: number, idImportacion: number) {
-  const imp = await queryRow<{ estado: string; detalle: any }>(
-    `SELECT estado, detalle FROM importacion_activos WHERE id_importacion = $1 AND estado_registro = true`,
-    [idImportacion]
-  );
+  const imp = await llamarFuncionFila<{ estado: string; detalle: any }>("fn_importacion_activos_obtener", [idImportacion]);
   if (!imp) throw new ErrorDominio("La importación no existe.", 404);
   if (imp.estado !== "APLICADO") throw new ErrorDominio("Solo se revierten importaciones aplicadas.", 409);
 
   const insertados: number[] = Array.isArray(imp.detalle?.insertados) ? imp.detalle.insertados : [];
   if (insertados.length > 0) {
-    await query(
-      `UPDATE activo SET estado_registro = false, usuario_modificacion = $1, fecha_modificacion = now()
-       WHERE id_activo = ANY($2::int[])`,
-      [idUsuario, insertados]
-    );
+    await llamarProcedimiento("sp_activo_desactivar", [idUsuario, insertados]);
   }
-  await query(`UPDATE importacion_activos SET estado = 'REVERTIDO' WHERE id_importacion = $1`, [idImportacion]);
+  await llamarProcedimiento("sp_importacion_activos_cambiar_estado_revertir_importacion", [idImportacion]);
   return { mensaje: `Importación revertida: ${insertados.length} activos desactivados.` };
 }
 
@@ -198,17 +133,8 @@ export async function revertirImportacion(idUsuario: number, idImportacion: numb
 
 export async function listarRecepciones() {
   const [recepciones, proveedores] = await Promise.all([
-    query(
-      `SELECT r.id_recepcion, r.codigo, r.documento, r.fecha_recepcion, r.total_items, r.estado,
-              p.nombre AS proveedor_nombre,
-              CONCAT(u.nombres, ' ', u.apellido_paterno) AS usuario_nombre
-       FROM recepcion_activo r
-       LEFT JOIN proveedor_ti p ON p.id_proveedor = r.id_proveedor
-       LEFT JOIN usuario u ON u.id_usuario = r.id_usuario
-       WHERE r.estado_registro = true
-       ORDER BY r.fecha_creacion DESC`
-    ),
-    query(`SELECT id_proveedor, nombre FROM proveedor_ti WHERE estado_registro = true ORDER BY nombre`),
+    llamarFuncion("fn_recepcion_activo_listar"),
+    llamarFuncion("fn_proveedor_listar_contratos"),
   ]);
   return { recepciones, proveedores };
 }
@@ -221,11 +147,7 @@ export async function crearRecepcion(idUsuario: number, body: any) {
   let total = 0;
   for (const it of items) {
     if (!it.tipo_activo || !it.marca || !it.modelo) continue;
-    await query(
-      `INSERT INTO activo (codigo_patrimonial, numero_serie, tipo_activo, marca, modelo, id_departamento,
-                           estado_activo, fecha_adquisicion, fecha_fin_garantia, costo_compra, usuario_creacion)
-       VALUES ($1, $2, $3, $4, $5, $6, 'EN_STOCK', CURRENT_DATE, $7, $8, $9)`,
-      [
+    await llamarProcedimiento("sp_activo_crear_recepcion_crear", [
         String(it.codigo_patrimonial ?? `REC-${Date.now()}-${total + 1}`),
         it.numero_serie ?? null,
         String(it.tipo_activo).toUpperCase(),
@@ -235,17 +157,12 @@ export async function crearRecepcion(idUsuario: number, body: any) {
         it.fecha_fin_garantia ?? null,
         it.costo_compra ? Number(it.costo_compra) : null,
         idUsuario,
-      ]
-    );
+      ]);
     total++;
   }
   if (total === 0) throw new ErrorDominio("Ningún ítem tenía tipo, marca y modelo completos.");
 
-  const fila = await queryRow<any>(
-    `INSERT INTO recepcion_activo (codigo, id_proveedor, documento, id_solicitud_origen, fecha_recepcion, total_items, id_usuario, detalle)
-     VALUES ($1, $2, $3, $4, CURRENT_DATE, $5, $6, $7)
-     RETURNING id_recepcion, codigo, total_items, estado`,
-    [
+  const fila = await llamarProcedimientoFila<any>("sp_recepcion_activo_crear", [
       codigo,
       body.id_proveedor ? Number(body.id_proveedor) : null,
       body.documento ?? null,
@@ -253,8 +170,7 @@ export async function crearRecepcion(idUsuario: number, body: any) {
       total,
       idUsuario,
       JSON.stringify({ items }),
-    ]
-  );
+    ], 4);
   return { mensaje: `Recepción registrada con ${total} activos en stock.`, recepcion: fila };
 }
 
@@ -264,25 +180,9 @@ export async function crearRecepcion(idUsuario: number, body: any) {
 
 export async function listarAsignaciones() {
   const [activos, usuarios, departamentos] = await Promise.all([
-    query(
-      `SELECT a.id_activo, a.codigo_patrimonial, a.tipo_activo, a.marca, a.modelo, a.estado_activo,
-              (SELECT ae.observaciones FROM acta_entrega ae
-                WHERE ae.id_activo = a.id_activo AND ae.estado = 'PENDIENTE' AND ae.id_usuario = a.id_usuario_custodio
-                ORDER BY ae.creado_en DESC LIMIT 1) AS acta_pendiente,
-              a.id_departamento,
-              d.nombre AS departamento_nombre,
-              CONCAT(u.nombres, ' ', u.apellido_paterno) AS custodio_nombre
-       FROM activo a
-       LEFT JOIN departamento_ti d ON d.id_departamento = a.id_departamento
-       LEFT JOIN usuario u ON u.id_usuario = a.id_usuario_custodio
-       WHERE a.estado_registro = true
-       ORDER BY a.codigo_patrimonial`
-    ),
-    query(
-      `SELECT u.id_usuario, CONCAT(u.nombres, ' ', u.apellido_paterno) AS nombre
-       FROM usuario u WHERE u.estado_registro = true ORDER BY u.apellido_paterno, u.nombres`
-    ),
-    query(`SELECT id_departamento, nombre FROM departamento_ti WHERE estado_registro = true ORDER BY nombre`),
+    llamarFuncion("fn_activo_listar_asignaciones"),
+    llamarFuncion("fn_usuario_listar_asignaciones"),
+    llamarFuncion("fn_departamento_listar_asignaciones"),
   ]);
   return { activos, usuarios, departamentos };
 }
@@ -295,23 +195,12 @@ export async function registrarMovimientoActivo(idUsuario: number, body: any) {
     throw new ErrorDominio("Acción no válida. Usa ASIGNAR, TRANSFERIR o DEVOLVER.");
   }
 
-  const activo = await queryRow<any>(
-    `SELECT id_activo, estado_activo, id_usuario_custodio FROM activo WHERE id_activo = $1 AND estado_registro = true`,
-    [idActivo]
-  );
+  const activo = await llamarFuncionFila<any>("fn_activo_obtener_movimiento_activo_registrar", [idActivo]);
   if (!activo) throw new ErrorDominio("El activo no existe.", 404);
 
   if (accion === "DEVOLVER") {
-    await query(
-      `UPDATE activo SET id_usuario_custodio = NULL, estado_activo = 'EN_STOCK', fecha_modificacion = now(), usuario_modificacion = $2
-       WHERE id_activo = $1`,
-      [idActivo, idUsuario]
-    );
-    await query(
-      `INSERT INTO activo_historial (id_activo, estado_anterior, estado_nuevo, custodio_anterior, custodio_nuevo, motivo, id_usuario)
-       VALUES ($1, $2, 'EN_STOCK', $3, NULL, $4, $5)`,
-      [idActivo, activo.estado_activo, activo.id_usuario_custodio, body.motivo ?? "Devolución de custodia", idUsuario]
-    );
+    await llamarProcedimiento("sp_activo_actualizar_movimiento_activo_registrar", [idUsuario, idActivo]);
+    await llamarProcedimiento("sp_activo_historial_crear_movimiento_activo_registrar", [idActivo, activo.estado_activo, activo.id_usuario_custodio, body.motivo ?? "Devolución de custodia", idUsuario]);
     await anularActasPendientes(idActivo, "el activo volvió al stock");
     return { mensaje: "Activo devuelto a stock." };
   }
@@ -321,18 +210,8 @@ export async function registrarMovimientoActivo(idUsuario: number, body: any) {
   const vMotivo = validarTexto(body.motivo, 5, 2000, "El motivo del acta", true);
   if (!vMotivo.valido) throw new ErrorDominio(vMotivo.mensaje!);
 
-  await query(
-    `UPDATE activo
-     SET id_usuario_custodio = $1, id_departamento = COALESCE($2, id_departamento), estado_activo = 'EN_OPERACION',
-         fecha_modificacion = now(), usuario_modificacion = $3
-     WHERE id_activo = $4`,
-    [idCustodio, body.id_departamento ? Number(body.id_departamento) : null, idUsuario, idActivo]
-  );
-  await query(
-    `INSERT INTO activo_historial (id_activo, estado_anterior, estado_nuevo, custodio_anterior, custodio_nuevo, motivo, id_usuario)
-     VALUES ($1, $2, 'EN_OPERACION', $3, $4, $5, $6)`,
-    [idActivo, activo.estado_activo, activo.id_usuario_custodio, idCustodio, String(body.motivo).trim(), idUsuario]
-  );
+  await llamarProcedimiento("sp_activo_asignar_custodio", [idCustodio, body.id_departamento ? Number(body.id_departamento) : null, idUsuario, idActivo]);
+  await llamarProcedimiento("sp_activo_historial_crear_asignacion", [idActivo, activo.estado_activo, activo.id_usuario_custodio, idCustodio, String(body.motivo).trim(), idUsuario]);
   await registrarActaEntrega(idActivo, idCustodio, accion === "TRANSFERIR" ? "TRANSFERENCIA" : "ENTREGA", String(body.motivo).trim());
   return {
     mensaje:
@@ -347,26 +226,9 @@ export async function registrarMovimientoActivo(idUsuario: number, body: any) {
 
 export async function listarMantenimiento() {
   const [mantenimientos, activos, garantias] = await Promise.all([
-    query(
-      `SELECT m.id_mantenimiento, m.tipo, m.descripcion, m.proveedor, m.fecha_programada, m.fecha_ejecucion,
-              m.costo, m.estado, a.codigo_patrimonial, a.tipo_activo, a.marca, a.modelo,
-              CONCAT(u.nombres, ' ', u.apellido_paterno) AS responsable_nombre
-       FROM mantenimiento_activo m
-       JOIN activo a ON a.id_activo = m.id_activo
-       LEFT JOIN usuario u ON u.id_usuario = m.id_usuario_responsable
-       WHERE m.estado_registro = true
-       ORDER BY (m.estado = 'PROGRAMADO') DESC, m.fecha_programada ASC NULLS LAST`
-    ),
-    query(`SELECT id_activo, codigo_patrimonial, tipo_activo, marca, modelo FROM activo WHERE estado_registro = true ORDER BY codigo_patrimonial`),
-    query(
-      `SELECT a.id_activo, a.codigo_patrimonial, a.tipo_activo, a.marca, a.modelo, a.fecha_fin_garantia,
-              (a.fecha_fin_garantia - CURRENT_DATE) AS dias_restantes
-       FROM activo a
-       WHERE a.estado_registro = true AND a.fecha_fin_garantia IS NOT NULL
-         AND a.fecha_fin_garantia <= CURRENT_DATE + ($1 || ' days')::interval
-       ORDER BY a.fecha_fin_garantia ASC`,
-      [DIAS_AVISO_GARANTIA]
-    ),
+    llamarFuncion("fn_mantenimiento_activo_listar"),
+    llamarFuncion("fn_activo_listar_mantenimiento"),
+    llamarFuncion("fn_activo_garantias_por_vencer", [DIAS_AVISO_GARANTIA]),
   ]);
   return { mantenimientos, activos, garantias };
 }
@@ -379,22 +241,14 @@ export async function crearMantenimiento(idUsuario: number, body: any) {
   const vDesc = validarTexto(body.descripcion, 5, 2000, "La descripción del mantenimiento", true);
   if (!vDesc.valido) throw new ErrorDominio(vDesc.mensaje!);
 
-  const activo = await queryRow<{ id_activo: number }>(
-    `SELECT id_activo FROM activo WHERE id_activo = $1 AND estado_registro = true`,
-    [idActivo]
-  );
+  const activo = await llamarFuncionFila<{ id_activo: number }>("fn_activo_obtener_mantenimiento_crear", [idActivo]);
   if (!activo) throw new ErrorDominio("El activo no existe.", 404);
 
-  const fila = await queryRow<any>(
-    `INSERT INTO mantenimiento_activo (id_activo, tipo, descripcion, proveedor, fecha_programada, costo, id_usuario_responsable, usuario_creacion)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-     RETURNING id_mantenimiento, estado`,
-    [
+  const fila = await llamarProcedimientoFila<any>("sp_mantenimiento_activo_crear", [
       idActivo, tipo, String(body.descripcion).trim(), body.proveedor ?? null,
       body.fecha_programada ?? null, body.costo ? Number(body.costo) : null,
       body.id_usuario_responsable ? Number(body.id_usuario_responsable) : idUsuario,
-    ]
-  );
+    ], 2);
   return { mensaje: "Mantenimiento programado.", mantenimiento: fila };
 }
 
@@ -406,15 +260,7 @@ export async function actualizarMantenimiento(idUsuario: number, body: any) {
     throw new ErrorDominio("Estado de mantenimiento no válido.");
   }
 
-  const fila = await queryRow<any>(
-    `UPDATE mantenimiento_activo
-     SET estado = COALESCE($1, estado),
-         fecha_ejecucion = COALESCE($2, fecha_ejecucion),
-         costo = COALESCE($3, costo)
-     WHERE id_mantenimiento = $4 AND estado_registro = true
-     RETURNING id_mantenimiento, estado`,
-    [estado, body.fecha_ejecucion ?? null, body.costo !== undefined && body.costo !== "" ? Number(body.costo) : null, idMantenimiento]
-  );
+  const fila = await llamarProcedimientoFila<any>("sp_mantenimiento_activo_actualizar", [estado, body.fecha_ejecucion ?? null, body.costo !== undefined && body.costo !== "" ? Number(body.costo) : null, idMantenimiento], 2);
   if (!fila) throw new ErrorDominio("El mantenimiento no existe.", 404);
   return { mensaje: "Mantenimiento actualizado.", mantenimiento: fila };
 }
@@ -424,17 +270,7 @@ export async function actualizarMantenimiento(idUsuario: number, body: any) {
 // ---------------------------------------------------------------------------
 
 export async function listarBajas() {
-  return query(
-    `SELECT s.id_solicitud, s.motivo, s.estado, s.fecha_solicitud, s.comentario_resolucion,
-            s.destino_final, s.borrado_seguro, s.acta, s.fecha_disposicion,
-            a.id_activo, a.codigo_patrimonial, a.tipo_activo, a.marca, a.modelo,
-            CONCAT(u.nombres, ' ', u.apellido_paterno) AS solicitante_nombre
-     FROM solicitud_baja_activo s
-     JOIN activo a ON a.id_activo = s.id_activo
-     LEFT JOIN usuario u ON u.id_usuario = s.id_usuario_solicita
-     WHERE s.estado_registro = true
-     ORDER BY (s.estado = 'PENDIENTE') DESC, s.fecha_solicitud DESC`
-  );
+  return llamarFuncion("fn_solicitud_baja_activo_listar_bajas");
 }
 
 export async function registrarDisposicion(idUsuario: number, body: any) {
@@ -448,13 +284,7 @@ export async function registrarDisposicion(idUsuario: number, body: any) {
   const ETIQUETA: Record<string, string> = { REVENTA: "reventa", DONACION: "donación", RECICLAJE: "reciclaje", DESTRUCCION: "destrucción" };
   const acta = String(body.acta ?? "").trim() || `Destino final: ${ETIQUETA[destino]}. Registrado por el Gestor de Activos.`;
 
-  const fila = await queryRow<any>(
-    `UPDATE solicitud_baja_activo
-     SET destino_final = $1, borrado_seguro = $2, acta = $3, fecha_disposicion = now()
-     WHERE id_solicitud = $4 AND estado = 'APROBADA' AND destino_final IS NULL AND estado_registro = true
-     RETURNING id_solicitud, destino_final, borrado_seguro`,
-    [destino, Boolean(body.borrado_seguro), acta, idSolicitud]
-  );
+  const fila = await llamarProcedimientoFila<any>("sp_solicitud_baja_activo_actualizar_disposicion_registrar", [destino, Boolean(body.borrado_seguro), acta, idSolicitud], 3);
   if (!fila) throw new ErrorDominio("La baja debe estar aprobada y sin destino final registrado.", 409);
   return { mensaje: `Destino final registrado: ${ETIQUETA[destino]}.`, solicitud: fila };
 }
@@ -465,24 +295,9 @@ export async function registrarDisposicion(idUsuario: number, body: any) {
 
 export async function listarCampanas() {
   const [campanas, activos, usuarios] = await Promise.all([
-    query(
-      `SELECT c.id_campana, c.codigo, c.nombre, c.descripcion, c.alcance, c.fecha_inicio, c.fecha_fin, c.estado,
-              CONCAT(u.nombres, ' ', u.apellido_paterno) AS responsable_nombre,
-              (SELECT COUNT(*)::int FROM campana_inventario_item i WHERE i.id_campana = c.id_campana AND i.estado_registro = true) AS items,
-              (SELECT COUNT(*)::int FROM campana_inventario_item i WHERE i.id_campana = c.id_campana AND i.estado_registro = true AND i.estado_verificacion = 'PENDIENTE') AS pendientes,
-              (SELECT COUNT(*)::int FROM campana_inventario_item i WHERE i.id_campana = c.id_campana AND i.estado_registro = true AND i.estado_verificacion = 'DISCREPANCIA') AS discrepancias
-       FROM campana_inventario c
-       LEFT JOIN usuario u ON u.id_usuario = c.id_responsable
-       WHERE c.estado_registro = true
-       ORDER BY (c.estado = 'ABIERTA') DESC, c.fecha_creacion DESC`
-    ),
-    query(
-      `SELECT a.id_activo, a.codigo_patrimonial, a.tipo_activo, a.marca, a.modelo,
-              d.nombre AS departamento_nombre
-       FROM activo a LEFT JOIN departamento_ti d ON d.id_departamento = a.id_departamento
-       WHERE a.estado_registro = true ORDER BY a.codigo_patrimonial`
-    ),
-    query(`SELECT id_usuario, CONCAT(nombres, ' ', apellido_paterno) AS nombre FROM usuario WHERE estado_registro = true ORDER BY apellido_paterno`),
+    llamarFuncion("fn_campana_inventario_listar_campanas"),
+    llamarFuncion("fn_activo_listar_campanas"),
+    llamarFuncion("fn_usuario_listar_campanas"),
   ]);
   return { campanas, activos, usuarios };
 }
@@ -494,51 +309,26 @@ export async function crearCampana(idUsuario: number, body: any) {
   if (idActivos.length === 0) throw new ErrorDominio("Selecciona al menos un activo para la campaña.");
 
   const codigo = `INV-${Date.now()}`;
-  const campana = await queryRow<any>(
-    `INSERT INTO campana_inventario (codigo, nombre, descripcion, alcance, fecha_inicio, fecha_fin, id_responsable, usuario_creacion)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-     RETURNING id_campana, codigo, nombre, estado`,
-    [
+  const campana = await llamarProcedimientoFila<any>("sp_campana_inventario_crear", [
       codigo, String(body.nombre).trim(), body.descripcion ?? null, body.alcance ?? null,
       body.fecha_inicio ?? null, body.fecha_fin ?? null,
       body.id_responsable ? Number(body.id_responsable) : idUsuario,
-    ]
-  );
+    ], 4);
   for (const idActivo of idActivos) {
-    await query(
-      `INSERT INTO campana_inventario_item (id_campana, id_activo) VALUES ($1, $2)`,
-      [campana.id_campana, idActivo]
-    );
+    await llamarProcedimiento("sp_campana_inventario_elemento_crear", [campana.id_campana, idActivo]);
   }
   return { mensaje: `Campaña creada con ${idActivos.length} activos.`, campana };
 }
 
 export async function detalleCampana(idCampana: number) {
-  const campana = await queryRow<any>(
-    `SELECT id_campana, codigo, nombre, estado FROM campana_inventario WHERE id_campana = $1 AND estado_registro = true`,
-    [idCampana]
-  );
+  const campana = await llamarFuncionFila<any>("fn_campana_inventario_obtener", [idCampana]);
   if (!campana) throw new ErrorDominio("La campaña no existe.", 404);
-  const items = await query(
-    `SELECT i.id_item, i.estado_verificacion, i.fecha_verificacion, i.observacion,
-            a.codigo_patrimonial, a.tipo_activo, a.marca, a.modelo,
-            d.nombre AS departamento_nombre
-     FROM campana_inventario_item i
-     JOIN activo a ON a.id_activo = i.id_activo
-     LEFT JOIN departamento_ti d ON d.id_departamento = a.id_departamento
-     WHERE i.id_campana = $1 AND i.estado_registro = true
-     ORDER BY i.estado_verificacion, a.codigo_patrimonial`,
-    [idCampana]
-  );
+  const items = await llamarFuncion("fn_campana_inventario_elemento_listar", [idCampana]);
   return { campana, items };
 }
 
 export async function cerrarCampana(idUsuario: number, idCampana: number) {
-  const fila = await queryRow<any>(
-    `UPDATE campana_inventario SET estado = 'CERRADA' WHERE id_campana = $1 AND estado = 'ABIERTA' AND estado_registro = true
-     RETURNING id_campana, codigo, estado`,
-    [idCampana]
-  );
+  const fila = await llamarProcedimientoFila<any>("sp_campana_inventario_cambiar_estado", [idCampana], 3);
   if (!fila) throw new ErrorDominio("La campaña no existe o ya está cerrada.", 409);
   return { mensaje: "Campaña cerrada con acta.", campana: fila };
 }
@@ -548,52 +338,15 @@ export async function cerrarCampana(idUsuario: number, idCampana: number) {
 // ---------------------------------------------------------------------------
 
 export async function obtenerReportesActivos() {
-  const resumen = await queryRow<any>(
-    `SELECT
-       COUNT(*)::int AS total,
-       COUNT(*) FILTER (WHERE estado_activo = 'EN_OPERACION')::int AS en_operacion,
-       COUNT(*) FILTER (WHERE estado_activo = 'EN_STOCK')::int AS en_stock,
-       COUNT(*) FILTER (WHERE estado_activo = 'EN_REPARACION')::int AS en_reparacion,
-       COUNT(*) FILTER (WHERE estado_activo = 'BAJA')::int AS en_baja,
-       COALESCE(SUM(costo_compra), 0)::numeric AS costo_total
-     FROM activo WHERE estado_registro = true`
-  );
+  const resumen = await llamarFuncionFila<any>("fn_activo_obtener_reportes_activos");
 
-  const porTipo = await query(
-    `SELECT tipo_activo, COUNT(*)::int AS total, COALESCE(SUM(costo_compra), 0)::numeric AS costo
-     FROM activo WHERE estado_registro = true GROUP BY tipo_activo ORDER BY total DESC`
-  );
+  const porTipo = await llamarFuncion("fn_activo_listar_reportes_activos");
 
-  const antiguedad = await query(
-    `SELECT CASE
-              WHEN fecha_adquisicion IS NULL THEN 'Sin dato'
-              WHEN fecha_adquisicion > CURRENT_DATE - INTERVAL '1 year' THEN 'Menos de 1 año'
-              WHEN fecha_adquisicion > CURRENT_DATE - INTERVAL '3 years' THEN '1 a 3 años'
-              WHEN fecha_adquisicion > CURRENT_DATE - INTERVAL '5 years' THEN '3 a 5 años'
-              ELSE 'Más de 5 años'
-            END AS rango,
-            COUNT(*)::int AS total
-     FROM activo WHERE estado_registro = true GROUP BY 1 ORDER BY 1`
-  );
+  const antiguedad = await llamarFuncion("fn_activo_reporte_antiguedad");
 
-  const garantias = await queryRow<any>(
-    `SELECT
-       COUNT(*) FILTER (WHERE fecha_fin_garantia IS NOT NULL AND fecha_fin_garantia >= CURRENT_DATE)::int AS vigentes,
-       COUNT(*) FILTER (WHERE fecha_fin_garantia IS NOT NULL AND fecha_fin_garantia < CURRENT_DATE)::int AS vencidas,
-       COUNT(*) FILTER (WHERE fecha_fin_garantia IS NULL)::int AS sin_dato
-     FROM activo WHERE estado_registro = true`
-  );
+  const garantias = await llamarFuncionFila<any>("fn_activo_reporte_garantias");
 
-  const exactitud = await queryRow<any>(
-    `SELECT
-       COUNT(*)::int AS total_ci,
-       COUNT(*) FILTER (WHERE ip_principal IS NULL OR version_software IS NULL)::int AS incompletos,
-       (SELECT COUNT(*)::int FROM elemento_configuracion c
-        WHERE c.estado_registro = true
-          AND NOT EXISTS (SELECT 1 FROM ci_relacion r WHERE r.id_ci_padre = c.id_ci OR r.id_ci_hijo = c.id_ci))::int AS sin_relaciones,
-       (SELECT COUNT(*)::int FROM cmdb_inexactitud i WHERE i.estado_registro = true AND i.estado <> 'RESUELTA')::int AS inexactitudes
-     FROM elemento_configuracion WHERE estado_registro = true`
-  );
+  const exactitud = await llamarFuncionFila<any>("fn_elemento_configuracion_obtener_reportes_activos");
 
   const totalCi = exactitud?.total_ci ?? 0;
   const incompletos = exactitud?.incompletos ?? 0;

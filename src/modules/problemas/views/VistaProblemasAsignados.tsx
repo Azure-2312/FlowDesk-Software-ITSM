@@ -14,7 +14,7 @@ interface ProblemaItem {
   id_estado: number;
   estado_nombre: string;
   causa_raiz?: string;
-  workaround?: string;
+  solucion_temporal?: string;
   es_error_conocido?: boolean;
   tecnico_asignado_nombre?: string;
   id_usuario_asignado?: number;
@@ -57,7 +57,7 @@ export default function PaginaProblemasAsignados() {
             Mis problemas asignados
           </h1>
           <p className="descripcion-pagina">
-            Investigaciones de causa raíz y soluciones temporales (workaround) asignadas a tu gestión técnica ({problemas.length} problemas)
+            Investigaciones de causa raíz y soluciones temporales asignadas a tu gestión técnica ({problemas.length} problemas)
           </p>
         </div>
 

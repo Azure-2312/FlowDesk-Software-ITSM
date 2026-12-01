@@ -286,7 +286,7 @@ export default function PaginaAutorizacionesCAB() {
             <div style={{ padding: 12, backgroundColor: "#f8fafc", borderRadius: 8, marginBottom: 14, fontSize: 12.5 }}>
               <div><strong>Título:</strong> {rfcVotar.titulo}</div>
               <div><strong>Justificación:</strong> {rfcVotar.justificacion}</div>
-              <div><strong>Plan de Rollback:</strong> {rfcVotar.plan_rollback}</div>
+              <div><strong>Plan de Rollback:</strong> {rfcVotar.plan_reversion}</div>
             </div>
 
             {errorVoto && (

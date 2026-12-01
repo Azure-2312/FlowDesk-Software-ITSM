@@ -319,7 +319,7 @@ export default function PaginaDetalleTicketRFC() {
                       Plan de Rollback (Reversión)
                     </h4>
                     <div style={{ fontSize: 12, color: "#334155", backgroundColor: "#f8fafc", padding: 12, borderRadius: 6, border: "1px solid #e2e8f0", minHeight: 100, whiteSpace: "pre-wrap" }}>
-                      {cambio.plan_rollback || "No especificado."}
+                      {cambio.plan_reversion || "No especificado."}
                     </div>
                   </div>
                 </div>

@@ -50,7 +50,7 @@ interface PestanaVistaTicketProps {
 
 const CAMPOS_TICKET_DEFECTO: CampoTicketElemento[] = [
   { id: "plan_implementacion", etiqueta: "Plan detallado de implementación paso a paso", tipo: "area_enriquecida", modo_entrega: "ambos", obligatorio: "si", etapa: "planificacion", visible: true, ayuda: "Permite carga en texto enriquecido o documento PDF técnico." },
-  { id: "plan_rollback", etiqueta: "Plan de rollback (Marcha atrás / Reversión)", tipo: "area_enriquecida", modo_entrega: "ambos", obligatorio: "si", etapa: "planificacion", visible: true, ayuda: "Procedimiento de retorno seguro ante contingencias." },
+  { id: "plan_reversion", etiqueta: "Plan de rollback (Marcha atrás / Reversión)", tipo: "area_enriquecida", modo_entrega: "ambos", obligatorio: "si", etapa: "planificacion", visible: true, ayuda: "Procedimiento de retorno seguro ante contingencias." },
   { id: "punto_no_retorno", etiqueta: "Punto de no retorno (Forward-Fix Boundary)", tipo: "texto", obligatorio: "si", etapa: "planificacion", visible: true, ayuda: "Hito temporal tras el cual no es viable revertir." },
   { id: "plan_pruebas", etiqueta: "Plan de pruebas y validación post-cambio", tipo: "area_enriquecida", obligatorio: "si", etapa: "planificacion", visible: true, ayuda: "Validaciones y pruebas funcionales de aceptación." },
   { id: "criterios_exito", etiqueta: "Criterios de éxito y aceptación", tipo: "area_enriquecida", obligatorio: "si", etapa: "planificacion", visible: true, ayuda: "Métricas cuantitativas verificables para el comité." },
@@ -87,7 +87,7 @@ export const PestanaVistaTicket: React.FC<PestanaVistaTicketProps> = ({
   const camposFiltradosPorTipo = camposTicket.filter((c) => {
     if (tipoCambio === "EMERGENCIA") {
       // En emergencia solo aplican planes inmediatos y PIR post-mortem
-      return ["plan_implementacion", "plan_rollback", "causa_raiz_tecnica", "tiempo_downtime_real", "incidente_colateral", "lecciones_aprendidas"].includes(c.id);
+      return ["plan_implementacion", "plan_reversion", "causa_raiz_tecnica", "tiempo_downtime_real", "incidente_colateral", "lecciones_aprendidas"].includes(c.id);
     }
     if (tipoCambio === "ESTANDAR") {
       // En estándar el procedimiento ya está homologado; solo aplican criterios de ejecución
@@ -195,7 +195,7 @@ export const PestanaVistaTicket: React.FC<PestanaVistaTicketProps> = ({
 
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {camposFiltradosPorTipo.map((campo) => {
-              const tieneFormatoEntrega = campo.id === "plan_implementacion" || campo.id === "plan_rollback";
+              const tieneFormatoEntrega = campo.id === "plan_implementacion" || campo.id === "plan_reversion";
               return (
                 <div
                   key={campo.id}

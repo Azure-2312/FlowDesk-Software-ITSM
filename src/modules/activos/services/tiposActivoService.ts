@@ -1,10 +1,8 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 export async function listarTiposActivo() {
-  return query(
-    "SELECT * FROM tipo_activo_catalogo WHERE estado_registro = true ORDER BY clase ASC, nombre ASC"
-  );
+  return llamarFuncion("fn_tipo_activo_catalogo_listar");
 }
 
 export async function crearTipoActivo(sesion: any, body: any) {
@@ -16,18 +14,13 @@ export async function crearTipoActivo(sesion: any, body: any) {
 
   let row;
   try {
-    row = await queryRow(
-      `INSERT INTO tipo_activo_catalogo (codigo, nombre, clase, atributos, usuario_modificacion, fecha_modificacion)
-       VALUES ($1, $2, $3, $4, $5, now())
-       RETURNING *`,
-      [
+    row = await llamarProcedimientoFila("sp_tipo_activo_catalogo_crear", [
         codigo.trim().toUpperCase(),
         nombre.trim(),
         clase.trim().toUpperCase(),
         JSON.stringify(atributos || []),
         sesion.id_usuario,
-      ]
-    );
+      ], 8);
   } catch (error: any) {
     if (error?.code === "23505") {
       throw new ErrorDominio("Ya existe un tipo de activo con ese código.");

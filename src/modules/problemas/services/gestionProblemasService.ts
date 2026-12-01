@@ -1,24 +1,5 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
-import { sqlMayorActivo } from "@/shared/lib/incidente-mayor";
-
-/**
- * Servicio de dominio de Gestión de Problemas (ITIL v4 / ISO 20000).
- * Cubre panel operativo, asignación de responsables, identificación proactiva (candidatos y recurrentes),
- * análisis de causa raíz, comités de problemas mayores y PIR, RFC derivadas, conocimiento
- * derivado, objetivos de tiempo OLA y reportes gerenciales.
- */
-
-const ESTADO_CASE = `CASE p.id_estado
-  WHEN 1 THEN 'Registrado'
-  WHEN 2 THEN 'En investigación'
-  WHEN 3 THEN 'Causa raíz identificada'
-  WHEN 4 THEN 'Error conocido (KEDB)'
-  WHEN 5 THEN 'Resuelto'
-  WHEN 6 THEN 'Cerrado'
-  ELSE 'Desconocido' END`;
-
-const NOMBRE_USUARIO = `TRIM(CONCAT_WS(' ', u.nombres, u.apellido_paterno, u.apellido_materno))`;
 
 function numOrNull(valor: unknown): number | null {
   if (valor === null || valor === undefined || valor === "") return null;
@@ -39,25 +20,7 @@ interface IncidenteAgrupable {
 }
 
 async function cargarIncidentes(dias: number, soloSinProblema = false): Promise<IncidenteAgrupable[]> {
-  return query<IncidenteAgrupable>(
-    `SELECT t.id_ticket, t.codigo_ticket, t.titulo,
-            sc.nombre AS servicio,
-            cat.nombre AS categoria,
-            ci.codigo_ci AS ci,
-            t.categoria_resolucion AS resolucion,
-            t.fecha_creacion AS fecha,
-            pt.nivel AS prioridad_nivel
-     FROM ticket t
-     JOIN tipo_ticket tt ON tt.id_tipo_ticket = t.id_tipo_ticket AND tt.codigo = 'INCIDENTE'
-     LEFT JOIN servicio_catalogo sc ON sc.id_servicio = t.id_servicio
-     LEFT JOIN categoria_ticket cat ON cat.id_categoria = t.id_categoria
-     LEFT JOIN elemento_configuracion ci ON ci.id_ci = t.id_ci
-     LEFT JOIN prioridad_ticket pt ON pt.id_prioridad = t.id_prioridad
-     WHERE t.estado_registro = true
-       AND t.fecha_creacion >= now() - ($1 || ' days')::interval
-       ${soloSinProblema ? "AND NOT EXISTS (SELECT 1 FROM problema_incidente pi WHERE pi.id_ticket = t.id_ticket)" : ""}`,
-    [dias]
-  );
+  return llamarFuncion<IncidenteAgrupable>("fn_ticket_listar_incidentes_cargar", [dias, soloSinProblema]);
 }
 
 function valorDimension(inc: IncidenteAgrupable, dimension: string): string {
@@ -90,12 +53,7 @@ function agruparPor(incidentes: IncidenteAgrupable[], dimension: string) {
 }
 
 async function detectarCandidatos() {
-  const reglas = await query<any>(
-    `SELECT id_regla, nombre, agrupar_por, umbral_incidentes, ventana_horas, prioridad_minima
-     FROM problema_regla_umbral
-     WHERE activa = true
-     ORDER BY orden ASC, id_regla ASC`
-  );
+  const reglas = await llamarFuncion<any>("fn_problema_regla_umbral_listar_detectar_candidatos");
   const maxDias = reglas.reduce(
     (m, r) => Math.max(m, Math.ceil((r.ventana_horas ?? 720) / 24)),
     30
@@ -139,61 +97,15 @@ async function detectarCandidatos() {
 /* ------------------------------------------------------------------ Panel */
 
 export async function obtenerPanelProblemas() {
-  const kpis = await queryRow<any>(
-    `SELECT
-        COUNT(*) FILTER (WHERE p.id_estado NOT IN (5,6))::int AS abiertos,
-        COUNT(*) FILTER (WHERE p.id_estado NOT IN (5,6) AND p.id_usuario_asignado IS NULL)::int AS sin_asignar,
-        COUNT(*) FILTER (WHERE p.id_estado NOT IN (5,6) AND o.resolucion_total_horas IS NOT NULL
-          AND p.fecha_creacion + (o.resolucion_total_horas || ' hours')::interval < now())::int AS vencidos,
-        COUNT(*) FILTER (WHERE p.id_estado NOT IN (5,6) AND o.resolucion_total_horas IS NOT NULL
-          AND p.fecha_creacion + (o.resolucion_total_horas || ' hours')::interval >= now()
-          AND p.fecha_creacion + (o.resolucion_total_horas || ' hours')::interval < now() + interval '24 hours')::int AS por_vencer,
-        COUNT(*) FILTER (WHERE p.es_error_conocido = true)::int AS kedb_marcados
-     FROM problema p
-     LEFT JOIN problema_objetivo_tiempo o ON o.id_prioridad = p.id_prioridad
-     WHERE p.estado_registro = true`
-  );
+  const kpis = await llamarFuncionFila<any>("fn_problema_obtener_panel_problemas");
 
-  const mayores = await queryRow<any>(
-    `SELECT COUNT(*)::int AS activos
-     FROM incidente_mayor im
-     WHERE im.estado_registro = true AND ${sqlMayorActivo("im")}`
-  );
+  const mayores = await llamarFuncionFila<any>("fn_incidente_mayor_contar");
 
-  const kedb = await query<any>(
-    `SELECT e.id_error_conocido, e.codigo_kedb, e.titulo, e.fecha_publicacion, p.codigo_problema
-     FROM error_conocido e
-     LEFT JOIN problema p ON p.id_problema = e.id_problema
-     WHERE e.estado_registro = true
-     ORDER BY e.fecha_publicacion DESC NULLS LAST, e.id_error_conocido DESC
-     LIMIT 8`
-  );
+  const kedb = await llamarFuncion<any>("fn_error_conocido_listar_panel_problemas");
 
-  const proximos = await query<any>(
-    `SELECT p.id_problema, p.codigo_problema, p.titulo,
-            ${ESTADO_CASE} AS estado_nombre,
-            pr.nombre AS prioridad_nombre,
-            ${NOMBRE_USUARIO} AS asignado,
-            (p.fecha_creacion + (o.resolucion_total_horas || ' hours')::interval) AS fecha_objetivo,
-            ROUND(EXTRACT(EPOCH FROM ((p.fecha_creacion + (o.resolucion_total_horas || ' hours')::interval) - now()))/3600)::int AS horas_restantes
-     FROM problema p
-     LEFT JOIN problema_objetivo_tiempo o ON o.id_prioridad = p.id_prioridad
-     LEFT JOIN prioridad_ticket pr ON pr.id_prioridad = p.id_prioridad
-     LEFT JOIN usuario u ON u.id_usuario = p.id_usuario_asignado
-     WHERE p.estado_registro = true AND p.id_estado NOT IN (5,6) AND o.resolucion_total_horas IS NOT NULL
-     ORDER BY fecha_objetivo ASC
-     LIMIT 10`
-  );
+  const proximos = await llamarFuncion<any>("fn_problema_panel_por_vencer");
 
-  const sinAsignar = await query<any>(
-    `SELECT p.id_problema, p.codigo_problema, p.titulo, pr.nombre AS prioridad_nombre,
-            ${ESTADO_CASE} AS estado_nombre, p.fecha_creacion
-     FROM problema p
-     LEFT JOIN prioridad_ticket pr ON pr.id_prioridad = p.id_prioridad
-     WHERE p.estado_registro = true AND p.id_estado NOT IN (5,6) AND p.id_usuario_asignado IS NULL
-     ORDER BY p.fecha_creacion ASC
-     LIMIT 10`
-  );
+  const sinAsignar = await llamarFuncion<any>("fn_problema_panel_sin_asignar");
 
   const candidatos = await detectarCandidatos();
 
@@ -213,33 +125,10 @@ export async function obtenerPanelProblemas() {
 /* -------------------------------------------------------------- Asignación */
 
 export async function listarAsignacion() {
-  const problemas = await query<any>(
-    `SELECT p.id_problema, p.codigo_problema, p.titulo,
-            ${ESTADO_CASE} AS estado_nombre,
-            pr.nombre AS prioridad_nombre,
-            p.id_usuario_asignado, ${NOMBRE_USUARIO} AS asignado,
-            p.id_departamento, d.nombre AS departamento,
-            p.id_prioridad, p.fecha_creacion
-     FROM problema p
-     LEFT JOIN prioridad_ticket pr ON pr.id_prioridad = p.id_prioridad
-     LEFT JOIN usuario u ON u.id_usuario = p.id_usuario_asignado
-     LEFT JOIN departamento_ti d ON d.id_departamento = p.id_departamento
-     WHERE p.estado_registro = true AND p.id_estado NOT IN (5,6)
-     ORDER BY p.fecha_creacion ASC
-     LIMIT 200`
-  );
-  const tecnicos = await query<any>(
-    `SELECT u.id_usuario, ${NOMBRE_USUARIO} AS nombre
-     FROM usuario u
-     WHERE u.estado_registro = true
-     ORDER BY nombre ASC`
-  );
-  const departamentos = await query<any>(
-    `SELECT id_departamento, nombre FROM departamento_ti WHERE estado_registro = true ORDER BY nombre`
-  );
-  const prioridades = await query<any>(
-    `SELECT id_prioridad, nombre FROM prioridad_ticket WHERE estado_registro = true ORDER BY nivel ASC`
-  );
+  const problemas = await llamarFuncion<any>("fn_problema_listar_asignacion");
+  const tecnicos = await llamarFuncion<any>("fn_usuario_listar_asignacion");
+  const departamentos = await llamarFuncion<any>("fn_departamento_listar_asignaciones");
+  const prioridades = await llamarFuncion<any>("fn_prioridad_ticket_listar_asignacion");
   return { problemas, tecnicos, departamentos, prioridades };
 }
 
@@ -247,40 +136,23 @@ export async function asignarProblema(idUsuario: number, body: any) {
   const idProblema = Number(body?.id_problema);
   if (!idProblema) throw new ErrorDominio("Debe indicar el problema.");
 
-  await query(
-    `UPDATE problema
-     SET id_usuario_asignado = $1,
-         id_departamento = $2,
-         id_prioridad = COALESCE($3, id_prioridad),
-         usuario_modificacion = $4,
-         fecha_modificacion = now()
-     WHERE id_problema = $5`,
-    [
+  await llamarProcedimiento("sp_problema_actualizar_problema_asignar", [
       numOrNull(body?.id_usuario_asignado),
       numOrNull(body?.id_departamento),
       numOrNull(body?.id_prioridad),
       idUsuario,
       idProblema,
-    ]
-  );
+    ]);
   return { ok: true };
 }
 
 /* ------------------------------------------- Identificación proactiva (HAM) */
 
 export async function listarCandidatos() {
-  const reglas = await query<any>(
-    `SELECT id_regla, nombre, agrupar_por, umbral_incidentes, ventana_horas, activa
-     FROM problema_regla_umbral ORDER BY orden ASC, id_regla ASC`
-  );
+  const reglas = await llamarFuncion<any>("fn_problema_regla_umbral_listar_candidatos");
   const candidatos = await detectarCandidatos();
-  const problemasExistentes = await query<any>(
-    `SELECT id_problema, codigo_problema, titulo FROM problema
-     WHERE estado_registro = true ORDER BY id_problema DESC LIMIT 50`
-  );
-  const prioridades = await query<any>(
-    `SELECT id_prioridad, nombre FROM prioridad_ticket WHERE estado_registro = true ORDER BY nivel ASC`
-  );
+  const problemasExistentes = await llamarFuncion<any>("fn_problema_listar_candidatos");
+  const prioridades = await llamarFuncion<any>("fn_prioridad_ticket_listar_asignacion");
   return { reglas, candidatos, problemas_existentes: problemasExistentes, prioridades };
 }
 
@@ -291,14 +163,7 @@ export async function convertirCandidato(idUsuario: number, body: any) {
     ? body.ids_tickets.map((x: unknown) => Number(x)).filter((n: number) => Number.isFinite(n) && n > 0)
     : [];
 
-  const nuevo = await queryRow<any>(
-    `INSERT INTO problema (codigo_problema, titulo, descripcion, id_impacto, id_urgencia, id_prioridad, id_estado, usuario_creacion)
-     VALUES (
-       'PRB-' || to_char(now(),'YYYY') || '-' || lpad((COALESCE((SELECT MAX(id_problema) FROM problema),0)+1)::text, 4, '0'),
-       $1, $2, $3, $4, $5, 1, $6
-     )
-     RETURNING id_problema, codigo_problema`,
-    [
+  const nuevo = await llamarProcedimientoFila<any>("sp_problema_crear_convertir_candidato", [
       titulo,
       String(body?.descripcion ?? "").trim() ||
         `Candidato detectado por recurrencia de ${ids.length} incidente(s).`,
@@ -306,15 +171,11 @@ export async function convertirCandidato(idUsuario: number, body: any) {
       numOrNull(body?.id_urgencia),
       numOrNull(body?.id_prioridad),
       idUsuario,
-    ]
-  );
+    ], 2);
 
   for (const idTicket of ids) {
-    await query(`UPDATE ticket_incidente SET id_problema = $1 WHERE id_ticket = $2`, [nuevo.id_problema, idTicket]);
-    await query(
-      `INSERT INTO problema_incidente (id_problema, id_ticket) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-      [nuevo.id_problema, idTicket]
-    );
+    await llamarProcedimiento("sp_ticket_incidente_actualizar", [nuevo.id_problema, idTicket]);
+    await llamarProcedimiento("sp_problema_incidente_crear", [nuevo.id_problema, idTicket]);
   }
   return { ok: true, id_problema: nuevo.id_problema, codigo_problema: nuevo.codigo_problema };
 }
@@ -329,25 +190,10 @@ export async function listarRecurrentes(dimension = "servicio") {
 /* ------------------------------------------------- Análisis de causa raíz */
 
 export async function listarAnalisis(idProblema?: number | null) {
-  const problemas = await query<any>(
-    `SELECT p.id_problema, p.codigo_problema, p.titulo,
-            ${ESTADO_CASE} AS estado_nombre,
-            p.causa_raiz, p.metodo_analisis, p.es_error_conocido
-     FROM problema p
-     WHERE p.estado_registro = true
-     ORDER BY p.id_problema DESC
-     LIMIT 100`
-  );
+  const problemas = await llamarFuncion<any>("fn_problema_listar_analisis");
   let analisis: any[] = [];
   if (idProblema) {
-    analisis = await query<any>(
-      `SELECT a.*, ${NOMBRE_USUARIO} AS autor
-       FROM problema_analisis a
-       LEFT JOIN usuario u ON u.id_usuario = a.id_usuario
-       WHERE a.id_problema = $1 AND a.estado_registro = true
-       ORDER BY a.fecha_creacion DESC`,
-      [idProblema]
-    );
+    analisis = await llamarFuncion<any>("fn_problema_analisis_listar", [idProblema]);
   }
   return { problemas, analisis };
 }
@@ -358,11 +204,7 @@ export async function guardarAnalisis(idUsuario: number, body: any) {
   const metodo = String(body?.metodo ?? "5_WHYS");
   const conclusion = body?.conclusion ? String(body.conclusion).trim() : null;
 
-  const fila = await queryRow<any>(
-    `INSERT INTO problema_analisis (id_problema, metodo, cinco_porques, ishikawa, linea_tiempo, conclusion, id_usuario)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
-     RETURNING id_analisis`,
-    [
+  const fila = await llamarProcedimientoFila<any>("sp_problema_analisis_crear", [
       idProblema,
       metodo,
       body?.cinco_porques ?? null,
@@ -370,19 +212,9 @@ export async function guardarAnalisis(idUsuario: number, body: any) {
       body?.linea_tiempo ?? null,
       conclusion,
       idUsuario,
-    ]
-  );
+    ], 1);
 
-  await query(
-    `UPDATE problema
-     SET metodo_analisis = $1,
-         causa_raiz = COALESCE($2, causa_raiz),
-         es_error_conocido = COALESCE($3, es_error_conocido),
-         usuario_modificacion = $4,
-         fecha_modificacion = now()
-     WHERE id_problema = $5`,
-    [metodo, conclusion, body?.es_error_conocido ?? null, idUsuario, idProblema]
-  );
+  await llamarProcedimiento("sp_problema_actualizar_analisis_guardar", [metodo, conclusion, body?.es_error_conocido ?? null, idUsuario, idProblema]);
 
   return { ok: true, id_analisis: fila.id_analisis };
 }
@@ -390,25 +222,8 @@ export async function guardarAnalisis(idUsuario: number, body: any) {
 /* ------------------------------------------------ Cambios derivados (RFC) */
 
 export async function listarCambiosDerivados() {
-  const cambios = await query<any>(
-    `SELECT c.id_cambio, c.codigo_cambio, c.titulo, c.tipo_cambio, c.id_estado, c.fecha_creacion,
-            p.codigo_problema, p.titulo AS problema_titulo
-     FROM cambio c
-     LEFT JOIN problema p ON p.id_problema = c.id_problema_origen
-     WHERE c.estado_registro = true AND c.id_problema_origen IS NOT NULL
-     ORDER BY c.fecha_creacion DESC
-     LIMIT 100`
-  );
-  const problemas = await query<any>(
-    `SELECT p.id_problema, p.codigo_problema, p.titulo, ${ESTADO_CASE} AS estado_nombre
-     FROM problema p
-     WHERE p.estado_registro = true AND p.id_estado NOT IN (5,6)
-       AND NOT EXISTS (
-         SELECT 1 FROM cambio c WHERE c.id_problema_origen = p.id_problema AND c.estado_registro = true
-       )
-     ORDER BY p.fecha_creacion DESC
-     LIMIT 50`
-  );
+  const cambios = await llamarFuncion<any>("fn_cambio_listar_cambios_derivados");
+  const problemas = await llamarFuncion<any>("fn_problema_listar_cambios_derivados");
   return { cambios, problemas };
 }
 
@@ -421,53 +236,26 @@ export async function crearCambioDesdeProblema(idUsuario: number, body: any) {
   const ventanaInicio = body?.ventana_inicio ? new Date(body.ventana_inicio) : new Date();
   const ventanaFin = body?.ventana_fin ? new Date(body.ventana_fin) : new Date(Date.now() + 7 * 86400000);
 
-  const fila = await queryRow<any>(
-    `INSERT INTO cambio (codigo_cambio, titulo, descripcion, tipo_cambio, justificacion, plan_implementacion, plan_rollback, ventana_inicio, ventana_fin, id_problema_origen, id_estado, id_usuario_solicitante)
-     VALUES (
-       'RFC-' || to_char(now(),'YYYY') || '-' || lpad((COALESCE((SELECT MAX(id_cambio) FROM cambio),0)+1)::text, 4, '0'),
-       $1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10
-     )
-     RETURNING id_cambio, codigo_cambio`,
-    [
+  const fila = await llamarProcedimientoFila<any>("sp_cambio_crear_cambio_desde_problema_crear", [
       titulo,
       body?.descripcion ? String(body.descripcion).trim() : null,
       body?.tipo_cambio ?? "NORMAL",
       body?.justificacion ? String(body.justificacion).trim() : null,
       body?.plan_implementacion ? String(body.plan_implementacion).trim() : "Por definir",
-      body?.plan_rollback ? String(body.plan_rollback).trim() : "Por definir",
+      body?.plan_reversion ? String(body.plan_reversion).trim() : "Por definir",
       ventanaInicio,
       ventanaFin,
       idProblema,
       idUsuario,
-    ]
-  );
+    ], 2);
   return { ok: true, id_cambio: fila.id_cambio, codigo_cambio: fila.codigo_cambio };
 }
 
 /* ------------------------------------------------- Conocimiento derivado */
 
 export async function listarConocimiento() {
-  const articulos = await query<any>(
-    `SELECT a.id_articulo, a.codigo_articulo, a.titulo, a.estado_editorial, a.fecha_creacion,
-            p.codigo_problema, p.titulo AS problema_titulo
-     FROM articulo_conocimiento a
-     LEFT JOIN problema p ON p.id_problema = a.id_problema_origen
-     WHERE a.estado_registro = true AND a.id_problema_origen IS NOT NULL
-     ORDER BY a.fecha_creacion DESC
-     LIMIT 100`
-  );
-  const pendientes = await query<any>(
-    `SELECT p.id_problema, p.codigo_problema, p.titulo,
-            ${ESTADO_CASE} AS estado_nombre, p.es_error_conocido
-     FROM problema p
-     WHERE p.estado_registro = true AND p.id_estado IN (4,5,6)
-       AND NOT EXISTS (
-         SELECT 1 FROM articulo_conocimiento a
-         WHERE a.id_problema_origen = p.id_problema AND a.estado_registro = true
-       )
-     ORDER BY p.fecha_modificacion DESC NULLS LAST
-     LIMIT 50`
-  );
+  const articulos = await llamarFuncion<any>("fn_articulo_conocimiento_listar");
+  const pendientes = await llamarFuncion<any>("fn_problema_listar_conocimiento");
   return { articulos, pendientes };
 }
 
@@ -477,99 +265,48 @@ export async function crearArticuloDesdeProblema(idUsuario: number, body: any) {
   const titulo = String(body?.titulo ?? "").trim();
   if (!titulo) throw new ErrorDominio("El título es obligatorio.");
 
-  const fila = await queryRow<any>(
-    `INSERT INTO articulo_conocimiento (codigo_articulo, titulo, contenido_markdown, id_categoria, id_problema_origen, estado_editorial, id_autor, usuario_creacion)
-     VALUES (
-       'KB-' || to_char(now(),'YYYY') || '-' || lpad((COALESCE((SELECT MAX(id_articulo) FROM articulo_conocimiento),0)+1)::text, 4, '0'),
-       $1, $2, $3, $4, 'BORRADOR', $5, $5
-     )
-     RETURNING id_articulo, codigo_articulo`,
-    [
+  const fila = await llamarProcedimientoFila<any>("sp_articulo_conocimiento_crear", [
       titulo,
       body?.contenido_markdown ? String(body.contenido_markdown) : null,
       numOrNull(body?.id_categoria),
       idProblema,
       idUsuario,
-    ]
-  );
+    ], 2);
   return { ok: true, id_articulo: fila.id_articulo, codigo_articulo: fila.codigo_articulo };
 }
 
 /* -------------------------------------------------- Objetivos de tiempo */
 
 export async function listarObjetivos() {
-  const objetivos = await query<any>(
-    `SELECT o.id_objetivo, o.id_prioridad, pr.nombre AS prioridad_nombre, pr.color, pr.nivel,
-            o.primera_respuesta_horas, o.diagnostico_horas, o.resolucion_total_horas,
-            o.descripcion_operativa, o.umbrales_alerta
-     FROM problema_objetivo_tiempo o
-     LEFT JOIN prioridad_ticket pr ON pr.id_prioridad = o.id_prioridad
-     ORDER BY pr.nivel ASC NULLS LAST, o.id_objetivo ASC`
-  );
-  const prioridades = await query<any>(
-    `SELECT id_prioridad, nombre, nivel FROM prioridad_ticket WHERE estado_registro = true ORDER BY nivel ASC`
-  );
+  const objetivos = await llamarFuncion<any>("fn_problema_objetivo_tiempo_listar");
+  const prioridades = await llamarFuncion<any>("fn_prioridad_ticket_listar_objetivos");
   return { objetivos, prioridades };
 }
 
 export async function actualizarObjetivo(_idUsuario: number, body: any) {
   const id = Number(body?.id_objetivo);
   if (!id) throw new ErrorDominio("Debe indicar el objetivo.");
-  await query(
-    `UPDATE problema_objetivo_tiempo
-     SET primera_respuesta_horas = $1,
-         diagnostico_horas = $2,
-         resolucion_total_horas = $3,
-         descripcion_operativa = $4,
-         umbrales_alerta = $5,
-         fecha_modificacion = now()
-     WHERE id_objetivo = $6`,
-    [
+  await llamarProcedimiento("sp_problema_objetivo_tiempo_actualizar", [
       numOrNull(body?.primera_respuesta_horas),
       numOrNull(body?.diagnostico_horas),
       numOrNull(body?.resolucion_total_horas),
       body?.descripcion_operativa ?? null,
       body?.umbrales_alerta ?? null,
       id,
-    ]
-  );
+    ]);
   return { ok: true };
 }
 
 /* -------------------------------------------------------------- Reportes */
 
 export async function obtenerReportesProblemas() {
-  const resumen = await queryRow<any>(
-    `SELECT
-        COUNT(*)::int AS total,
-        COUNT(*) FILTER (WHERE p.id_estado NOT IN (5,6))::int AS abiertos,
-        COUNT(*) FILTER (WHERE p.id_estado IN (5,6))::int AS cerrados,
-        COUNT(*) FILTER (WHERE p.es_error_conocido = true)::int AS kedb,
-        COUNT(*) FILTER (WHERE p.causa_raiz IS NOT NULL AND p.causa_raiz <> '')::int AS con_causa_raiz,
-        ROUND(AVG(EXTRACT(EPOCH FROM (p.fecha_modificacion - p.fecha_creacion))/86400) FILTER (WHERE p.id_estado IN (5,6))::numeric, 2) AS dias_cierre_promedio
-     FROM problema p
-     WHERE p.estado_registro = true`
-  );
+  const resumen = await llamarFuncionFila<any>("fn_problema_obtener_reportes_problemas");
 
-  const porEstado = await query<any>(
-    `SELECT ${ESTADO_CASE} AS estado, COUNT(*)::int AS total
-     FROM problema p WHERE p.estado_registro = true
-     GROUP BY 1 ORDER BY 2 DESC`
-  );
+  const porEstado = await llamarFuncion<any>("fn_problema_reporte_estados");
 
-  const porPrioridad = await query<any>(
-    `SELECT COALESCE(pr.nombre,'Sin prioridad') AS prioridad, COUNT(*)::int AS total
-     FROM problema p
-     LEFT JOIN prioridad_ticket pr ON pr.id_prioridad = p.id_prioridad
-     WHERE p.estado_registro = true
-     GROUP BY 1 ORDER BY 2 DESC`
-  );
+  const porPrioridad = await llamarFuncion<any>("fn_problema_reporte_prioridades");
 
-  const mayores = await queryRow<any>(
-    `SELECT COUNT(*)::int AS total,
-            COUNT(*) FILTER (WHERE ${sqlMayorActivo("im")})::int AS activos
-     FROM incidente_mayor im WHERE im.estado_registro = true`
-  );
+  const mayores = await llamarFuncionFila<any>("fn_incidente_mayor_obtener");
 
   const recurrentes = (await listarRecurrentes("servicio")).grupos.slice(0, 8);
 

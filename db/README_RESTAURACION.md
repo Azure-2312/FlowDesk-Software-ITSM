@@ -1,7 +1,7 @@
 # 🛡️ Guía de Restauración y Disaster Recovery — FlowDesk BD
 
 Esta carpeta contiene la arquitectura consolidada de la base de datos de **FlowDesk ITSM v2.0**.
-Si Supabase presenta caídas, se cambia de instancia en la nube o se desea desplegar el sistema en un PostgreSQL local o en Docker, se deben ejecutar estos archivos en orden secuencial (`01` a `22`).
+Si Supabase presenta caídas, se cambia de instancia en la nube o se desea desplegar el sistema en un PostgreSQL local o en Docker, se deben ejecutar estos archivos en orden secuencial (`01` a `23`).
 
 ---
 
@@ -31,7 +31,8 @@ Si Supabase presenta caídas, se cambia de instancia en la nube o se desea despl
 | **`20_rutinas_seguridad_usuarios.sql`** | Inicio de sesión, usuarios, perfiles, menú, notificaciones, organización y auditoría sin SQL en el código | 68 funciones `fn_` y 34 procedimientos `sp_`; `log_auditoria_sistema` pasa a `auditoria_sistema` y `log_acceso` a `registro_acceso`. Requiere `17` y `18`. Idempotente. |
 | **`21_rutinas_operacion_plataforma.sql`** | Paneles, configuración, auditoría, menú y salud del sistema sin SQL en el código | 25 funciones `fn_` y 11 procedimientos `sp_`. Requiere `20`. Idempotente. |
 | **`22_rutinas_facturacion_incidentes_reportes.sql`** | Facturación, proveedores, incidentes mayores y reportes sin SQL en el código | 38 funciones `fn_` y 13 procedimientos `sp_`. Renombra `hash_sha256` a `huella_sha256`. Requiere `21`. Idempotente. |
-| **`EJECUTAR_EN_SUPABASE.sql`** | Lo pendiente en un solo script | Contiene `22`, en una transacción. Solo para una base existente; en una base nueva se ejecutan `01` a `22`. |
+| **`23_rutinas_cmdb_activos_cambios_problemas.sql`** | CMDB, activos, cambios y problemas sin SQL en el código | 339 funciones `fn_` y 185 procedimientos `sp_`. Renombra a español las columnas que quedaban en inglés. Requiere `22`. Idempotente. |
+| **`EJECUTAR_EN_SUPABASE.sql`** | Lo pendiente en un solo script | Contiene `23`, en una transacción. Solo para una base existente; en una base nueva se ejecutan `01` a `23`. |
 | **`archive/migrations_historicas.zip`** | Respaldo histórico | Las 67 migraciones incrementales previas comprimidas para trazabilidad |
 
 ---
@@ -45,7 +46,7 @@ Si Supabase presenta caídas, se cambia de instancia en la nube o se desea despl
    1. Pega y corre el contenido de **`db/01_schema_completo.sql`** *(Crea las 129 tablas y relaciones)*.
    2. Pega y corre el contenido de **`db/02_stored_procedures.sql`** *(Crea los procedimientos almacenados y triggers)*.
    3. Pega y corre el contenido de **`db/03_seed_data.sql`** *(Inserta los catálogos, roles, menús y usuarios)*.
-   4. Corre en orden los complementos **`04`** a **`22`** (todos son idempotentes).
+   4. Corre en orden los complementos **`04`** a **`23`** (todos son idempotentes).
 4. En el archivo `.env.local` de FlowDesk, actualiza la variable `DATABASE_URL` con la nueva cadena de conexión.
 5. Comprueba el resultado con la verificación del final de esta guía.
 
@@ -80,6 +81,7 @@ Si Supabase presenta caídas, se cambia de instancia en la nube o se desea despl
    psql -U postgres -h localhost -d flowdesk -f db/20_rutinas_seguridad_usuarios.sql
    psql -U postgres -h localhost -d flowdesk -f db/21_rutinas_operacion_plataforma.sql
    psql -U postgres -h localhost -d flowdesk -f db/22_rutinas_facturacion_incidentes_reportes.sql
+   psql -U postgres -h localhost -d flowdesk -f db/23_rutinas_cmdb_activos_cambios_problemas.sql
    ```
 3. En `.env.local`, configurar:
    ```env

@@ -19,18 +19,18 @@ interface Props {
   cierreAutorizado: boolean;
   ultimaDevolucion: string | null;
   causaRaiz: string | null;
-  workaround: string | null;
+  solucion_temporal: string | null;
   solucionDefinitiva: string | null;
   onActualizado: () => void;
 }
 
-type Paso = { destino: number; etiqueta: string; campo?: "causa_raiz" | "workaround" | "solucion_definitiva"; ayuda?: string };
+type Paso = { destino: number; etiqueta: string; campo?: "causa_raiz" | "solucion_temporal" | "solucion_definitiva"; ayuda?: string };
 
 const PASOS: Record<number, Paso[]> = {
   1: [{ destino: 2, etiqueta: "Iniciar investigación" }],
   2: [{ destino: 3, etiqueta: "Registrar causa raíz", campo: "causa_raiz", ayuda: "Causa raíz identificada" }],
   3: [
-    { destino: 4, etiqueta: "Publicar como error conocido", campo: "workaround", ayuda: "Workaround para la KEDB" },
+    { destino: 4, etiqueta: "Publicar como error conocido", campo: "solucion_temporal", ayuda: "Workaround para la KEDB" },
     { destino: 5, etiqueta: "Marcar como resuelto", campo: "solucion_definitiva", ayuda: "Solución definitiva aplicada" },
   ],
   4: [{ destino: 5, etiqueta: "Marcar como resuelto", campo: "solucion_definitiva", ayuda: "Solución definitiva aplicada" }],
@@ -58,7 +58,7 @@ export default function GestionEstadoProblema(props: Props) {
     setPaso(p);
     setError(null);
     setOk(null);
-    const previo = p.campo === "causa_raiz" ? props.causaRaiz : p.campo === "workaround" ? props.workaround : p.campo === "solucion_definitiva" ? props.solucionDefinitiva : "";
+    const previo = p.campo === "causa_raiz" ? props.causaRaiz : p.campo === "solucion_temporal" ? props.solucion_temporal : p.campo === "solucion_definitiva" ? props.solucionDefinitiva : "";
     setTexto(previo ?? "");
   }
 
@@ -68,7 +68,7 @@ export default function GestionEstadoProblema(props: Props) {
     setOk(null);
     const cuerpo: Record<string, unknown> = { id_estado: destino };
     if (campo) cuerpo[campo] = texto.trim();
-    if (campo === "workaround") {
+    if (campo === "solucion_temporal") {
       cuerpo.es_error_conocido = true;
       cuerpo.publicar_en_kedb = true;
     }

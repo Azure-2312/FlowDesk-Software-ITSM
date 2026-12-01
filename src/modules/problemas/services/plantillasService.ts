@@ -1,25 +1,14 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 export async function listarPlantillas(id?: string | null) {
   if (id) {
-    const plantilla = await queryRow<any>(
-      `SELECT p.*, c.nombre as categoria_nombre
-       FROM plantilla_problema p
-       LEFT JOIN problema_categoria c ON c.id_categoria = p.id_categoria
-       WHERE p.id_plantilla = $1`,
-      [id]
-    );
+    const plantilla = await llamarFuncionFila<any>("fn_plantilla_problema_obtener_plantillas", [id]);
     if (!plantilla) throw new ErrorDominio("Plantilla no encontrada", 404);
     return { ok: true, plantilla };
   }
 
-  const plantillas = await query<any>(
-    `SELECT p.*, c.nombre as categoria_nombre
-     FROM plantilla_problema p
-     LEFT JOIN problema_categoria c ON c.id_categoria = p.id_categoria
-     ORDER BY p.nombre ASC`
-  );
+  const plantillas = await llamarFuncion<any>("fn_plantilla_problema_listar");
 
   return { ok: true, plantillas };
 }
@@ -40,22 +29,12 @@ export async function crearPlantilla(body: any, idUsuario: number) {
     throw new ErrorDominio("El nombre de la plantilla es obligatorio (entre 5 y 100 caracteres)");
   }
 
-  const existente = await queryRow<{ id_plantilla: number }>(
-    "SELECT id_plantilla FROM plantilla_problema WHERE LOWER(nombre) = LOWER($1)",
-    [nombre.trim()]
-  );
+  const existente = await llamarFuncionFila<{ id_plantilla: number }>("fn_plantilla_problema_obtener_plantilla_crear", [nombre.trim()]);
   if (existente) {
     throw new ErrorDominio("Ya existe una plantilla con este nombre");
   }
 
-  const res = await queryRow<any>(
-    `INSERT INTO plantilla_problema (
-      nombre, descripcion, activa, id_categoria, perfiles_visibles,
-      valores_prellenados, campos_bloqueados, tareas_incluidas,
-      usuario_creacion, fecha_creacion, fecha_modificacion
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
-    RETURNING *`,
-    [
+  const res = await llamarProcedimientoFila<any>("sp_plantilla_problema_crear", [
       nombre.trim(),
       descripcion || null,
       activa,
@@ -65,8 +44,7 @@ export async function crearPlantilla(body: any, idUsuario: number) {
       JSON.stringify(campos_bloqueados),
       JSON.stringify(tareas_incluidas),
       idUsuario,
-    ]
-  );
+    ], 13);
 
   return { ok: true, plantilla: res };
 }
@@ -93,29 +71,13 @@ export async function actualizarPlantilla(body: any) {
   }
 
   if (nombre) {
-    const repetido = await queryRow<{ id_plantilla: number }>(
-      "SELECT id_plantilla FROM plantilla_problema WHERE LOWER(nombre) = LOWER($1) AND id_plantilla != $2",
-      [nombre.trim(), id_plantilla]
-    );
+    const repetido = await llamarFuncionFila<{ id_plantilla: number }>("fn_plantilla_problema_obtener_plantilla_actualizar", [nombre.trim(), id_plantilla]);
     if (repetido) {
       throw new ErrorDominio("Ya existe otra plantilla con este nombre");
     }
   }
 
-  const res = await queryRow<any>(
-    `UPDATE plantilla_problema
-     SET nombre = COALESCE($1, nombre),
-         descripcion = COALESCE($2, descripcion),
-         activa = COALESCE($3, activa),
-         id_categoria = $4,
-         perfiles_visibles = COALESCE($5, perfiles_visibles),
-         valores_prellenados = COALESCE($6, valores_prellenados),
-         campos_bloqueados = COALESCE($7, campos_bloqueados),
-         tareas_incluidas = COALESCE($8, tareas_incluidas),
-         fecha_modificacion = NOW()
-     WHERE id_plantilla = $9
-     RETURNING *`,
-    [
+  const res = await llamarProcedimientoFila<any>("sp_plantilla_problema_actualizar", [
       nombre ? nombre.trim() : null,
       descripcion !== undefined ? descripcion : null,
       activa !== undefined ? activa : null,
@@ -125,17 +87,13 @@ export async function actualizarPlantilla(body: any) {
       campos_bloqueados ? JSON.stringify(campos_bloqueados) : null,
       tareas_incluidas ? JSON.stringify(tareas_incluidas) : null,
       id_plantilla,
-    ]
-  );
+    ], 13);
 
   return { ok: true, plantilla: res };
 }
 
 export async function eliminarPlantilla(id: string) {
-  const plantilla = await queryRow<{ veces_usada: number }>(
-    "SELECT veces_usada FROM plantilla_problema WHERE id_plantilla = $1",
-    [id]
-  );
+  const plantilla = await llamarFuncionFila<{ veces_usada: number }>("fn_plantilla_problema_obtener_plantilla_eliminar", [id]);
 
   if (!plantilla) throw new ErrorDominio("Plantilla no encontrada", 404);
 
@@ -145,7 +103,7 @@ export async function eliminarPlantilla(id: string) {
     );
   }
 
-  await query("DELETE FROM plantilla_problema WHERE id_plantilla = $1", [id]);
+  await llamarProcedimiento("sp_plantilla_problema_eliminar", [id]);
 
   return { ok: true, mensaje: "Plantilla eliminada exitosamente" };
 }

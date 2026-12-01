@@ -9,7 +9,7 @@ export default function VistaCabMiembros() {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [exito, setExito] = useState<string | null>(null);
-  const [snapshot, setSnapshot] = useState<any>({});
+  const [instantanea, setSnapshot] = useState<any>({});
   const [catalogoUsuarios, setCatalogoUsuarios] = useState<any[]>([]);
 
   const cargarDatos = useCallback(async () => {
@@ -20,7 +20,7 @@ export default function VistaCabMiembros() {
       if (!res.ok) throw new Error("Error al obtener la configuración de comités");
       const data = await res.json();
       if (data.catalogo_usuarios) setCatalogoUsuarios(data.catalogo_usuarios);
-      const snap = data.borrador?.snapshot || data.version_publicada?.snapshot || {};
+      const snap = data.borrador?.instantanea || data.version_publicada?.instantanea || {};
       setSnapshot(snap);
     } catch (err: any) {
       setError(err.message || "Error al cargar configuración de comités");
@@ -52,7 +52,7 @@ export default function VistaCabMiembros() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           pestana: "comites",
-          snapshot,
+          instantanea,
           motivo: "Actualización de miembros y quórum de CAB/ECAB",
           impacto_resumen: "Actualización de miembros y reglas de quórum",
         }),
@@ -123,7 +123,7 @@ export default function VistaCabMiembros() {
       )}
 
       <PestanaComites
-        snapshot={snapshot}
+        instantanea={instantanea}
         catalogoUsuarios={catalogoUsuarios}
         onChange={handleChange}
         disabled={guardando}

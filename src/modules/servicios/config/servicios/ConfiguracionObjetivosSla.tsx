@@ -605,7 +605,7 @@ export default function ConfiguracionObjetivosSla({ pestañaInicial = "tiempos",
                             {ola.descripcion_operativa || (
                               ola.prioridad_codigo === "P1" ? "Interrupción total o paralización crítica de servicio." :
                               ola.prioridad_codigo === "P2" ? "Degradación severa recurrente con impacto institucional." :
-                              ola.prioridad_codigo === "P3" ? "Fallas repetitivas con workaround provisional disponible." :
+                              ola.prioridad_codigo === "P3" ? "Fallas repetitivas con solución temporal provisional disponible." :
                               "Anomalías menores o mejoras preventivas de infraestructura."
                             )}
                             {errorFilaOla && (

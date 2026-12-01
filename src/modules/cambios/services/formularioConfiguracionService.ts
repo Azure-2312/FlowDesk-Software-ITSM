@@ -1,4 +1,4 @@
-import { query, queryRow, llamarProcedimiento } from "@/shared/lib/db";
+import { llamarFuncionFila, llamarProcedimiento, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 // Valores de fábrica predeterminados para las pestañas de 1.3.3.1 (Sección 11 ITIL v4)
@@ -8,7 +8,7 @@ export const VALORES_FABRICA_PESTANAS: Record<string, any> = {
     campos_bloqueados: [
       "titulo", "motivo", "descripcion", "servicios", 
       "ci_afectados", "impacto", "urgencia", "fecha_inicio", "fecha_fin", 
-      "plan_implementacion", "plan_rollback", "grupo_implementador_id"
+      "plan_implementacion", "plan_reversion", "grupo_implementador_id"
     ],
     secciones: [
       {
@@ -87,7 +87,7 @@ export const VALORES_FABRICA_PESTANAS: Record<string, any> = {
         orden: 6,
         campos: [
           { codigo: "plan_implementacion", etiqueta: "Plan detallado de implementación paso a paso", tipo: "area_enriquecida", visible: true, obligatorio: "si", bloqueado: true, ancho: "completo", placeholder: "Paso a paso técnico, comandos, validaciones y responsables...", ayuda: "Obligatorio para Normal y Emergencia.", reglas: [] },
-          { codigo: "plan_rollback", etiqueta: "Plan de rollback (Marcha atrás / Reversión)", tipo: "area_enriquecida", visible: true, obligatorio: "si", bloqueado: true, ancho: "completo", placeholder: "Procedimiento de retorno seguro ante fallas...", ayuda: "Obligatorio por gobernanza ITIL/ISO 20000.", reglas: [] },
+          { codigo: "plan_reversion", etiqueta: "Plan de rollback (Marcha atrás / Reversión)", tipo: "area_enriquecida", visible: true, obligatorio: "si", bloqueado: true, ancho: "completo", placeholder: "Procedimiento de retorno seguro ante fallas...", ayuda: "Obligatorio por gobernanza ITIL/ISO 20000.", reglas: [] },
           { codigo: "punto_no_retorno", etiqueta: "Punto de no retorno (Forward-Fix Boundary)", tipo: "texto", visible: true, obligatorio: "si", bloqueado: false, ancho: "completo", placeholder: "Hito temporal o técnico tras el cual el rollback ya no es viable...", ayuda: "Momento exacto en que se descarta rollback y se fuerza hacia adelante.", reglas: [] },
           { codigo: "plan_pruebas", etiqueta: "Plan de pruebas / Validación post-cambio", tipo: "area_enriquecida", visible: true, obligatorio: "si", bloqueado: false, ancho: "completo", placeholder: "Pruebas unitarias, funcionales o de integración planificadas...", reglas: [] },
           { codigo: "criterios_exito", etiqueta: "Criterios de éxito y aceptación", tipo: "area_enriquecida", visible: true, obligatorio: "si", bloqueado: false, ancho: "completo", ayuda: "Métricas cuantitativas y condiciones verificables para declarar el cambio Exitoso.", reglas: [] },
@@ -355,12 +355,7 @@ export async function obtenerConfiguracionFormulario(idUsuario: number, pantalla
   const recurso = `cambios:${pantalla}:${pestana}`;
 
   // 1. Verificar bloqueo concurrente
-  const bloqueoRow = await queryRow<{ id_usuario: number; nombres: string; fecha_bloqueo: string }>(`
-    SELECT b.id_usuario, CONCAT(u.nombres, ' ', u.apellido_paterno) as nombres, b.fecha_bloqueo
-    FROM bloqueo_edicion_concurrente b
-    JOIN usuario u ON u.id_usuario = b.id_usuario
-    WHERE b.recurso = $1 AND b.fecha_expiracion > NOW()
-  `, [recurso]);
+  const bloqueoRow = await llamarFuncionFila<{ id_usuario: number; nombres: string; fecha_bloqueo: string }>("fn_edicion_vigente", [recurso]);
 
   let enEdicionPorOtro = false;
   let usuarioBloqueo = null;
@@ -375,41 +370,23 @@ export async function obtenerConfiguracionFormulario(idUsuario: number, pantalla
       };
     } else {
       // Refrescar expiración a 15 minutos
-      await query(`
-        UPDATE bloqueo_edicion_concurrente
-        SET fecha_expiracion = NOW() + INTERVAL '15 minutes'
-        WHERE recurso = $1 AND id_usuario = $2
-      `, [recurso, idUsuario]);
+      await llamarProcedimiento("sp_edicion_renovar", [recurso, idUsuario]);
     }
   }
 
   // 2. Obtener última versión publicada
-  const publicadaRow = await queryRow<any>(`
-    SELECT v.*, CONCAT(u.nombres, ' ', u.apellido_paterno) as autor_nombre
-    FROM configuracion_modulo_versiones v
-    LEFT JOIN usuario u ON u.id_usuario = v.id_usuario_creacion
-    WHERE v.modulo = 'gestion_de_cambios' AND v.pantalla = $1 AND v.pestana = $2 AND v.es_publicada = true
-    ORDER BY v.numero_version DESC
-    LIMIT 1
-  `, [pantalla, pestana]);
+  const publicadaRow = await llamarFuncionFila<any>("fn_version_publicada_con_autor", ["gestion_de_cambios", pantalla, pestana]);
 
   // 3. Obtener borrador activo si existe
-  const borradorRow = await queryRow<any>(`
-    SELECT v.*, CONCAT(u.nombres, ' ', u.apellido_paterno) as autor_nombre
-    FROM configuracion_modulo_versiones v
-    LEFT JOIN usuario u ON u.id_usuario = v.id_usuario_creacion
-    WHERE v.modulo = 'gestion_de_cambios' AND v.pantalla = $1 AND v.pestana = $2 AND v.es_borrador = true
-    ORDER BY v.id_version DESC
-    LIMIT 1
-  `, [pantalla, pestana]);
+  const borradorRow = await llamarFuncionFila<any>("fn_version_borrador_con_autor", ["gestion_de_cambios", pantalla, pestana]);
 
   // Snapshot base de fábrica si no hay publicado o está vacío
   const valoresFabrica = VALORES_FABRICA_PESTANAS[pestana] || {};
-  const datosPublicados = (publicadaRow && publicadaRow.snapshot && Object.keys(publicadaRow.snapshot).length > 0)
-    ? publicadaRow.snapshot
+  const datosPublicados = (publicadaRow && publicadaRow.instantanea && Object.keys(publicadaRow.instantanea).length > 0)
+    ? publicadaRow.instantanea
     : valoresFabrica;
 
-  const datosActivos = borradorRow ? borradorRow.snapshot : datosPublicados;
+  const datosActivos = borradorRow ? borradorRow.instantanea : datosPublicados;
 
   return {
     ok: true,
@@ -434,126 +411,100 @@ export async function obtenerConfiguracionFormulario(idUsuario: number, pantalla
 }
 
 export async function procesarAccionFormulario(idUsuario: number, body: any) {
-  const { pantalla = "1.3.3.1", pestana = "campos", accion, snapshot, motivo = "Guardado de borrador" } = body;
+  const { pantalla = "1.3.3.1", pestana = "campos", accion, instantanea, motivo = "Guardado de borrador" } = body;
   const recurso = `cambios:${pantalla}:${pestana}`;
 
   if (accion === "adquirir_bloqueo") {
-    await query(`
-      INSERT INTO bloqueo_edicion_concurrente (recurso, id_usuario, fecha_bloqueo, fecha_expiracion)
-      VALUES ($1, $2, NOW(), NOW() + INTERVAL '15 minutes')
-      ON CONFLICT (recurso) DO UPDATE SET
-        id_usuario = EXCLUDED.id_usuario,
-        fecha_bloqueo = NOW(),
-        fecha_expiracion = NOW() + INTERVAL '15 minutes'
-    `, [recurso, idUsuario]);
+    await llamarProcedimiento("sp_edicion_tomar", [recurso, idUsuario]);
     return { ok: true, mensaje: "Bloqueo adquirido correctamente." };
   }
 
   if (accion === "liberar_bloqueo") {
-    await query(`
-      DELETE FROM bloqueo_edicion_concurrente
-      WHERE recurso = $1 AND id_usuario = $2
-    `, [recurso, idUsuario]);
+    await llamarProcedimiento("sp_edicion_liberar_propia", [recurso, idUsuario]);
     return { ok: true, mensaje: "Bloqueo liberado." };
   }
 
   if (accion === "restaurar_fabrica") {
     const valoresFabrica = VALORES_FABRICA_PESTANAS[pestana] || {};
-    await query(`
-      DELETE FROM configuracion_modulo_versiones
-      WHERE modulo = 'gestion_de_cambios' AND pantalla = $1 AND pestana = $2 AND es_borrador = true
-    `, [pantalla, pestana]);
+    await llamarProcedimiento("sp_version_descartar_borrador", ["gestion_de_cambios", pantalla, pestana]);
 
-    await query(`
-      INSERT INTO configuracion_modulo_versiones (
-        modulo, pantalla, pestana, numero_version, es_publicada, es_borrador, snapshot, diff, motivo, impacto_resumen, id_usuario_creacion
-      ) VALUES (
-        'gestion_de_cambios', $1, $2, 0, false, true, $3, '{"accion": "restaurar_fabrica"}'::jsonb, 'Restauración a valores de fábrica en borrador', 'Carga de fábrica', $4
-      )
-    `, [pantalla, pestana, JSON.stringify(valoresFabrica), idUsuario]);
+    await llamarProcedimientoFila("sp_version_registrar", [
+      "gestion_de_cambios",
+      pantalla,
+      pestana,
+      0,
+      false,
+      true,
+      JSON.stringify(valoresFabrica),
+      '{"accion": "restaurar_fabrica"}',
+      "Restauración a valores de fábrica en borrador",
+      "Carga de fábrica",
+      idUsuario,
+    ], 3);
 
-    return { ok: true, mensaje: "Valores de fábrica cargados en borrador exitosamente.", snapshot: valoresFabrica };
+    return { ok: true, mensaje: "Valores de fábrica cargados en borrador exitosamente.", instantanea: valoresFabrica };
   }
 
   // Acción por defecto: Guardar borrador
-  await query(`
-    DELETE FROM configuracion_modulo_versiones
-    WHERE modulo = 'gestion_de_cambios' AND pantalla = $1 AND pestana = $2 AND es_borrador = true
-  `, [pantalla, pestana]);
+  await llamarProcedimiento("sp_version_descartar_borrador", ["gestion_de_cambios", pantalla, pestana]);
 
-  await query(`
-    INSERT INTO configuracion_modulo_versiones (
-      modulo, pantalla, pestana, numero_version, es_publicada, es_borrador, snapshot, diff, motivo, impacto_resumen, id_usuario_creacion
-    ) VALUES (
-      'gestion_de_cambios', $1, $2, 0, false, true, $3, '{"tipo": "borrador"}'::jsonb, $4, 'Borrador activo sin publicar', $5
-    )
-  `, [pantalla, pestana, JSON.stringify(snapshot), motivo, idUsuario]);
+  await llamarProcedimientoFila("sp_version_registrar", [
+    "gestion_de_cambios",
+    pantalla,
+    pestana,
+    0,
+    false,
+    true,
+    JSON.stringify(instantanea),
+    '{"tipo": "borrador"}',
+    motivo,
+    "Borrador activo sin publicar",
+    idUsuario,
+  ], 3);
 
   // Refrescar bloqueo
-  await query(`
-    INSERT INTO bloqueo_edicion_concurrente (recurso, id_usuario, fecha_bloqueo, fecha_expiracion)
-    VALUES ($1, $2, NOW(), NOW() + INTERVAL '15 minutes')
-    ON CONFLICT (recurso) DO UPDATE SET
-      id_usuario = EXCLUDED.id_usuario,
-      fecha_expiracion = NOW() + INTERVAL '15 minutes'
-  `, [recurso, idUsuario]);
+  await llamarProcedimiento("sp_edicion_traspasar", [recurso, idUsuario]);
 
   return { ok: true, mensaje: "Borrador guardado exitosamente." };
 }
 
 export async function publicarConfiguracionFormulario(idUsuario: number, ip: string, body: any) {
-  const { pantalla = "1.3.3.1", pestana = "campos", snapshot, motivo, diff = {} } = body;
+  const { pantalla = "1.3.3.1", pestana = "campos", instantanea, motivo, diferencias = {} } = body;
 
   if (!motivo || motivo.trim().length < 10) {
     throw new ErrorDominio("El motivo de publicación es obligatorio y debe tener al menos 10 caracteres.");
   }
 
   // 1. Obtener última versión publicada para incrementar el número
-  const ultimaPublicada = await queryRow<{ max_version: number }>(`
-    SELECT COALESCE(MAX(numero_version), 0) as max_version
-    FROM configuracion_modulo_versiones
-    WHERE modulo = 'gestion_de_cambios' AND pantalla = $1 AND pestana = $2 AND es_publicada = true
-  `, [pantalla, pestana]);
+  const ultimaPublicada = await llamarFuncionFila<{ max_version: number }>("fn_version_ultimo_numero", ["gestion_de_cambios", pantalla, pestana]);
 
   const nuevaVersion = (ultimaPublicada?.max_version || 0) + 1;
 
   // 2. Conteo de RFCs abiertas potencialmente impactadas
-  const countRow = await queryRow<{ total: number }>(`
-    SELECT COUNT(*) as total FROM cambio
-    WHERE id_estado NOT IN (10, 11, 12) -- No estados finales: Cerrado, Rechazado, Cancelado
-  `);
+  const countRow = await llamarFuncionFila<{ total: number }>("fn_cambio_contar_configuracion_formulario_publicar");
   const rfcsImpactadas = Number(countRow?.total || 0);
 
   // 3. Insertar la nueva versión inmutable
-  await query(`
-    INSERT INTO configuracion_modulo_versiones (
-      modulo, pantalla, pestana, numero_version, es_publicada, es_borrador, snapshot, diff, motivo, impacto_resumen, id_usuario_creacion
-    ) VALUES (
-      'gestion_de_cambios', $1, $2, $3, true, false, $4, $5, $6, $7, $8
-    )
-  `, [
+  await llamarProcedimientoFila("sp_version_registrar", [
+    "gestion_de_cambios",
     pantalla,
     pestana,
     nuevaVersion,
-    JSON.stringify(snapshot),
-    JSON.stringify(diff),
+    true,
+    false,
+    JSON.stringify(instantanea),
+    JSON.stringify(diferencias),
     motivo,
     `Afecta a ${rfcsImpactadas} RFC(s) abiertas`,
     idUsuario,
-  ]);
+  ], 3);
 
   // 4. Eliminar borradores previos de esta pantalla/pestaña
-  await query(`
-    DELETE FROM configuracion_modulo_versiones
-    WHERE modulo = 'gestion_de_cambios' AND pantalla = $1 AND pestana = $2 AND es_borrador = true
-  `, [pantalla, pestana]);
+  await llamarProcedimiento("sp_version_descartar_borrador", ["gestion_de_cambios", pantalla, pestana]);
 
   // 5. Liberar el bloqueo concurrente
   const recurso = `cambios:${pantalla}:${pestana}`;
-  await query(`
-    DELETE FROM bloqueo_edicion_concurrente
-    WHERE recurso = $1 AND id_usuario = $2
-  `, [recurso, idUsuario]);
+  await llamarProcedimiento("sp_edicion_liberar_propia", [recurso, idUsuario]);
 
   // 6. Registro de auditoría
   await llamarProcedimiento("sp_auditoria_registrar", [
@@ -574,16 +525,10 @@ export async function publicarConfiguracionFormulario(idUsuario: number, ip: str
 }
 
 export async function descartarBorradorFormulario(idUsuario: number, pantalla: string, pestana: string) {
-  await query(`
-    DELETE FROM configuracion_modulo_versiones
-    WHERE modulo = 'gestion_de_cambios' AND pantalla = $1 AND pestana = $2 AND es_borrador = true
-  `, [pantalla, pestana]);
+  await llamarProcedimiento("sp_version_descartar_borrador", ["gestion_de_cambios", pantalla, pestana]);
 
   const recurso = `cambios:${pantalla}:${pestana}`;
-  await query(`
-    DELETE FROM bloqueo_edicion_concurrente
-    WHERE recurso = $1 AND id_usuario = $2
-  `, [recurso, idUsuario]);
+  await llamarProcedimiento("sp_edicion_liberar_propia", [recurso, idUsuario]);
 
   return { ok: true, mensaje: "Borrador descartado correctamente." };
 }

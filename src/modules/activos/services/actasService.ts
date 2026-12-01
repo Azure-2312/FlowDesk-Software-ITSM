@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 /**
@@ -12,13 +12,7 @@ import { ErrorDominio } from "@/shared/lib/errores";
 export type TipoActa = "ENTREGA" | "TRANSFERENCIA";
 
 export async function anularActasPendientes(idActivo: number, motivo: string) {
-  await query(
-    `UPDATE acta_entrega
-        SET estado = 'ANULADA',
-            observaciones = TRIM(CONCAT(COALESCE(observaciones, ''), ' ', $2::text))
-      WHERE id_activo = $1 AND estado = 'PENDIENTE'`,
-    [idActivo, `[Anulada: ${motivo}]`]
-  );
+  await llamarProcedimiento("sp_acta_entrega_cambiar_estado_anular_actas_pendientes", [`[Anulada: ${motivo}]`, idActivo]);
 }
 
 /**
@@ -26,33 +20,14 @@ export async function anularActasPendientes(idActivo: number, motivo: string) {
  * Activos registra la firma (los usuarios no consultan los equipos en el sistema).
  */
 export async function registrarActaFirmada(idActivo: number, idUsuarioGestor: number) {
-  const acta = await queryRow<{ id_acta: number; id_usuario: number; estado_activo: string }>(
-    `SELECT ae.id_acta, ae.id_usuario, a.estado_activo
-       FROM acta_entrega ae JOIN activo a ON a.id_activo = ae.id_activo
-      WHERE ae.id_activo = $1 AND ae.estado = 'PENDIENTE' AND ae.id_usuario = a.id_usuario_custodio
-      ORDER BY ae.creado_en DESC LIMIT 1`,
-    [idActivo]
-  );
+  const acta = await llamarFuncionFila<{ id_acta: number; id_usuario: number; estado_activo: string }>("fn_acta_entrega_obtener", [idActivo]);
   if (!acta) throw new ErrorDominio("El activo no tiene un acta de entrega pendiente.", 404);
-  await query(
-    `UPDATE acta_entrega SET estado = 'ACEPTADA', aceptado_en = now(),
-            observaciones = TRIM(CONCAT(COALESCE(observaciones, ''), ' [Acta firmada por el custodio; firma registrada en FlowDesk]'))
-      WHERE id_acta = $1`,
-    [acta.id_acta]
-  );
-  await query(
-    `INSERT INTO activo_historial (id_activo, estado_anterior, estado_nuevo, custodio_anterior, custodio_nuevo, motivo, id_usuario)
-     VALUES ($1, $2, $2, $3, $3, 'Acta de entrega firmada por el custodio', $4)`,
-    [idActivo, acta.estado_activo, acta.id_usuario, idUsuarioGestor]
-  );
+  await llamarProcedimiento("sp_acta_entrega_cambiar_estado_acta_firmada_registrar", [acta.id_acta]);
+  await llamarProcedimiento("sp_activo_historial_crear_acta_firmada_registrar", [idActivo, acta.estado_activo, acta.id_usuario, idUsuarioGestor]);
   return { mensaje: "Acta de entrega registrada como firmada." };
 }
 
 export async function registrarActaEntrega(idActivo: number, idCustodio: number, tipo: TipoActa, observaciones?: string | null) {
   await anularActasPendientes(idActivo, "el activo pasó a otro custodio");
-  await query(
-    `INSERT INTO acta_entrega (id_activo, id_usuario, tipo, estado, observaciones)
-     VALUES ($1, $2, $3, 'PENDIENTE', $4)`,
-    [idActivo, idCustodio, tipo, observaciones?.trim() || null]
-  );
+  await llamarProcedimiento("sp_acta_entrega_crear", [idActivo, idCustodio, tipo, observaciones?.trim() || null]);
 }

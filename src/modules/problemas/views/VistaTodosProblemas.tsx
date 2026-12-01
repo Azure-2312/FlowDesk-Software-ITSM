@@ -13,7 +13,7 @@ interface ProblemaItem {
   id_estado: number;
   estado_nombre: string;
   causa_raiz?: string;
-  workaround?: string;
+  solucion_temporal?: string;
   es_error_conocido?: boolean;
   tecnico_asignado_nombre?: string;
   id_usuario_asignado?: number;
@@ -121,7 +121,7 @@ export default function VistaTodosProblemas() {
             Todos los problemas
           </h1>
           <p className="descripcion-pagina">
-            Supervisión integral de problemas organizacionales, análisis de causa raíz, soluciones de contorno (workarounds) y asignación de equipos.
+            Supervisión integral de problemas organizacionales, análisis de causa raíz, soluciones de contorno (soluciones temporales) y asignación de equipos.
           </p>
         </div>
 
@@ -237,7 +237,7 @@ export default function VistaTodosProblemas() {
                     <td style={{ padding: "10px 14px", fontSize: 12, color: "#475569", maxWidth: 220 }}>
                       {p.causa_raiz ? (
                         <span style={{ color: "#065f46", fontWeight: 500 }}>Causa identificada</span>
-                      ) : p.workaround ? (
+                      ) : p.solucion_temporal ? (
                         <span style={{ color: "#1d4ed8" }}>Workaround disponible</span>
                       ) : (
                         <span style={{ color: "#64748b" }}>En diagnóstico</span>

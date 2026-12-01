@@ -1,19 +1,10 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 export async function listarCamposPersonalizados(entidad: string) {
-  const campos = await query<any>(
-    `SELECT c.*, CONCAT(u.nombres, ' ', u.apellido_paterno) as creador_nombre
-     FROM campo_personalizado c
-     LEFT JOIN usuario u ON u.id_usuario = c.usuario_creacion
-     WHERE c.entidad = $1
-     ORDER BY c.orden, c.id_campo`,
-    [entidad]
-  );
+  const campos = await llamarFuncion<any>("fn_campo_personalizado_listar_campos_personalizados", [entidad]);
 
-  const limiteRow = await queryRow<{ valor: string }>(
-    "SELECT valor FROM configuracion_sistema WHERE clave = 'limite_campos_personalizados_problema'"
-  );
+  const limiteRow = await llamarFuncionFila<{ valor: string }>("fn_configuracion_limite_campos_problema");
   const limite = limiteRow ? parseInt(limiteRow.valor, 10) : 30;
 
   return {
@@ -56,13 +47,8 @@ export async function crearCampoPersonalizado(body: any, idUsuario: number) {
     );
   }
 
-  const totalRow = await queryRow<{ total: number }>(
-    "SELECT COUNT(*)::int as total FROM campo_personalizado WHERE entidad = $1",
-    [entidad]
-  );
-  const limiteRow = await queryRow<{ valor: string }>(
-    "SELECT valor FROM configuracion_sistema WHERE clave = 'limite_campos_personalizados_problema'"
-  );
+  const totalRow = await llamarFuncionFila<{ total: number }>("fn_campo_personalizado_contar", [entidad]);
+  const limiteRow = await llamarFuncionFila<{ valor: string }>("fn_configuracion_limite_campos_problema");
   const limite = limiteRow ? parseInt(limiteRow.valor, 10) : 30;
 
   if ((totalRow?.total || 0) >= limite) {
@@ -71,23 +57,12 @@ export async function crearCampoPersonalizado(body: any, idUsuario: number) {
     );
   }
 
-  const existente = await queryRow<{ id_campo: number }>(
-    "SELECT id_campo FROM campo_personalizado WHERE entidad = $1 AND codigo = $2",
-    [entidad, codigoNormalizado]
-  );
+  const existente = await llamarFuncionFila<{ id_campo: number }>("fn_campo_personalizado_obtener_campo_personalizado_crear", [entidad, codigoNormalizado]);
   if (existente) {
     throw new ErrorDominio(`Ya existe un campo con el código ${codigoNormalizado} para ${entidad}`);
   }
 
-  const campoCreado = await queryRow<any>(
-    `INSERT INTO campo_personalizado (
-      entidad, codigo, etiqueta, descripcion, tipo, activo,
-      propiedades, formularios_visibles, pestana_vista, seccion,
-      obligatorio, reglas_condicionales, orden, usuario_creacion,
-      fecha_creacion
-    ) VALUES ($1, $2, $3, $4, $5, true, $6, $7, $8, $9, $10, $11, $12, $13, NOW())
-    RETURNING *`,
-    [
+  const campoCreado = await llamarProcedimientoFila<any>("sp_campo_personalizado_crear_campo_personalizado_crear", [
       entidad,
       codigoNormalizado,
       etiqueta.trim(),
@@ -101,8 +76,7 @@ export async function crearCampoPersonalizado(body: any, idUsuario: number) {
       JSON.stringify(reglas_condicionales),
       orden,
       idUsuario,
-    ]
-  );
+    ], 17);
 
   return { ok: true, campo: campoCreado };
 }
@@ -112,23 +86,14 @@ export async function actualizarCampoPersonalizado(body: any) {
   if (Array.isArray(body.campos)) {
     for (const c of body.campos) {
       if (!c.id_campo) continue;
-      await query(
-        `UPDATE campo_personalizado
-         SET activo = COALESCE($1, activo),
-             obligatorio = COALESCE($2, obligatorio),
-             propiedades = COALESCE($3, propiedades),
-             orden = COALESCE($4, orden),
-             descripcion = COALESCE($5, descripcion)
-         WHERE id_campo = $6`,
-        [
+      await llamarProcedimiento("sp_campo_personalizado_editar_en_uso", [
           c.activo !== undefined ? c.activo : null,
           c.obligatorio || null,
           c.propiedades ? JSON.stringify(c.propiedades) : null,
           c.orden !== undefined ? c.orden : null,
           c.descripcion !== undefined ? c.descripcion : null,
           c.id_campo,
-        ]
-      );
+        ]);
     }
     return { ok: true, mensaje: "Campos actualizados correctamente" };
   }
@@ -151,29 +116,12 @@ export async function actualizarCampoPersonalizado(body: any) {
     throw new ErrorDominio("ID de campo requerido");
   }
 
-  const campoActual = await queryRow<any>(
-    "SELECT * FROM campo_personalizado WHERE id_campo = $1",
-    [id_campo]
-  );
+  const campoActual = await llamarFuncionFila<any>("fn_campo_personalizado_obtener_campo_personalizado", [id_campo]);
   if (!campoActual) {
     throw new ErrorDominio("Campo no encontrado", 404);
   }
 
-  const actualizado = await queryRow<any>(
-    `UPDATE campo_personalizado
-     SET etiqueta = COALESCE($1, etiqueta),
-         descripcion = COALESCE($2, descripcion),
-         activo = COALESCE($3, activo),
-         propiedades = COALESCE($4, propiedades),
-         formularios_visibles = COALESCE($5, formularios_visibles),
-         pestana_vista = COALESCE($6, pestana_vista),
-         seccion = COALESCE($7, seccion),
-         obligatorio = COALESCE($8, obligatorio),
-         reglas_condicionales = COALESCE($9, reglas_condicionales),
-         orden = COALESCE($10, orden)
-     WHERE id_campo = $11
-     RETURNING *`,
-    [
+  const actualizado = await llamarProcedimientoFila<any>("sp_campo_personalizado_editar", [
       etiqueta ? etiqueta.trim() : null,
       descripcion !== undefined ? descripcion : null,
       activo !== undefined ? activo : null,
@@ -185,17 +133,13 @@ export async function actualizarCampoPersonalizado(body: any) {
       reglas_condicionales ? JSON.stringify(reglas_condicionales) : null,
       orden !== undefined ? orden : null,
       id_campo,
-    ]
-  );
+    ], 17);
 
   return { ok: true, campo: actualizado };
 }
 
 export async function eliminarCampoPersonalizado(id: string) {
-  const campo = await queryRow<any>(
-    "SELECT veces_usado, codigo, etiqueta FROM campo_personalizado WHERE id_campo = $1",
-    [id]
-  );
+  const campo = await llamarFuncionFila<any>("fn_campo_personalizado_obtener_campo_personalizado_eliminar", [id]);
 
   if (!campo) throw new ErrorDominio("Campo no encontrado", 404);
 
@@ -205,7 +149,7 @@ export async function eliminarCampoPersonalizado(id: string) {
     );
   }
 
-  await query("DELETE FROM campo_personalizado WHERE id_campo = $1", [id]);
+  await llamarProcedimiento("sp_campo_personalizado_eliminar", [id]);
 
   return { ok: true, mensaje: "Campo personalizado eliminado exitosamente" };
 }

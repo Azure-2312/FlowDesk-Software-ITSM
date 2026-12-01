@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { CAPACIDADES } from "@/shared/lib/capacidades";
 import { ErrorDominio, respuestaError } from "@/shared/lib/errores";
 import { sesionConCapacidad } from "@/shared/lib/api-auth";
-import { query } from "@/shared/lib/db";
+import { llamarFuncion } from "@/shared/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -18,15 +18,7 @@ export async function GET(req: NextRequest) {
       .filter(Boolean);
     if (ids.length === 0) throw new ErrorDominio("Selecciona al menos un activo para generar etiquetas.");
 
-    const activos = await query(
-      `SELECT a.id_activo, a.codigo_patrimonial, a.tipo_activo, a.marca, a.modelo, a.numero_serie,
-              d.nombre AS departamento_nombre
-       FROM activo a
-       LEFT JOIN departamento_ti d ON d.id_departamento = a.id_departamento
-       WHERE a.estado_registro = true AND a.id_activo = ANY($1::int[])
-       ORDER BY a.codigo_patrimonial`,
-      [ids]
-    );
+    const activos = await llamarFuncion("fn_activo_listar_etiquetas", [ids]);
     return NextResponse.json({ activos });
   } catch (err) {
     if (!(err instanceof ErrorDominio)) console.error("Error al generar etiquetas:", err);

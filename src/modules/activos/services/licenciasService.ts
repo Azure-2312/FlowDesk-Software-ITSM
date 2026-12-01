@@ -1,30 +1,8 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 export async function listarLicencias() {
-  return query(
-    `SELECT 
-      id_licencia,
-      nombre_software,
-      fabricante,
-      tipo_licencia,
-      cantidad_adquirida,
-      cantidad_en_uso,
-      (cantidad_adquirida - cantidad_en_uso) AS licencias_disponibles,
-      ROUND((cantidad_en_uso::numeric / NULLIF(cantidad_adquirida, 0)) * 100, 1) AS porcentaje_uso,
-      fecha_vencimiento,
-      CASE 
-        WHEN fecha_vencimiento IS NOT NULL AND fecha_vencimiento < CURRENT_DATE THEN 'VENCIDA'
-        WHEN fecha_vencimiento IS NOT NULL AND fecha_vencimiento <= CURRENT_DATE + INTERVAL '30 days' THEN 'POR_VENCER'
-        ELSE 'VIGENTE'
-      END AS estado_cumplimiento,
-      costo_anual,
-      fecha_creacion,
-      estado_registro
-    FROM licencia_software
-    WHERE estado_registro = true
-    ORDER BY id_licencia ASC`
-  );
+  return llamarFuncion("fn_licencia_software_listar_licencias");
 }
 
 export async function crearLicencia(sesion: any, body: any) {
@@ -43,22 +21,7 @@ export async function crearLicencia(sesion: any, body: any) {
     throw new ErrorDominio("Nombre, fabricante, tipo y cantidad adquirida son requeridos.");
   }
 
-  const insertSql = `
-    INSERT INTO licencia_software (
-      nombre_software,
-      fabricante,
-      clave_licencia,
-      tipo_licencia,
-      cantidad_adquirida,
-      cantidad_en_uso,
-      fecha_vencimiento,
-      costo_anual,
-      usuario_creacion
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-    RETURNING id_licencia, nombre_software
-  `;
-
-  const row = await queryRow(insertSql, [
+  const row = await llamarProcedimientoFila("sp_licencia_software_crear", [
     nombre_software.trim(),
     fabricante.trim(),
     clave_licencia?.trim() || null,
@@ -68,7 +31,7 @@ export async function crearLicencia(sesion: any, body: any) {
     fecha_vencimiento || null,
     costo_anual ? Number(costo_anual) : null,
     sesion.id_usuario,
-  ]);
+  ], 2);
 
   return { mensaje: "Licencia de software registrada exitosamente.", licencia: row };
 }
@@ -80,7 +43,7 @@ export async function actualizarLicencia(body: any) {
     throw new ErrorDominio("ID de licencia requerido");
   }
 
-  const actual = await queryRow<any>("SELECT * FROM licencia_software WHERE id_licencia = $1", [id_licencia]);
+  const actual = await llamarFuncionFila<any>("fn_licencia_software_obtener_licencia_actualizar", [id_licencia]);
   if (!actual) {
     throw new ErrorDominio("Licencia no encontrada", 404);
   }
@@ -95,20 +58,7 @@ export async function actualizarLicencia(body: any) {
   const costo_anual = body.costo_anual !== undefined ? (body.costo_anual ? Number(body.costo_anual) : null) : actual.costo_anual;
   const estado_registro = body.estado_registro !== undefined ? Boolean(body.estado_registro) : actual.estado_registro;
 
-  const row = await queryRow(
-    `UPDATE licencia_software SET
-      nombre_software = $1,
-      fabricante = $2,
-      clave_licencia = $3,
-      tipo_licencia = $4,
-      cantidad_adquirida = $5,
-      cantidad_en_uso = $6,
-      fecha_vencimiento = $7,
-      costo_anual = $8,
-      estado_registro = $9
-    WHERE id_licencia = $10
-    RETURNING *`,
-    [
+  const row = await llamarProcedimientoFila("sp_licencia_software_actualizar_licencia_actualizar", [
       nombre_software,
       fabricante,
       clave_licencia,
@@ -119,8 +69,7 @@ export async function actualizarLicencia(body: any) {
       costo_anual,
       estado_registro,
       id_licencia,
-    ]
-  );
+    ], 12);
 
   return { mensaje: "Licencia actualizada exitosamente.", licencia: row };
 }

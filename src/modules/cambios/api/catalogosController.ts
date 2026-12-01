@@ -102,8 +102,8 @@ export async function DELETE(req: NextRequest) {
 
   try {
     const { searchParams } = new URL(req.url);
-    const id_item = searchParams.get("id_item");
-    const data = await eliminarCatalogoCambio(id_item as string);
+    const id_elemento = searchParams.get("id_elemento");
+    const data = await eliminarCatalogoCambio(id_elemento as string);
     return NextResponse.json(data);
   } catch (error: any) {
     if (!(error instanceof ErrorDominio)) console.error("Error al eliminar elemento de catálogo:", error);

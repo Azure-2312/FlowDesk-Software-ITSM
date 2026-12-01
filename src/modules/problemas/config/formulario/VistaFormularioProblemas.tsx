@@ -105,7 +105,7 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
           setBloqueadoPorOtro(undefined);
         }
 
-        // Asignar datos del snapshot o borrador activo
+        // Asignar datos de la instantánea o borrador activo
         const datosActivos = dataConfig.datos_activos || {};
         if (datosActivos.secciones) {
           setSeccionesFormulario(datosActivos.secciones);
@@ -164,7 +164,7 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
     cargarDatos();
   }, [cargarDatos]);
 
-  // Construye el snapshot del ámbito activo para guardar borrador / publicar
+  // Construye la instantánea del ámbito activo para guardar borrador / publicar
   const construirSnapshot = (): any => {
     if (tabActiva === "campos") {
       return { secciones: seccionesFormulario };
@@ -194,7 +194,7 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
           body: JSON.stringify({
             accion: "guardar_borrador",
             pestana: "campos",
-            snapshot: { secciones: seccionesFormulario },
+            instantanea: { secciones: seccionesFormulario },
             motivo: "Actualización de campos de formulario de problemas",
           }),
         }),
@@ -205,7 +205,7 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
           body: JSON.stringify({
             accion: "guardar_borrador",
             pestana: "vista_ticket",
-            snapshot: { cabecera: elementosCabecera, pestanas: pestanasTicket },
+            instantanea: { cabecera: elementosCabecera, pestanas: pestanasTicket },
             motivo: "Actualización de diseño de ticket de problemas",
           }),
         }),
@@ -235,10 +235,10 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
     }
   };
 
-  // Abrir Modal de Publicación con cálculo de diff
+  // Abrir Modal de Publicación con cálculo de diferencias
   const handleAbrirPublicar = async () => {
     try {
-      // Simulación de diff y cálculo de impacto sobre tickets abiertos
+      // Simulación de diferencias y cálculo de impacto sobre tickets abiertos
       const diffs: any[] = [];
       if (tabActiva === "campos") {
         diffs.push({
@@ -274,9 +274,9 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
         body: JSON.stringify({
           accion: "publicar",
           pestana: tabActiva,
-          snapshot: construirSnapshot(),
+          instantanea: construirSnapshot(),
           motivo,
-          diff: { tipo: "modificacion_general", pestana: tabActiva },
+          diferencias: { tipo: "modificacion_general", pestana: tabActiva },
         }),
       });
 
@@ -361,7 +361,7 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
         body: JSON.stringify({
           accion: "guardar_borrador",
           pestana: tabActiva,
-          snapshot: ver.snapshot,
+          instantanea: ver.instantanea,
         }),
       });
       const data = await res.json();

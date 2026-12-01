@@ -99,8 +99,8 @@ export default function NotificacionesCalendarioPage() {
       if (data.catalogo_servicios) setCatalogoServicios(data.catalogo_servicios);
       if (data.catalogo_ci) setCatalogoCI(data.catalogo_ci);
 
-      // Cargar snapshot activo
-      const snapshotCargado = data.borrador?.snapshot || data.version_publicada?.snapshot || {};
+      // Cargar la instantánea activa
+      const snapshotCargado = data.borrador?.instantanea || data.version_publicada?.instantanea || {};
       setConfigSnapshot(snapshotCargado);
       setSnapshotsPorTab((prev) => ({
         ...prev,
@@ -139,7 +139,7 @@ export default function NotificacionesCalendarioPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             pestana: tId,
-            snapshot: snap,
+            instantanea: snap,
             motivo: `Actualización de calendario en pestaña ${PESTANAS_INFO[tId as TabId]?.titulo || tId}`,
             impacto_resumen: `Guardado directo de pestaña ${PESTANAS_INFO[tId as TabId]?.titulo || tId}`
           })

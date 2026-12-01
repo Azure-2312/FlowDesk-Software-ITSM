@@ -1,5 +1,5 @@
 import { ACCIONES, perfilPuedeAccion } from "@/shared/lib/capacidades";
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { anularActasPendientes, registrarActaEntrega } from "./actasService";
 
@@ -17,61 +17,13 @@ export interface FiltrosActivos {
 export async function listarActivos(idPerfil: number, filtros: FiltrosActivos, idUsuario?: number) {
   const { tipo, estado } = filtros;
 
-  const condiciones: string[] = ["a.estado_registro = true"];
-  const params: any[] = [];
-  let paramIdx = 1;
+  const params = [
+    idPerfil === 5 ? idUsuario ?? 0 : null,
+    tipo && tipo !== "TODOS" ? tipo.toUpperCase() : null,
+    estado && estado !== "TODOS" ? estado.toUpperCase() : null,
+  ];
 
-  if (idPerfil === 5) {
-    condiciones.push(`u.id_departamento_empresa IS NOT NULL AND u.id_departamento_empresa =
-      (SELECT ug.id_departamento_empresa FROM usuario ug WHERE ug.id_usuario = $${paramIdx++})`);
-    params.push(idUsuario ?? 0);
-  }
-
-  if (tipo && tipo !== "TODOS") {
-    condiciones.push(`a.tipo_activo = $${paramIdx++}`);
-    params.push(tipo.toUpperCase());
-  }
-
-  if (estado && estado !== "TODOS") {
-    condiciones.push(`a.estado_activo = $${paramIdx++}`);
-    params.push(estado.toUpperCase());
-  }
-
-  const sql = `
-    SELECT 
-      a.id_activo,
-      a.codigo_patrimonial,
-      a.numero_serie,
-      a.tipo_activo,
-      a.marca,
-      a.modelo,
-      a.id_departamento,
-      dep.nombre AS departamento_nombre,
-      a.id_usuario_custodio,
-      CONCAT(u.nombres, ' ', u.apellido_paterno) AS custodio_nombre,
-      a.estado_activo,
-      a.fecha_adquisicion,
-      a.fecha_fin_garantia,
-      a.costo_compra,
-      a.id_modelo,
-      m.nombre_modelo,
-      m.fabricante AS modelo_fabricante,
-      a.atributos,
-      a.valor_residual,
-      a.vida_util_meses,
-      a.fecha_creacion,
-      a.motivo_inactivacion,
-      a.fecha_inactivacion,
-      a.usuario_inactivacion
-    FROM activo a
-    LEFT JOIN departamento_ti dep ON a.id_departamento = dep.id_departamento
-    LEFT JOIN usuario u ON a.id_usuario_custodio = u.id_usuario
-    LEFT JOIN modelo_activo m ON a.id_modelo = m.id_modelo
-    WHERE ${condiciones.join(" AND ")}
-    ORDER BY a.id_activo ASC
-  `;
-
-  const rows = await query<any>(sql, params);
+  const rows = await llamarFuncion<any>("fn_activo_listar_activos", params);
   if (!perfilPuedeAccion(idPerfil, ACCIONES.CUSTODIO_VER)) {
     rows.forEach((r) => {
       r.id_usuario_custodio = null;
@@ -110,31 +62,9 @@ export async function crearActivo(sesion: any, body: any) {
     throw new ErrorDominio("Código patrimonial, tipo, marca y modelo son obligatorios.");
   }
 
-  const insertSql = `
-    INSERT INTO activo (
-      codigo_patrimonial,
-      numero_serie,
-      tipo_activo,
-      marca,
-      modelo,
-      id_modelo,
-      atributos,
-      valor_residual,
-      vida_util_meses,
-      id_departamento,
-      id_usuario_custodio,
-      estado_activo,
-      fecha_adquisicion,
-      fecha_fin_garantia,
-      costo_compra,
-      usuario_creacion
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-    RETURNING id_activo, codigo_patrimonial
-  `;
-
   let row: { id_activo: number; codigo_patrimonial: string } | null;
   try {
-    row = await queryRow<{ id_activo: number; codigo_patrimonial: string }>(insertSql, [
+    row = await llamarProcedimientoFila<{ id_activo: number; codigo_patrimonial: string }>("sp_activo_crear_activo_crear", [
       codigo_patrimonial.trim().toUpperCase(),
       numero_serie?.trim() || null,
       tipo_activo.toUpperCase(),
@@ -151,7 +81,7 @@ export async function crearActivo(sesion: any, body: any) {
       fecha_fin_garantia || null,
       costo_compra ? Number(costo_compra) : null,
       sesion.id_usuario,
-    ]);
+    ], 2);
   } catch (error: any) {
     if (error?.code === "23505") {
       throw new ErrorDominio("Ya existe un activo con ese código patrimonial.");
@@ -160,11 +90,7 @@ export async function crearActivo(sesion: any, body: any) {
   }
 
   if (row?.id_activo) {
-    await query(
-      `INSERT INTO activo_historial (id_activo, estado_anterior, estado_nuevo, custodio_anterior, custodio_nuevo, motivo, id_usuario, fecha)
-       VALUES ($1, null, $2, null, $3, 'Alta inicial de activo en el sistema', $4, now())`,
-      [row.id_activo, estado_activo || "EN_STOCK", id_usuario_custodio ? Number(id_usuario_custodio) : null, sesion.id_usuario]
-    );
+    await llamarProcedimiento("sp_activo_historial_crear_activo_crear", [row.id_activo, estado_activo || "EN_STOCK", id_usuario_custodio ? Number(id_usuario_custodio) : null, sesion.id_usuario]);
     // Si nace asignado, el custodio debe aceptar su acta de entrega
     if (id_usuario_custodio) {
       await registrarActaEntrega(row.id_activo, Number(id_usuario_custodio), "ENTREGA", "Entrega en el alta del activo");
@@ -181,7 +107,7 @@ export async function actualizarActivo(sesion: any, body: any) {
     throw new ErrorDominio("ID de activo requerido");
   }
 
-  const actual = await queryRow<any>("SELECT * FROM activo WHERE id_activo = $1", [id_activo]);
+  const actual = await llamarFuncionFila<any>("fn_activo_obtener_activo_actualizar", [id_activo]);
   if (!actual) {
     throw new ErrorDominio("Activo no encontrado", 404);
   }
@@ -201,10 +127,7 @@ export async function actualizarActivo(sesion: any, body: any) {
   }
 
   if (estadoActivo !== actual.estado_activo) {
-    const transicion = await queryRow<{ requiere_motivo: boolean }>(
-      "SELECT requiere_motivo FROM transicion_activo WHERE estado_origen = $1 AND estado_destino = $2 AND estado_registro = true",
-      [actual.estado_activo, estadoActivo]
-    );
+    const transicion = await llamarFuncionFila<{ requiere_motivo: boolean }>("fn_transicion_activo_obtener", [actual.estado_activo, estadoActivo]);
     if (!transicion) {
       throw new ErrorDominio(
         `Transición de estado de '${actual.estado_activo}' a '${estadoActivo}' no permitida según la política de ciclo de vida del activo.`
@@ -248,31 +171,7 @@ export async function actualizarActivo(sesion: any, body: any) {
 
   let actualizado;
   try {
-    actualizado = await queryRow(
-      `UPDATE activo SET
-        codigo_patrimonial = $1,
-        numero_serie = $2,
-        tipo_activo = $3,
-        marca = $4,
-        modelo = $5,
-        id_modelo = $6,
-        atributos = $7,
-        valor_residual = $8,
-        vida_util_meses = $9,
-        id_departamento = $10,
-        id_usuario_custodio = $11,
-        estado_activo = $12,
-        fecha_adquisicion = $13,
-        fecha_fin_garantia = $14,
-        costo_compra = $15,
-        motivo_inactivacion = $16,
-        fecha_inactivacion = $17,
-        usuario_inactivacion = $18,
-        usuario_modificacion = $19,
-        fecha_modificacion = now()
-      WHERE id_activo = $20
-      RETURNING *`,
-      [
+    actualizado = await llamarProcedimientoFila("sp_activo_actualizar_activo_actualizar", [
         codigo_patrimonial,
         numero_serie,
         tipo_activo,
@@ -293,8 +192,7 @@ export async function actualizarActivo(sesion: any, body: any) {
         usuarioInactivacion,
         sesion.id_usuario,
         id_activo,
-      ]
-    );
+      ], 24);
   } catch (error: any) {
     if (error?.code === "23505") {
       throw new ErrorDominio("Ya existe un activo con ese código patrimonial.");
@@ -304,10 +202,7 @@ export async function actualizarActivo(sesion: any, body: any) {
 
   if (estadoActivo !== actual.estado_activo || (body.id_usuario_custodio !== undefined && id_usuario_custodio !== actual.id_usuario_custodio)) {
     const motivoHist = (body.motivo || body.motivo_inactivacion || (estadoActivo !== actual.estado_activo ? `Cambio de estado a ${estadoActivo}` : "Reasignación de custodio"));
-    await query(
-      `INSERT INTO activo_historial (id_activo, estado_anterior, estado_nuevo, custodio_anterior, custodio_nuevo, motivo, id_usuario, fecha)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, now())`,
-      [
+    await llamarProcedimiento("sp_activo_historial_crear_activo_actualizar", [
         id_activo,
         actual.estado_activo,
         estadoActivo,
@@ -315,8 +210,7 @@ export async function actualizarActivo(sesion: any, body: any) {
         id_usuario_custodio ?? actual.id_usuario_custodio,
         motivoHist,
         sesion.id_usuario,
-      ]
-    );
+      ]);
   }
 
   // Cambio de custodio: acta de entrega pendiente para el nuevo custodio

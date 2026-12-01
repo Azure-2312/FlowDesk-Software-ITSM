@@ -1,4 +1,4 @@
-import { queryRow } from "@/shared/lib/db";
+import { llamarFuncionFila, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 /**
@@ -32,20 +32,7 @@ export async function resolverAprobacionTecnica(
   if (normalizada === "RECHAZAR" && texto.length < 5) {
     throw new ErrorDominio("Indica por qué no recomiendas el cambio (mínimo 5 caracteres).");
   }
-  const fila = await queryRow<any>(
-    `UPDATE cambio c
-     SET campos_adicionales = COALESCE(c.campos_adicionales, '{}'::jsonb) ||
-           jsonb_build_object('aprobacion_tecnica', jsonb_build_object(
-             'decision', $2::text, 'comentario', $3::text, 'fecha', now(), 'usuario', $4::int)),
-         usuario_modificacion = $4, fecha_modificacion = now()
-     WHERE c.id_cambio = $1 AND c.id_estado = 2 AND c.estado_registro = true
-       AND ($5::boolean OR c.id_usuario_solicitante IN (
-             SELECT u.id_usuario FROM usuario u
-              WHERE u.id_departamento IN (SELECT d.id_departamento FROM departamento_ti d
-                                           WHERE d.id_supervisor = $4 AND d.estado_registro = true)))
-     RETURNING c.id_cambio, c.codigo_cambio, c.id_estado`,
-    [idCambio, normalizada, texto || null, idUsuario, esAdministrador]
-  );
+  const fila = await llamarProcedimientoFila<any>("sp_cambio_actualizar_aprobacion_tecnica_resolver", [normalizada, texto || null, idUsuario, idCambio, esAdministrador], 3);
   if (!fila) {
     throw new ErrorDominio("La RFC no existe, ya no está en evaluación o no es de tus grupos.", 404);
   }
@@ -70,25 +57,11 @@ export async function reprogramarCambio(
     throw new ErrorDominio("La nueva ventana no puede empezar en el pasado.");
   }
   // Mismas reglas que al registrar la RFC: sin choques en el mismo CI
-  const choque = await queryRow<{ codigo_cambio: string }>(
-    `SELECT o.codigo_cambio
-       FROM cambio c JOIN cambio o ON o.id_ci_afectado = c.id_ci_afectado AND o.id_cambio <> c.id_cambio
-      WHERE c.id_cambio = $1 AND o.estado_registro = true AND o.id_estado IN (3, 4, 5)
-        AND o.ventana_inicio < $3 AND o.ventana_fin > $2
-      LIMIT 1`,
-    [idCambio, ventanaInicio, ventanaFin]
-  );
+  const choque = await llamarFuncionFila<{ codigo_cambio: string }>("fn_cambio_obtener_reprogramar_cambio", [idCambio, ventanaFin, ventanaInicio]);
   if (choque) {
     throw new ErrorDominio(`La nueva ventana choca con ${choque.codigo_cambio} sobre el mismo elemento de configuración.`, 409);
   }
-  const fila = await queryRow<any>(
-    `UPDATE cambio
-     SET ventana_inicio = $2, ventana_fin = $3,
-         usuario_modificacion = $4, fecha_modificacion = now()
-     WHERE id_cambio = $1 AND id_estado IN (3, 4)
-     RETURNING id_cambio, codigo_cambio, ventana_inicio, ventana_fin`,
-    [idCambio, ventanaInicio, ventanaFin, idUsuario]
-  );
+  const fila = await llamarProcedimientoFila<any>("sp_cambio_actualizar_reprogramar_cambio", [ventanaInicio, ventanaFin, idUsuario, idCambio], 4);
   if (!fila) throw new ErrorDominio("El cambio no existe o no admite reprogramación.", 404);
   return { mensaje: "Ventana de cambio actualizada.", cambio: fila };
 }

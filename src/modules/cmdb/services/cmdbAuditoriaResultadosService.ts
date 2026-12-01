@@ -1,4 +1,4 @@
-import { query } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila } from "@/shared/lib/db";
 
 /**
  * Auditoría de exactitud de la CMDB (solo lectura): controles de consistencia
@@ -7,61 +7,26 @@ import { query } from "@/shared/lib/db";
  * solo conserve su UI.
  */
 
-async function conteo(sql: string, params: any[] = []) {
-  const filas = await query<{ total: number }>(sql, params);
-  return filas[0]?.total ?? 0;
-}
+type Conteo = { total: number };
+
+const total = (fila: Conteo | null) => fila?.total ?? 0;
 
 export async function obtenerResultadosCmdb() {
-  const [sinCi, ciSinActivo, ciSinRelacion, ciCriticosSinRelacion, activosSinCustodio, ciSinSoporte, seriesDuplicadas] =
+  const [sinCi, ciSinActivo, ciSinRelacion, ciCriticosSinRelacion, activosSinCustodio, ciSinSoporte, seriesDuplicadas] = (
     await Promise.all([
-      conteo(
-        `SELECT COUNT(*)::int AS total FROM activo a
-         WHERE a.estado_registro = true
-           AND NOT EXISTS (SELECT 1 FROM elemento_configuracion ci WHERE ci.id_activo = a.id_activo AND ci.estado_registro = true)`
-      ),
-      conteo(`SELECT COUNT(*)::int AS total FROM elemento_configuracion ci WHERE ci.estado_registro = true AND ci.id_activo IS NULL`),
-      conteo(
-        `SELECT COUNT(*)::int AS total FROM elemento_configuracion ci
-         WHERE ci.estado_registro = true
-           AND NOT EXISTS (SELECT 1 FROM ci_relacion r WHERE r.id_ci_padre = ci.id_ci OR r.id_ci_hijo = ci.id_ci)`
-      ),
-      conteo(
-        `SELECT COUNT(*)::int AS total FROM elemento_configuracion ci
-         WHERE ci.estado_registro = true AND ci.criticidad = 'CRITICA'
-           AND NOT EXISTS (SELECT 1 FROM ci_relacion r WHERE r.id_ci_padre = ci.id_ci OR r.id_ci_hijo = ci.id_ci)`
-      ),
-      conteo(`SELECT COUNT(*)::int AS total FROM activo WHERE estado_registro = true AND id_usuario_custodio IS NULL AND estado_activo = 'EN_OPERACION'`),
-      conteo(`SELECT COUNT(*)::int AS total FROM elemento_configuracion WHERE estado_registro = true AND id_departamento_soporte IS NULL`),
-      conteo(
-        `SELECT COUNT(*)::int AS total FROM (
-           SELECT numero_serie FROM activo
-           WHERE estado_registro = true AND numero_serie IS NOT NULL AND btrim(numero_serie) <> ''
-           GROUP BY numero_serie HAVING COUNT(*) > 1
-         ) d`
-      ),
-    ]);
+      llamarFuncionFila<Conteo>("fn_activo_contar_sin_ci"),
+      llamarFuncionFila<Conteo>("fn_elemento_configuracion_contar_sin_activo"),
+      llamarFuncionFila<Conteo>("fn_elemento_configuracion_contar_sin_relaciones"),
+      llamarFuncionFila<Conteo>("fn_elemento_configuracion_contar_criticos_sin_relaciones"),
+      llamarFuncionFila<Conteo>("fn_activo_contar_sin_custodio"),
+      llamarFuncionFila<Conteo>("fn_elemento_configuracion_contar_sin_soporte"),
+      llamarFuncionFila<Conteo>("fn_cmdb_contar"),
+    ])
+  ).map(total);
 
-  const muestraSinCi = await query(
-    `SELECT a.codigo_patrimonial, a.tipo_activo, a.marca, a.modelo
-     FROM activo a
-     WHERE a.estado_registro = true
-       AND NOT EXISTS (SELECT 1 FROM elemento_configuracion ci WHERE ci.id_activo = a.id_activo AND ci.estado_registro = true)
-     ORDER BY a.codigo_patrimonial LIMIT 10`
-  );
-  const muestraCiHuerfano = await query(
-    `SELECT ci.codigo_ci, ci.nombre, ci.tipo_ci, ci.criticidad
-     FROM elemento_configuracion ci
-     WHERE ci.estado_registro = true AND ci.id_activo IS NULL
-     ORDER BY ci.codigo_ci LIMIT 10`
-  );
-  const muestraCiSinRelacion = await query(
-    `SELECT ci.codigo_ci, ci.nombre, ci.tipo_ci, ci.criticidad
-     FROM elemento_configuracion ci
-     WHERE ci.estado_registro = true
-       AND NOT EXISTS (SELECT 1 FROM ci_relacion r WHERE r.id_ci_padre = ci.id_ci OR r.id_ci_hijo = ci.id_ci)
-     ORDER BY ci.criticidad, ci.codigo_ci LIMIT 10`
-  );
+  const muestraSinCi = await llamarFuncion("fn_activo_listar_resultados_cmdb");
+  const muestraCiHuerfano = await llamarFuncion("fn_elemento_configuracion_muestra_sin_activo");
+  const muestraCiSinRelacion = await llamarFuncion("fn_elemento_configuracion_muestra_sin_relaciones");
 
   return {
     controles: [

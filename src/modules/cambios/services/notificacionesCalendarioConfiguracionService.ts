@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 // Snapshot de fábrica referencial para submódulo 1.3.3.4
@@ -308,7 +308,7 @@ export interface ResultadoConfig {
 }
 
 // Algoritmo de cálculo de diferencias semánticas (Pattern 3.1).
-// Se conserva la redacción exacta del diff mostrado en la UI.
+// Se conserva la redacción exacta de las diferencias mostradas en la UI.
 function calcularDiff(base: any, nuevo: any): { agregados: string[]; modificados: string[]; eliminados: string[] } {
   const agregados: string[] = [];
   const modificados: string[] = [];
@@ -364,95 +364,46 @@ function calcularDiff(base: any, nuevo: any): { agregados: string[]; modificados
 
 export async function obtenerConfiguracionNotificacionesCalendario(idUsuario: number | undefined, pestana: string) {
   // Versión publicada activa
-  const versionPublicada = await queryRow(`
-    SELECT id_version, numero_version, snapshot, fecha_creacion, motivo, impacto_resumen, id_usuario_creacion
-    FROM configuracion_modulo_versiones
-    WHERE modulo = 'gestion_de_cambios' AND pantalla = '1.3.3.4' AND pestana = $1 AND es_publicada = true
-    ORDER BY numero_version DESC LIMIT 1
-  `, [pestana]);
+  const versionPublicada = await llamarFuncionFila("fn_version_publicada", ["gestion_de_cambios", "1.3.3.4", pestana]);
 
   // Borrador activo
-  const borradorActual = await queryRow(`
-    SELECT id_version, numero_version, snapshot, diff, fecha_creacion, motivo, id_usuario_creacion
-    FROM configuracion_modulo_versiones
-    WHERE modulo = 'gestion_de_cambios' AND pantalla = '1.3.3.4' AND pestana = $1 AND es_borrador = true
-    ORDER BY id_version DESC LIMIT 1
-  `, [pestana]);
+  const borradorActual = await llamarFuncionFila("fn_version_borrador", ["gestion_de_cambios", "1.3.3.4", pestana]);
 
   // Bloqueo concurrente (15 min)
   const recursoLock = `cambios:1.3.3.4:${pestana}`;
-  const bloqueoActual = await queryRow(`
-    SELECT b.id_bloqueo, b.id_usuario, b.fecha_bloqueo, b.fecha_expiracion, 
-           CONCAT(u.nombres, ' ', u.apellido_paterno) as nombre_completo, u.correo_electronico as correo
-    FROM bloqueo_edicion_concurrente b
-    LEFT JOIN usuario u ON b.id_usuario = u.id_usuario
-    WHERE b.recurso = $1 AND b.fecha_expiracion > NOW()
-  `, [recursoLock]);
+  const bloqueoActual = await llamarFuncionFila("fn_edicion_bloqueo_detalle", [recursoLock]);
 
-  const snapshotBase = versionPublicada?.snapshot || VALORES_FABRICA_1334[pestana] || {};
-  const snapshotActivo = borradorActual?.snapshot || snapshotBase;
-  const diff = calcularDiff(snapshotBase, snapshotActivo);
+  const snapshotBase = versionPublicada?.instantanea || VALORES_FABRICA_1334[pestana] || {};
+  const snapshotActivo = borradorActual?.instantanea || snapshotBase;
+  const diferencias = calcularDiff(snapshotBase, snapshotActivo);
 
   // Contar RFCs abiertas que podrían ser impactadas
-  const rfcsAbiertas = await queryRow(`
-    SELECT COUNT(*) as total FROM cambio 
-    WHERE estado_registro = true AND (id_estado IS NULL OR id_estado NOT IN (10, 11, 12))
-  `);
+  const rfcsAbiertas = await llamarFuncionFila("fn_cambio_contar_configuracion_flujo_evaluacion");
 
   // Historial de versiones
-  const historialVersiones = await query(`
-    SELECT cmv.id_version, cmv.numero_version, cmv.es_publicada, cmv.es_borrador, cmv.fecha_creacion, cmv.motivo, cmv.impacto_resumen, cmv.id_usuario_creacion,
-           CONCAT(u.nombres, ' ', u.apellido_paterno) as autor_nombre
-    FROM configuracion_modulo_versiones cmv
-    LEFT JOIN usuario u ON u.id_usuario = cmv.id_usuario_creacion
-    WHERE cmv.modulo = 'gestion_de_cambios' AND cmv.pantalla = '1.3.3.4' AND cmv.pestana = $1
-    ORDER BY cmv.id_version DESC LIMIT 20
-  `, [pestana]);
+  const historialVersiones = await llamarFuncion("fn_version_historial", ["gestion_de_cambios", "1.3.3.4", pestana]);
 
   // Catálogos auxiliares para selectores y simulador
-  const usuariosCatalogo = await query(`
-    SELECT u.id_usuario, CONCAT(u.nombres, ' ', u.apellido_paterno) as nombre_completo, u.correo_electronico,
-           p.nombre as perfil, p.id_perfil
-    FROM usuario u
-    LEFT JOIN usuario_perfiles up ON up.id_usuario = u.id_usuario
-    LEFT JOIN perfiles p ON p.id_perfil = up.id_perfil
-    WHERE u.estado_registro = true
-    ORDER BY u.nombres, u.apellido_paterno
-  `);
+  const usuariosCatalogo = await llamarFuncion("fn_usuario_listar_configuracion_flujo_evaluacion");
 
-  const departamentosCatalogo = await query(`
-    SELECT id_departamento_empresa as id_departamento, nombre
-    FROM departamento_empresa
-    WHERE estado_registro = true
-    ORDER BY nombre
-  `);
+  const departamentosCatalogo = await llamarFuncion("fn_departamento_empresa_listar_configuracion_flujo");
 
-  const serviciosCatalogo = await query(`
-    SELECT id_servicio, nombre, es_critico
-    FROM servicio_catalogo
-    WHERE estado_registro = true
-    ORDER BY nombre
-  `);
+  const serviciosCatalogo = await llamarFuncion("fn_servicio_catalogo_listar_configuracion_notificaciones");
 
-  const ciCatalogo = await query(`
-    SELECT id_ci, codigo_ci, nombre, criticidad, ambiente
-    FROM elemento_configuracion
-    WHERE estado_registro = true
-    ORDER BY nombre
-  `);
+  const ciCatalogo = await llamarFuncion("fn_elemento_configuracion_listar_configuracion");
 
   return {
     pestana,
     version_publicada: versionPublicada ? {
       ...versionPublicada,
-      snapshot: versionPublicada.snapshot || VALORES_FABRICA_1334[pestana]
+      instantanea: versionPublicada.instantanea || VALORES_FABRICA_1334[pestana]
     } : {
       numero_version: 1,
-      snapshot: VALORES_FABRICA_1334[pestana]
+      instantanea: VALORES_FABRICA_1334[pestana]
     },
     borrador: borradorActual ? {
       ...borradorActual,
-      snapshot: borradorActual.snapshot
+      instantanea: borradorActual.instantanea
     } : null,
     tiene_borrador: !!borradorActual,
     bloqueo: bloqueoActual ? {
@@ -460,7 +411,7 @@ export async function obtenerConfiguracionNotificacionesCalendario(idUsuario: nu
       usuario_nombre: bloqueoActual.nombre_completo || "Otro usuario",
       expira_en: bloqueoActual.fecha_expiracion
     } : null,
-    diff_preview: diff,
+    diff_preview: diferencias,
     rfcs_abiertas_impactadas: parseInt(rfcsAbiertas?.total || "0", 10),
     historial_versiones: historialVersiones || [],
     catalogo_usuarios: usuariosCatalogo || [],
@@ -471,7 +422,7 @@ export async function obtenerConfiguracionNotificacionesCalendario(idUsuario: nu
 }
 
 export async function procesarAccionNotificacionesCalendario(idUsuario: number, body: any): Promise<ResultadoConfig> {
-  const { accion, pestana, snapshot, motivo, version_id_origen } = body;
+  const { accion, pestana, instantanea, motivo, version_id_origen } = body;
 
   if (!pestana) {
     throw new ErrorDominio("La pestaña es obligatoria");
@@ -481,10 +432,8 @@ export async function procesarAccionNotificacionesCalendario(idUsuario: number, 
   const recursoLock = `cambios:1.3.3.4:${pestana}`;
 
   if (accion === "adquirir_bloqueo") {
-    await query(`DELETE FROM bloqueo_edicion_concurrente WHERE recurso = $1 AND fecha_expiracion <= NOW()`, [recursoLock]);
-    const existente = await queryRow(`
-      SELECT id_bloqueo, id_usuario, fecha_expiracion FROM bloqueo_edicion_concurrente WHERE recurso = $1
-    `, [recursoLock]);
+    await llamarProcedimiento("sp_edicion_liberar_vencida", [recursoLock]);
+    const existente = await llamarFuncionFila("fn_edicion_bloqueo", [recursoLock]);
 
     if (existente && existente.id_usuario !== userId && new Date(existente.fecha_expiracion) > new Date()) {
       return {
@@ -496,46 +445,38 @@ export async function procesarAccionNotificacionesCalendario(idUsuario: number, 
       };
     }
 
-    await query(`
-      INSERT INTO bloqueo_edicion_concurrente (recurso, id_usuario, fecha_bloqueo, fecha_expiracion)
-      VALUES ($1, $2, NOW(), NOW() + INTERVAL '15 minutes')
-      ON CONFLICT (recurso) DO UPDATE SET 
-        id_usuario = EXCLUDED.id_usuario,
-        fecha_bloqueo = NOW(),
-        fecha_expiracion = NOW() + INTERVAL '15 minutes'
-    `, [recursoLock, userId]);
+    await llamarProcedimiento("sp_edicion_tomar", [recursoLock, userId]);
 
     return { httpStatus: 200, payload: { ok: true, mensaje: "Bloqueo adquirido" } };
   }
 
   if (accion === "liberar_bloqueo") {
-    await query(`DELETE FROM bloqueo_edicion_concurrente WHERE recurso = $1 AND id_usuario = $2`, [recursoLock, userId]);
+    await llamarProcedimiento("sp_edicion_liberar_propia", [recursoLock, userId]);
     return { httpStatus: 200, payload: { ok: true, mensaje: "Bloqueo liberado" } };
   }
 
   if (accion === "guardar_borrador") {
-    const versionPub = await queryRow(`
-      SELECT snapshot, numero_version FROM configuracion_modulo_versiones
-      WHERE modulo = 'gestion_de_cambios' AND pantalla = '1.3.3.4' AND pestana = $1 AND es_publicada = true
-      ORDER BY numero_version DESC LIMIT 1
-    `, [pestana]);
+    const versionPub = await llamarFuncionFila("fn_version_publicada_contenido", ["gestion_de_cambios", "1.3.3.4", pestana]);
 
-    const diff = calcularDiff(versionPub?.snapshot || VALORES_FABRICA_1334[pestana], snapshot);
+    const diferencias = calcularDiff(versionPub?.instantanea || VALORES_FABRICA_1334[pestana], instantanea);
 
     // Eliminar borrador anterior si existiese
-    await query(`
-      DELETE FROM configuracion_modulo_versiones
-      WHERE modulo = 'gestion_de_cambios' AND pantalla = '1.3.3.4' AND pestana = $1 AND es_borrador = true
-    `, [pestana]);
+    await llamarProcedimiento("sp_version_descartar_borrador", ["gestion_de_cambios", "1.3.3.4", pestana]);
 
     // Insertar nuevo borrador
-    const nuevoBorrador = await queryRow(`
-      INSERT INTO configuracion_modulo_versiones (
-        modulo, pantalla, pestana, numero_version, es_publicada, es_borrador, snapshot, diff, motivo, id_usuario_creacion
-      ) VALUES (
-        'gestion_de_cambios', '1.3.3.4', $1, $2, false, true, $3, $4, $5, $6
-      ) RETURNING id_version, fecha_creacion
-    `, [pestana, (versionPub?.numero_version || 1), JSON.stringify(snapshot), JSON.stringify(diff), motivo || "Borrador de trabajo", userId]);
+    const nuevoBorrador = await llamarProcedimientoFila("sp_version_registrar", [
+      "gestion_de_cambios",
+      "1.3.3.4",
+      pestana,
+      (versionPub?.numero_version || 1),
+      false,
+      true,
+      JSON.stringify(instantanea),
+      JSON.stringify(diferencias),
+      motivo || "Borrador de trabajo",
+      null,
+      userId,
+    ], 3);
 
     return {
       httpStatus: 200,
@@ -544,8 +485,8 @@ export async function procesarAccionNotificacionesCalendario(idUsuario: number, 
         mensaje: "Borrador guardado exitosamente",
         borrador: {
           id_version: nuevoBorrador?.id_version,
-          snapshot,
-          diff,
+          instantanea,
+          diferencias,
           fecha_creacion: nuevoBorrador?.fecha_creacion
         }
       }
@@ -558,28 +499,27 @@ export async function procesarAccionNotificacionesCalendario(idUsuario: number, 
       throw new ErrorDominio("No existen valores de fábrica para esta pestaña", 404);
     }
 
-    const versionPub = await queryRow(`
-      SELECT numero_version FROM configuracion_modulo_versiones
-      WHERE modulo = 'gestion_de_cambios' AND pantalla = '1.3.3.4' AND pestana = $1 AND es_publicada = true
-      ORDER BY numero_version DESC LIMIT 1
-    `, [pestana]);
+    const versionPub = await llamarFuncionFila("fn_version_publicada_numero", ["gestion_de_cambios", "1.3.3.4", pestana]);
 
-    const diff = calcularDiff(versionPub?.snapshot, fabrica);
+    const diferencias = calcularDiff(versionPub?.instantanea, fabrica);
 
-    await query(`
-      DELETE FROM configuracion_modulo_versiones
-      WHERE modulo = 'gestion_de_cambios' AND pantalla = '1.3.3.4' AND pestana = $1 AND es_borrador = true
-    `, [pestana]);
+    await llamarProcedimiento("sp_version_descartar_borrador", ["gestion_de_cambios", "1.3.3.4", pestana]);
 
-    await query(`
-      INSERT INTO configuracion_modulo_versiones (
-        modulo, pantalla, pestana, numero_version, es_publicada, es_borrador, snapshot, diff, motivo, id_usuario_creacion
-      ) VALUES (
-        'gestion_de_cambios', '1.3.3.4', $1, $2, false, true, $3, $4, 'Restauración a valores de fábrica', $5
-      )
-    `, [pestana, (versionPub?.numero_version || 1), JSON.stringify(fabrica), JSON.stringify(diff), userId]);
+    await llamarProcedimientoFila("sp_version_registrar", [
+      "gestion_de_cambios",
+      "1.3.3.4",
+      pestana,
+      (versionPub?.numero_version || 1),
+      false,
+      true,
+      JSON.stringify(fabrica),
+      JSON.stringify(diferencias),
+      "Restauración a valores de fábrica",
+      null,
+      userId,
+    ], 3);
 
-    return { httpStatus: 200, payload: { ok: true, mensaje: "Valores de fábrica cargados en borrador", snapshot: fabrica, diff } };
+    return { httpStatus: 200, payload: { ok: true, mensaje: "Valores de fábrica cargados en borrador", instantanea: fabrica, diferencias } };
   }
 
   if (accion === "restaurar_version") {
@@ -587,43 +527,39 @@ export async function procesarAccionNotificacionesCalendario(idUsuario: number, 
       throw new ErrorDominio("version_id_origen es obligatorio");
     }
 
-    const versionHistorica = await queryRow(`
-      SELECT snapshot, numero_version FROM configuracion_modulo_versiones
-      WHERE id_version = $1 AND modulo = 'gestion_de_cambios' AND pantalla = '1.3.3.4'
-    `, [version_id_origen]);
+    const versionHistorica = await llamarFuncionFila("fn_version_contenido_de_pantalla", [version_id_origen, "gestion_de_cambios", "1.3.3.4"]);
 
-    if (!versionHistorica?.snapshot) {
+    if (!versionHistorica?.instantanea) {
       throw new ErrorDominio("Versión histórica no encontrada", 404);
     }
 
-    const versionPub = await queryRow(`
-      SELECT snapshot, numero_version FROM configuracion_modulo_versiones
-      WHERE modulo = 'gestion_de_cambios' AND pantalla = '1.3.3.4' AND pestana = $1 AND es_publicada = true
-      ORDER BY numero_version DESC LIMIT 1
-    `, [pestana]);
+    const versionPub = await llamarFuncionFila("fn_version_publicada_contenido", ["gestion_de_cambios", "1.3.3.4", pestana]);
 
-    const diff = calcularDiff(versionPub?.snapshot, versionHistorica.snapshot);
+    const diferencias = calcularDiff(versionPub?.instantanea, versionHistorica.instantanea);
 
-    await query(`
-      DELETE FROM configuracion_modulo_versiones
-      WHERE modulo = 'gestion_de_cambios' AND pantalla = '1.3.3.4' AND pestana = $1 AND es_borrador = true
-    `, [pestana]);
+    await llamarProcedimiento("sp_version_descartar_borrador", ["gestion_de_cambios", "1.3.3.4", pestana]);
 
-    await query(`
-      INSERT INTO configuracion_modulo_versiones (
-        modulo, pantalla, pestana, numero_version, es_publicada, es_borrador, snapshot, diff, motivo, id_usuario_creacion
-      ) VALUES (
-        'gestion_de_cambios', '1.3.3.4', $1, $2, false, true, $3, $4, $5, $6
-      )
-    `, [pestana, (versionPub?.numero_version || 1), JSON.stringify(versionHistorica.snapshot), JSON.stringify(diff), `Restaurado desde v${versionHistorica.numero_version}`, userId]);
+    await llamarProcedimientoFila("sp_version_registrar", [
+      "gestion_de_cambios",
+      "1.3.3.4",
+      pestana,
+      (versionPub?.numero_version || 1),
+      false,
+      true,
+      JSON.stringify(versionHistorica.instantanea),
+      JSON.stringify(diferencias),
+      `Restaurado desde v${versionHistorica.numero_version}`,
+      null,
+      userId,
+    ], 3);
 
     return {
       httpStatus: 200,
       payload: {
         ok: true,
         mensaje: `Versión ${versionHistorica.numero_version} cargada en borrador`,
-        snapshot: versionHistorica.snapshot,
-        diff
+        instantanea: versionHistorica.instantanea,
+        diferencias
       }
     };
   }
@@ -632,10 +568,10 @@ export async function procesarAccionNotificacionesCalendario(idUsuario: number, 
 }
 
 export async function publicarConfiguracionNotificacionesCalendario(idUsuario: number, body: any) {
-  const { pestana, snapshot, motivo, impacto_resumen } = body;
+  const { pestana, instantanea, motivo, impacto_resumen } = body;
 
-  if (!pestana || !snapshot) {
-    throw new ErrorDominio("Pestaña y snapshot son obligatorios");
+  if (!pestana || !instantanea) {
+    throw new ErrorDominio("Pestaña y contenido son obligatorios");
   }
 
   if (!motivo || motivo.trim().length < 5) {
@@ -646,87 +582,44 @@ export async function publicarConfiguracionNotificacionesCalendario(idUsuario: n
   const recursoLock = `cambios:1.3.3.4:${pestana}`;
 
   // Validar bloqueo concurrente
-  const bloqueoActual = await queryRow(`
-    SELECT id_usuario, fecha_expiracion FROM bloqueo_edicion_concurrente 
-    WHERE recurso = $1 AND fecha_expiracion > NOW()
-  `, [recursoLock]);
+  const bloqueoActual = await llamarFuncionFila("fn_edicion_usuario_y_expiracion", [recursoLock]);
 
   if (bloqueoActual && bloqueoActual.id_usuario !== userId) {
     throw new ErrorDominio("No puede publicar: la pestaña está bloqueada por otro usuario", 423);
   }
 
   // Obtener versión publicada actual
-  const versionActual = await queryRow(`
-    SELECT id_version, numero_version, snapshot FROM configuracion_modulo_versiones
-    WHERE modulo = 'gestion_de_cambios' AND pantalla = '1.3.3.4' AND pestana = $1 AND es_publicada = true
-    ORDER BY numero_version DESC LIMIT 1
-  `, [pestana]);
+  const versionActual = await llamarFuncionFila("fn_version_publicada_resumen", ["gestion_de_cambios", "1.3.3.4", pestana]);
 
   const nuevoNumeroVersion = (versionActual?.numero_version || 0) + 1;
-  const diff = calcularDiff(versionActual?.snapshot || VALORES_FABRICA_1334[pestana], snapshot);
+  const diferencias = calcularDiff(versionActual?.instantanea || VALORES_FABRICA_1334[pestana], instantanea);
 
   // Marcar anteriores como no publicadas
-  await query(`
-    UPDATE configuracion_modulo_versiones
-    SET es_publicada = false
-    WHERE modulo = 'gestion_de_cambios' AND pantalla = '1.3.3.4' AND pestana = $1
-  `, [pestana]);
+  await llamarProcedimiento("sp_version_retirar_publicada", ["gestion_de_cambios", "1.3.3.4", pestana]);
 
   // Insertar nueva versión publicada
-  const nuevaVersion = await queryRow(`
-    INSERT INTO configuracion_modulo_versiones (
-      modulo, pantalla, pestana, numero_version, es_publicada, es_borrador, snapshot, diff, motivo, impacto_resumen, id_usuario_creacion
-    ) VALUES (
-      'gestion_de_cambios', '1.3.3.4', $1, $2, true, false, $3, $4, $5, $6, $7
-    ) RETURNING id_version, numero_version, fecha_creacion
-  `, [pestana, nuevoNumeroVersion, JSON.stringify(snapshot), JSON.stringify(diff), motivo.trim(), impacto_resumen || "Publicación de configuración", userId]);
+  const nuevaVersion = await llamarProcedimientoFila("sp_version_registrar", [
+    "gestion_de_cambios",
+    "1.3.3.4",
+    pestana,
+    nuevoNumeroVersion,
+    true,
+    false,
+    JSON.stringify(instantanea),
+    JSON.stringify(diferencias),
+    motivo.trim(),
+    impacto_resumen || "Publicación de configuración",
+    userId,
+  ], 3);
 
   // Eliminar borrador
-  await query(`
-    DELETE FROM configuracion_modulo_versiones
-    WHERE modulo = 'gestion_de_cambios' AND pantalla = '1.3.3.4' AND pestana = $1 AND es_borrador = true
-  `, [pestana]);
+  await llamarProcedimiento("sp_version_descartar_borrador", ["gestion_de_cambios", "1.3.3.4", pestana]);
 
   // Sincronización con tablas físicas compartidas
-  if (pestana === "ventanas_mantenimiento" && Array.isArray(snapshot.ventanas)) {
-    for (const v of snapshot.ventanas) {
+  if (pestana === "ventanas_mantenimiento" && Array.isArray(instantanea.ventanas)) {
+    for (const v of instantanea.ventanas) {
       if (!v.codigo) continue;
-      await query(`
-        INSERT INTO ventanas_mantenimiento (
-          codigo, nombre, descripcion, recurrencia, dias_semana, regla_mensual,
-          hora_inicio, hora_fin, cruce_medianoche, fecha_vigencia_desde, fecha_vigencia_hasta,
-          excepciones_fechas, alcance_tipo, id_servicios, clases_ci, entornos, id_departamentos,
-          tipos_cambio_permitidos, capacidad_simultanea, capacidad_acumulada,
-          permite_interrupcion, permite_en_feriados, color, activo, fecha_modificacion
-        ) VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, NOW()
-        )
-        ON CONFLICT (codigo) DO UPDATE SET
-          nombre = EXCLUDED.nombre,
-          descripcion = EXCLUDED.descripcion,
-          recurrencia = EXCLUDED.recurrencia,
-          dias_semana = EXCLUDED.dias_semana,
-          regla_mensual = EXCLUDED.regla_mensual,
-          hora_inicio = EXCLUDED.hora_inicio,
-          hora_fin = EXCLUDED.hora_fin,
-          cruce_medianoche = EXCLUDED.cruce_medianoche,
-          fecha_vigencia_desde = EXCLUDED.fecha_vigencia_desde,
-          fecha_vigencia_hasta = EXCLUDED.fecha_vigencia_hasta,
-          excepciones_fechas = EXCLUDED.excepciones_fechas,
-          alcance_tipo = EXCLUDED.alcance_tipo,
-          id_servicios = EXCLUDED.id_servicios,
-          clases_ci = EXCLUDED.clases_ci,
-          entornos = EXCLUDED.entornos,
-          id_departamentos = EXCLUDED.id_departamentos,
-          tipos_cambio_permitidos = EXCLUDED.tipos_cambio_permitidos,
-          capacidad_simultanea = EXCLUDED.capacidad_simultanea,
-          capacidad_acumulada = EXCLUDED.capacidad_acumulada,
-          permite_interrupcion = EXCLUDED.permite_interrupcion,
-          permite_en_feriados = EXCLUDED.permite_en_feriados,
-          color = EXCLUDED.color,
-          activo = EXCLUDED.activo,
-          fecha_modificacion = NOW();
-      `, [
+      await llamarProcedimiento("sp_ventanas_mantenimiento_guardar", [
         v.codigo, v.nombre, v.descripcion || "", v.recurrencia || "semanal",
         JSON.stringify(v.dias_semana || []), JSON.stringify(v.regla_mensual || {}),
         v.hora_inicio, v.hora_fin, !!v.cruce_medianoche,
@@ -740,18 +633,11 @@ export async function publicarConfiguracionNotificacionesCalendario(idUsuario: n
         v.color || "#2563eb", !!v.activo
       ]);
     }
-  } else if (pestana === "periodos_congelamiento" && Array.isArray(snapshot.periodos)) {
-    for (const p of snapshot.periodos) {
+  } else if (pestana === "periodos_congelamiento" && Array.isArray(instantanea.periodos)) {
+    for (const p of instantanea.periodos) {
       if (!p.nombre) continue;
       if (p.id && typeof p.id === "number") {
-        await query(`
-          UPDATE periodos_congelamiento SET
-            nombre = $1, motivo = $2, descripcion = $3, fecha_inicio = $4, fecha_fin = $5,
-            recurrente_anual = $6, mes_dia_inicio = $7, mes_dia_fin = $8, alcance_tipo = $9,
-            id_servicios = $10, id_ci = $11, id_departamentos = $12, severidad = $13,
-            tipos_exentos = $14, dias_aviso_anticipado = $15, color = $16, activo = $17, fecha_modificacion = NOW()
-          WHERE id = $18
-        `, [
+        await llamarProcedimiento("sp_periodos_congelamiento_actualizar", [
           p.nombre, p.motivo || "cierre_contable", p.descripcion || "",
           p.fecha_inicio, p.fecha_fin, !!p.recurrente_anual,
           p.mes_dia_inicio || null, p.mes_dia_fin || null, p.alcance_tipo || "toda_la_organizacion",
@@ -760,14 +646,7 @@ export async function publicarConfiguracionNotificacionesCalendario(idUsuario: n
           parseInt(p.dias_aviso_anticipado || 7, 10), p.color || "#dc2626", !!p.activo, p.id
         ]);
       } else {
-        await query(`
-          INSERT INTO periodos_congelamiento (
-            nombre, motivo, descripcion, fecha_inicio, fecha_fin,
-            recurrente_anual, mes_dia_inicio, mes_dia_fin, alcance_tipo,
-            id_servicios, id_ci, id_departamentos, severidad,
-            tipos_exentos, dias_aviso_anticipado, color, activo
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
-        `, [
+        await llamarProcedimiento("sp_periodos_congelamiento_crear_configuracion", [
           p.nombre, p.motivo || "cierre_contable", p.descripcion || "",
           p.fecha_inicio, p.fecha_fin, !!p.recurrente_anual,
           p.mes_dia_inicio || null, p.mes_dia_fin || null, p.alcance_tipo || "toda_la_organizacion",
@@ -777,34 +656,25 @@ export async function publicarConfiguracionNotificacionesCalendario(idUsuario: n
         ]);
       }
     }
-  } else if (pestana === "feriados" && Array.isArray(snapshot.feriados)) {
-    for (const f of snapshot.feriados) {
+  } else if (pestana === "feriados" && Array.isArray(instantanea.feriados)) {
+    for (const f of instantanea.feriados) {
       if (!f.nombre || !f.fecha_inicio) continue;
       if (f.id && typeof f.id === "number") {
-        await query(`
-          UPDATE calendario_feriados SET
-            fecha_inicio = $1, fecha_fin = $2, nombre = $3, tipo = $4, alcance = $5,
-            recurrente_anual = $6, activo = $7, fecha_modificacion = NOW()
-          WHERE id = $8
-        `, [f.fecha_inicio, f.fecha_fin || f.fecha_inicio, f.nombre, f.tipo || "nacional", f.alcance || "toda_la_organizacion", !!f.recurrente_anual, !!f.activo, f.id]);
+        await llamarProcedimiento("sp_calendario_feriados_actualizar", [f.fecha_inicio, f.fecha_fin || f.fecha_inicio, f.nombre, f.tipo || "nacional", f.alcance || "toda_la_organizacion", !!f.recurrente_anual, !!f.activo, f.id]);
       } else {
-        await query(`
-          INSERT INTO calendario_feriados (
-            fecha_inicio, fecha_fin, nombre, tipo, alcance, recurrente_anual, activo
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7)
-        `, [f.fecha_inicio, f.fecha_fin || f.fecha_inicio, f.nombre, f.tipo || "nacional", f.alcance || "toda_la_organizacion", !!f.recurrente_anual, !!f.activo]);
+        await llamarProcedimiento("sp_calendario_feriados_crear", [f.fecha_inicio, f.fecha_fin || f.fecha_inicio, f.nombre, f.tipo || "nacional", f.alcance || "toda_la_organizacion", !!f.recurrente_anual, !!f.activo]);
       }
     }
   }
 
   // Liberar bloqueo concurrente
-  await query(`DELETE FROM bloqueo_edicion_concurrente WHERE recurso = $1`, [recursoLock]);
+  await llamarProcedimiento("sp_edicion_liberar", [recursoLock]);
 
   return {
     ok: true,
     mensaje: `Versión ${nuevoNumeroVersion} publicada exitosamente`,
     version: nuevaVersion,
-    diff
+    diferencias
   };
 }
 
@@ -817,16 +687,10 @@ export async function descartarBorradorNotificacionesCalendario(idUsuario: numbe
   const recursoLock = `cambios:1.3.3.4:${pestana}`;
 
   // Eliminar borrador
-  await query(`
-    DELETE FROM configuracion_modulo_versiones
-    WHERE modulo = 'gestion_de_cambios' AND pantalla = '1.3.3.4' AND pestana = $1 AND es_borrador = true
-  `, [pestana]);
+  await llamarProcedimiento("sp_version_descartar_borrador", ["gestion_de_cambios", "1.3.3.4", pestana]);
 
   // Liberar bloqueo
-  await query(`
-    DELETE FROM bloqueo_edicion_concurrente 
-    WHERE recurso = $1 AND id_usuario = $2
-  `, [recursoLock, userId]);
+  await llamarProcedimiento("sp_edicion_liberar_propia", [recursoLock, userId]);
 
   return { ok: true, mensaje: "Borrador descartado y bloqueo liberado" };
 }

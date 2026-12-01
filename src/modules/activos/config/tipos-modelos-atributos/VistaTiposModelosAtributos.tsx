@@ -183,7 +183,7 @@ export default function TiposModelosAtributosPage({
         setFechaPublicada(data.version_publicada?.fecha_creacion || "");
         setAutorPublicada(data.version_publicada?.autor_nombre || "Administrador");
 
-        const snapshotActual = data.borrador?.snapshot || data.version_publicada?.snapshot || {};
+        const snapshotActual = data.borrador?.instantanea || data.version_publicada?.instantanea || {};
         setConfigSnapshot(snapshotActual);
         setSnapshotsPorTab((prev) => ({
           ...prev,
@@ -231,9 +231,9 @@ export default function TiposModelosAtributosPage({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             pestana: tId,
-            snapshot: snap,
+            instantanea: snap,
             motivo: `Actualización de catálogo en pestaña ${tId}`,
-            diff: { tipo: "modificacion_general", pestana: tId }
+            diferencias: { tipo: "modificacion_general", pestana: tId }
           })
         });
         const data = await res.json();

@@ -18,7 +18,7 @@ interface ErrorConocidoItem {
   urgencia_nombre?: string;
   metodo_analisis: string | null;
   causa_raiz: string | null;
-  workaround: string | null;
+  solucion_temporal: string | null;
   incidentes_asociados?: { codigo_ticket: string; titulo: string }[];
 }
 
@@ -38,7 +38,7 @@ export default function VistaKedb() {
     titulo: "",
     descripcion: "",
     causa_raiz: "",
-    workaround: "",
+    solucion_temporal: "",
     id_impacto: 2,
     id_urgencia: 2,
     metodo_analisis: "5_porques",
@@ -64,7 +64,7 @@ export default function VistaKedb() {
         const dataTodos = await resTodos.json();
         if (Array.isArray(dataTodos)) {
           const pends = dataTodos.filter(
-            (p: any) => !p.es_error_conocido && (p.causa_raiz || p.workaround)
+            (p: any) => !p.es_error_conocido && (p.causa_raiz || p.solucion_temporal)
           );
           setPropuestas(pends);
         }
@@ -142,8 +142,8 @@ export default function VistaKedb() {
       setError("Debe documentar la causa raíz identificada para este error conocido.");
       return;
     }
-    if (!form.workaround.trim()) {
-      setError("Debe documentar la solución temporal (workaround) para mitigación rápida.");
+    if (!form.solucion_temporal.trim()) {
+      setError("Debe documentar la solución temporal para mitigación rápida.");
       return;
     }
 
@@ -159,7 +159,7 @@ export default function VistaKedb() {
           titulo: form.titulo.trim(),
           descripcion: form.descripcion.trim(),
           causa_raiz: form.causa_raiz.trim(),
-          workaround: form.workaround.trim(),
+          solucion_temporal: form.solucion_temporal.trim(),
           id_impacto: form.id_impacto,
           id_urgencia: form.id_urgencia,
           metodo_analisis: form.metodo_analisis,
@@ -176,7 +176,7 @@ export default function VistaKedb() {
           titulo: "",
           descripcion: "",
           causa_raiz: "",
-          workaround: "",
+          solucion_temporal: "",
           id_impacto: 2,
           id_urgencia: 2,
           metodo_analisis: "5_porques",
@@ -199,7 +199,7 @@ export default function VistaKedb() {
       k.titulo.toLowerCase().includes(q) ||
       (k.descripcion && k.descripcion.toLowerCase().includes(q)) ||
       (k.causa_raiz && k.causa_raiz.toLowerCase().includes(q)) ||
-      (k.workaround && k.workaround.toLowerCase().includes(q))
+      (k.solucion_temporal && k.solucion_temporal.toLowerCase().includes(q))
     );
   });
 
@@ -226,9 +226,9 @@ export default function VistaKedb() {
           </h1>
           <p className="descripcion-pagina">
             {pestanaActiva === "plantillas"
-              ? "Causas raíz documentadas y soluciones temporales (workarounds) para acelerar la resolución de incidentes."
+              ? "Causas raíz documentadas y soluciones temporales (soluciones temporales) para acelerar la resolución de incidentes."
               : pestanaActiva === "registrar"
-              ? "Documenta la causa raíz y el workaround de un problema; quedará pendiente de aprobación antes de publicarse."
+              ? "Documenta la causa raíz y la solución temporal de un problema; quedará pendiente de aprobación antes de publicarse."
               : "Errores conocidos propuestos que esperan revisión antes de publicarse en la KEDB."}
           </p>
         </div>
@@ -252,7 +252,7 @@ export default function VistaKedb() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18, gap: 12, flexWrap: "wrap" }}>
             <input
               type="text"
-              placeholder="Buscar error conocido por síntoma, causa raíz o workaround..."
+              placeholder="Buscar error conocido por síntoma, causa raíz o solución temporal..."
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               style={{
@@ -317,7 +317,7 @@ export default function VistaKedb() {
                     <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
                       <Link
                         href={`/plataforma/problemas/crear?titulo=${encodeURIComponent(k.titulo)}&descripcion=${encodeURIComponent(
-                          `${k.descripcion}\n\n[Causa Raíz Documentada]: ${k.causa_raiz || "N/A"}\n[Solución Temporal (Workaround)]: ${k.workaround || "N/A"}`
+                          `${k.descripcion}\n\n[Causa Raíz Documentada]: ${k.causa_raiz || "N/A"}\n[Solución Temporal (Workaround)]: ${k.solucion_temporal || "N/A"}`
                         )}&impacto=${k.id_impacto || 2}&urgencia=${k.id_urgencia || 2}&metodo=${encodeURIComponent(k.metodo_analisis || "5_porques")}`}
                         className="boton-primario"
                       >
@@ -339,10 +339,10 @@ export default function VistaKedb() {
 
                     <div style={{ backgroundColor: "#f0fdf4", border: "1px solid #dcfce7", borderRadius: 8, padding: 12 }}>
                       <div style={{ fontSize: 11, fontWeight: 700, color: "#166534", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                        Solución Temporal / Workaround (Mitigación Rápida)
+                        Solución Temporal (Mitigación Rápida)
                       </div>
                       <div style={{ fontSize: 12.5, color: "#14532d", marginTop: 4, lineHeight: 1.4 }}>
-                        {k.workaround || "Sin solución provisional registrada."}
+                        {k.solucion_temporal || "Sin solución provisional registrada."}
                       </div>
                     </div>
                   </div>
@@ -409,13 +409,13 @@ export default function VistaKedb() {
 
               <div>
                 <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#166534", marginBottom: 4 }}>
-                  Solución Temporal / Workaround (Mitigación Rápida) *
+                  Solución Temporal (Mitigación Rápida) *
                 </label>
                 <textarea
                   rows={4}
                   placeholder="Detalla los pasos que el técnico debe aplicar de inmediato para restaurar la operatividad..."
-                  value={form.workaround}
-                  onChange={(e) => setForm((p) => ({ ...p, workaround: e.target.value }))}
+                  value={form.solucion_temporal}
+                  onChange={(e) => setForm((p) => ({ ...p, solucion_temporal: e.target.value }))}
                   required
                   style={{ width: "100%", padding: "9px 12px", border: "1px solid #86efac", borderRadius: 8, fontSize: 13, backgroundColor: "#f0fdf4", boxSizing: "border-box" }}
                 />
@@ -500,7 +500,7 @@ export default function VistaKedb() {
               Propuestas de Errores Conocidos y Soluciones Temporales Pendientes de Aprobación
             </h2>
             <p style={{ fontSize: 13, color: "#64748b", margin: "4px 0 0" }}>
-              Revisa los análisis de causa raíz y workarounds documentados por los técnicos resolutores para aprobar su publicación oficial en la base KEDB.
+              Revisa los análisis de causa raíz y soluciones temporales documentados por los técnicos resolutores para aprobar su publicación oficial en la base KEDB.
             </p>
           </div>
 
@@ -508,7 +508,7 @@ export default function VistaKedb() {
             <div className="estado-vacio">
               <div style={{ fontWeight: 600, fontSize: 13.5, color: "#1e293b" }}>No hay publicaciones KEDB pendientes de revisión</div>
               <p style={{ fontSize: 12.5, color: "#64748b", margin: "4px 0 0" }}>
-                Todos los análisis y workarounds registrados ya se encuentran aprobados o en investigación.
+                Todos los análisis y soluciones temporales registrados ya se encuentran aprobados o en investigación.
               </p>
             </div>
           ) : (
@@ -563,8 +563,8 @@ export default function VistaKedb() {
                       <span style={{ color: "#1e293b" }}>{p.causa_raiz || "Pendiente de redacción"}</span>
                     </div>
                     <div>
-                      <strong style={{ color: "#334155", display: "block", marginBottom: 2 }}>Solución temporal (workaround):</strong>
-                      <span style={{ color: "#1e293b" }}>{p.workaround || "Sin workaround documentado"}</span>
+                      <strong style={{ color: "#334155", display: "block", marginBottom: 2 }}>Solución temporal:</strong>
+                      <span style={{ color: "#1e293b" }}>{p.solucion_temporal || "Sin solución temporal documentada"}</span>
                     </div>
                   </div>
                 </div>

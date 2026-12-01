@@ -1,18 +1,5 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncionFila, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
-
-/**
- * Aprobación de negocio de un cambio: la decide el Gestor de Área (perfil 5)
- * cuando el cambio afecta a su área empresarial. La lógica de cambio (registro
- * de la decisión y transición de estado) vive aquí; el rol resuelve su alcance
- * (su área) y delega. Movida desde src/modules/perfiles/gestor-area.
- */
-
-/** Condición reutilizable: el cambio $1 afecta al área empresarial $2. */
-const CAMBIOS_DEL_AREA = `(
-  c.id_usuario_solicitante IN (SELECT id_usuario FROM usuario WHERE id_departamento_empresa = $2)
-  OR c.id_incidente_origen IN (SELECT id_ticket FROM ticket WHERE id_departamento_empresa = $2)
-)`;
 
 export async function resolverAprobacionNegocio(
   idUsuario: number,
@@ -29,21 +16,10 @@ export async function resolverAprobacionNegocio(
     throw new ErrorDominio("El comentario de la decisión es obligatorio.");
   }
 
-  const alcance = await queryRow<{ existe: boolean }>(
-    `SELECT EXISTS (
-       SELECT 1 FROM cambio c
-       WHERE c.id_cambio = $1 AND c.estado_registro = true AND ${CAMBIOS_DEL_AREA}
-     ) AS existe`,
-    [idCambio, idDepartamentoEmpresa]
-  );
+  const alcance = await llamarFuncionFila<{ existe: boolean }>("fn_cambio_existe_aprobacion_negocio_resolver", [idCambio, idDepartamentoEmpresa]);
   if (!alcance?.existe) throw new ErrorDominio("El cambio no afecta a tu área.", 404);
 
-  const aprobacion = await queryRow<any>(
-    `INSERT INTO cambio_aprobacion (id_cambio, id_usuario_aprobador, decision, comentario)
-     VALUES ($1, $2, $3, $4)
-     RETURNING id_cambio_aprobacion, id_cambio, decision, fecha_decision`,
-    [idCambio, idUsuario, normalizada, String(comentario).trim()]
-  );
+  const aprobacion = await llamarProcedimientoFila<any>("sp_cambio_aprobacion_crear_aprobacion_negocio_resolver", [idCambio, idUsuario, normalizada, String(comentario).trim()], 4);
 
   // El V°B° del área queda como opinión para el CAB: no cambia el estado de la
   // RFC ni cuenta para el quórum (ver votacionCabService).

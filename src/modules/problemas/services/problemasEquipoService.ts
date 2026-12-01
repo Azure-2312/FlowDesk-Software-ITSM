@@ -5,7 +5,7 @@
 // sus integrantes, problemas activos de causa raíz e historial de problemas resueltos.
 // ============================================================================
 
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimientoFila } from "@/shared/lib/db";
 
 export interface IntegranteEquipoProblemas {
   id_usuario: number;
@@ -24,7 +24,7 @@ export interface ProblemaEquipoResumen {
   estado_nombre: string;
   color_estado: string;
   causa_raiz: string | null;
-  workaround: string | null;
+  solucion_temporal: string | null;
   metodo_analisis: string | null;
   tecnico_asignado: string;
   fecha_creacion: string;
@@ -60,16 +60,10 @@ function mapearEstadoProblema(idEstado: number): { nombre: string; color: string
 
 export async function obtenerDatosEquipoProblemas(idUsuario: number): Promise<DatosEquipoProblemas> {
   // 1. Obtener departamento del usuario
-  const usuarioInfo = await queryRow<{
+  const usuarioInfo = await llamarFuncionFila<{
     id_departamento: number | null;
     depto_nombre: string | null;
-  }>(
-    `SELECT u.id_departamento, COALESCE(d.nombre, 'Equipo Técnico de Soporte') AS depto_nombre
-     FROM usuario u
-     LEFT JOIN departamento_ti d ON d.id_departamento = u.id_departamento
-     WHERE u.id_usuario = $1`,
-    [idUsuario]
-  );
+  }>("fn_usuario_obtener_datos_equipo_trabajo", [idUsuario]);
 
   const idDepto = usuarioInfo?.id_departamento;
   const perteneceAEquipo = Boolean(idDepto);
@@ -78,26 +72,12 @@ export async function obtenerDatosEquipoProblemas(idUsuario: number): Promise<Da
   // 2. Obtener integrantes si pertenece a un equipo
   let integrantes: IntegranteEquipoProblemas[] = [];
   if (idDepto) {
-    const rows = await query<{
+    const rows = await llamarFuncion<{
       id_usuario: number;
       nombre_completo: string;
       correo: string;
       cargo: string | null;
-    }>(
-      `SELECT u.id_usuario,
-              CONCAT(u.nombres, ' ', u.apellido_paterno) AS nombre_completo,
-              u.correo_electronico AS correo,
-              COALESCE((
-                SELECT p.nombre FROM usuario_perfiles up
-                JOIN perfiles p ON p.id_perfil = up.id_perfil
-                WHERE up.id_usuario = u.id_usuario AND up.estado_registro = true
-                LIMIT 1
-              ), 'Especialista Técnico') AS cargo
-       FROM usuario u
-       WHERE u.id_departamento = $1 AND u.estado_registro = true
-       ORDER BY u.nombres ASC`,
-      [idDepto]
-    );
+    }>("fn_usuario_listar_datos_equipo_trabajo", [idDepto]);
 
     integrantes = rows.map((r) => ({
       id_usuario: r.id_usuario,
@@ -109,22 +89,7 @@ export async function obtenerDatosEquipoProblemas(idUsuario: number): Promise<Da
   }
 
   // 3. Problemas activos en curso (estados 1, 2, 3, 4)
-  const activosRows = await query<any>(
-    `SELECT p.id_problema, p.codigo_problema, p.titulo, p.descripcion, p.id_estado,
-            p.causa_raiz, p.workaround, p.metodo_analisis, p.fecha_creacion,
-            CONCAT(u.nombres, ' ', u.apellido_paterno) AS tecnico_asignado
-     FROM problema p
-     LEFT JOIN usuario u ON u.id_usuario = p.id_usuario_asignado
-     WHERE p.estado_registro = true
-       AND (
-         p.id_usuario_asignado = $1
-         OR ($2::int IS NOT NULL AND p.id_departamento = $2)
-       )
-       AND p.id_estado IN (1, 2, 3, 4)
-     ORDER BY p.id_estado DESC, p.fecha_creacion DESC
-     LIMIT 5`,
-    [idUsuario, idDepto || null]
-  );
+  const activosRows = await llamarFuncion<any>("fn_problema_listar_de_tecnicos", [idUsuario, idDepto || null]);
 
   const problemasActivos: ProblemaEquipoResumen[] = activosRows.map((r) => {
     const { nombre: estado_nombre, color: color_estado } = mapearEstadoProblema(r.id_estado);
@@ -137,7 +102,7 @@ export async function obtenerDatosEquipoProblemas(idUsuario: number): Promise<Da
       estado_nombre,
       color_estado,
       causa_raiz: r.causa_raiz,
-      workaround: r.workaround,
+      solucion_temporal: r.solucion_temporal,
       metodo_analisis: r.metodo_analisis,
       tecnico_asignado: r.tecnico_asignado || "Sin asignar",
       fecha_creacion: r.fecha_creacion,
@@ -145,22 +110,7 @@ export async function obtenerDatosEquipoProblemas(idUsuario: number): Promise<Da
   });
 
   // 4. Historial de problemas resueltos / cerrados (estados 5 y 6)
-  const historialRows = await query<any>(
-    `SELECT p.id_problema, p.codigo_problema, p.titulo, p.descripcion, p.id_estado,
-            p.causa_raiz, p.workaround, p.metodo_analisis, p.fecha_creacion,
-            CONCAT(u.nombres, ' ', u.apellido_paterno) AS tecnico_asignado
-     FROM problema p
-     LEFT JOIN usuario u ON u.id_usuario = p.id_usuario_asignado
-     WHERE p.estado_registro = true
-       AND (
-         p.id_usuario_asignado = $1
-         OR ($2::int IS NOT NULL AND p.id_departamento = $2)
-       )
-       AND p.id_estado IN (5, 6)
-     ORDER BY p.fecha_creacion DESC
-     LIMIT 8`,
-    [idUsuario, idDepto || null]
-  );
+  const historialRows = await llamarFuncion<any>("fn_problema_listar_del_departamento", [idUsuario, idDepto || null]);
 
   const historialResueltos: ProblemaEquipoResumen[] = historialRows.map((r) => {
     const { nombre: estado_nombre, color: color_estado } = mapearEstadoProblema(r.id_estado);
@@ -173,7 +123,7 @@ export async function obtenerDatosEquipoProblemas(idUsuario: number): Promise<Da
       estado_nombre,
       color_estado,
       causa_raiz: r.causa_raiz,
-      workaround: r.workaround,
+      solucion_temporal: r.solucion_temporal,
       metodo_analisis: r.metodo_analisis,
       tecnico_asignado: r.tecnico_asignado || "Sin asignar",
       fecha_creacion: r.fecha_creacion,
@@ -207,33 +157,11 @@ export interface EquipoProblemasCompleto {
 }
 
 export async function obtenerTodosLosEquiposProblemas(): Promise<EquipoProblemasCompleto[]> {
-  const deptos = await query<any>(`
-    SELECT d.id_departamento, d.codigo, d.nombre, d.descripcion,
-           CONCAT(s.nombres, ' ', s.apellido_paterno) AS supervisor_nombre
-    FROM departamento_ti d
-    LEFT JOIN usuario s ON s.id_usuario = d.id_supervisor
-    WHERE d.estado_registro = true
-    ORDER BY d.nombre ASC
-  `);
+  const deptos = await llamarFuncion<any>("fn_departamento_listar_todos_los_equipos_trabajo");
 
-  const usuarios = await query<any>(`
-    SELECT u.id_usuario, u.id_departamento,
-           CONCAT(u.nombres, ' ', u.apellido_paterno) AS nombre,
-           u.correo_electronico AS correo,
-           COALESCE(p.nombre, 'Técnico') AS cargo
-    FROM usuario u
-    LEFT JOIN usuario_perfiles up ON up.id_usuario = u.id_usuario AND up.estado_registro = true
-    LEFT JOIN perfiles p ON p.id_perfil = up.id_perfil
-    WHERE u.estado_registro = true
-    ORDER BY u.nombres
-  `);
+  const usuarios = await llamarFuncion<any>("fn_usuario_listar_todos_los_equipos_trabajo");
 
-  const problemasActivos = await query<any>(`
-    SELECT p.id_departamento, COUNT(p.id_problema)::int AS total
-    FROM problema p
-    WHERE p.estado_registro = true AND p.id_estado IN (1, 2, 3, 4) AND p.id_departamento IS NOT NULL
-    GROUP BY p.id_departamento
-  `);
+  const problemasActivos = await llamarFuncion<any>("fn_problema_listar_todos_los_equipos_problemas");
 
   const mapaActivos = new Map<number, number>();
   problemasActivos.forEach((p) => mapaActivos.set(p.id_departamento, p.total));
@@ -244,7 +172,7 @@ export async function obtenerTodosLosEquiposProblemas(): Promise<EquipoProblemas
       id_departamento: d.id_departamento,
       codigo: d.codigo || `DEP-${d.id_departamento}`,
       nombre: d.nombre,
-      descripcion: d.descripcion || "Equipo de análisis de causa raíz y workaround",
+      descripcion: d.descripcion || "Equipo de análisis de causa raíz y solución temporal",
       supervisor_nombre: d.supervisor_nombre || "Sin supervisor asignado",
       total_integrantes: ints.length,
       problemas_activos: mapaActivos.get(d.id_departamento) || 0,
@@ -259,51 +187,19 @@ export async function obtenerTodosLosEquiposProblemas(): Promise<EquipoProblemas
 }
 
 export async function listarProblemasSinAsignar(): Promise<any[]> {
-  return query(`
-    SELECT p.id_problema, p.codigo_problema, p.titulo, p.descripcion,
-           p.id_estado, p.id_prioridad, p.fecha_creacion,
-           pt.nombre AS prioridad_nombre,
-           d.nombre AS departamento_nombre
-    FROM problema p
-    LEFT JOIN prioridad_ticket pt ON pt.id_prioridad = p.id_prioridad
-    LEFT JOIN departamento_ti d ON d.id_departamento = p.id_departamento
-    WHERE p.estado_registro = true
-      AND (p.id_usuario_asignado IS NULL OR p.id_departamento IS NULL)
-    ORDER BY p.fecha_creacion DESC
-  `);
+  return llamarFuncion("fn_problema_listar_problemas_sin_asignar");
 }
 
 export async function asignarEquipoYTecnicoProblema(idProblema: number, idDepartamento: number, idUsuarioAsignado?: number) {
-  return queryRow(`
-    UPDATE problema
-    SET id_departamento = $2,
-        id_usuario_asignado = COALESCE($3, id_usuario_asignado),
-        fecha_modificacion = now()
-    WHERE id_problema = $1 AND estado_registro = true
-    RETURNING id_problema, codigo_problema, id_departamento, id_usuario_asignado
-  `, [idProblema, idDepartamento, idUsuarioAsignado || null]);
+  return llamarProcedimientoFila("sp_problema_actualizar_equipo_y_tecnico_problema_asignar", [idDepartamento, idUsuarioAsignado || null, idProblema], 4);
 }
 
 export async function crearNuevoEquipoProblemas(codigo: string, nombre: string, descripcion: string, idSupervisor?: number) {
-  return queryRow(`
-    INSERT INTO departamento_ti (codigo, nombre, descripcion, id_supervisor, estado_registro)
-    VALUES ($1, $2, $3, $4, true)
-    RETURNING id_departamento, codigo, nombre, descripcion
-  `, [codigo.trim().toUpperCase(), nombre.trim(), descripcion.trim(), idSupervisor || null]);
+  return llamarProcedimientoFila("sp_departamento_crear", [codigo.trim().toUpperCase(), nombre.trim(), descripcion.trim(), idSupervisor || null], 4);
 }
 
 export async function obtenerDepartamentosYTecnicos() {
-  const departamentos = await query(`
-    SELECT id_departamento, codigo, nombre FROM departamento_ti WHERE estado_registro = true ORDER BY nombre
-  `);
-  const tecnicos = await query(`
-    SELECT u.id_usuario, CONCAT(u.nombres, ' ', u.apellido_paterno) AS nombre,
-           u.correo_electronico AS correo, u.id_departamento, d.nombre AS departamento_nombre
-    FROM usuario u
-    JOIN usuario_perfiles up ON up.id_usuario = u.id_usuario AND up.estado_registro = true
-    LEFT JOIN departamento_ti d ON d.id_departamento = u.id_departamento
-    WHERE u.estado_registro = true AND up.id_perfil IN (2, 4, 10)
-    ORDER BY u.nombres
-  `);
+  const departamentos = await llamarFuncion("fn_departamento_listar_catalogos_problemas");
+  const tecnicos = await llamarFuncion("fn_usuario_listar_departamentos_y_tecnicos");
   return { departamentos, tecnicos };
 }

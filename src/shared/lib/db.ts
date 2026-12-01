@@ -34,27 +34,6 @@ export const pool =
 // Se reutiliza entre recargas (desarrollo) y entre invocaciones de la misma instancia (Vercel).
 global._pgPool = pool;
 
-/**
- * Helper para ejecutar una consulta SQL con parámetros.
- * Usar siempre placeholders ($1, $2, ...) y nunca concatenar texto del
- * usuario directo en el SQL, para evitar inyección SQL.
- *
- * Ejemplo:
- *   const { rows } = await query("SELECT * FROM usuario WHERE id_usuario = $1", [5]);
- */
-export async function query<T = any>(text: string, params: any[] = []): Promise<T[]> {
-  const resultado = await pool.query(text, params);
-  return resultado.rows as T[];
-}
-
-/**
- * Helper para obtener una sola fila o null.
- */
-export async function queryRow<T = any>(text: string, params: any[] = []): Promise<T | null> {
-  const rows = await query<T>(text, params);
-  return rows.length > 0 ? rows[0] : null;
-}
-
 /** Cualquiera que pueda ejecutar SQL: el pool o la conexión de una transacción. */
 type Ejecutor = Pick<PoolClient, "query">;
 
@@ -93,6 +72,17 @@ export async function llamarProcedimiento<T = any>(
   return (r.rows?.[0] as T) ?? null;
 }
 
+/** Igual que llamarProcedimiento, pero devuelve null si no se modificó ninguna fila. */
+export async function llamarProcedimientoFila<T = any>(
+  nombre: string,
+  params: any[],
+  salidas: number,
+  cliente?: Ejecutor
+): Promise<T | null> {
+  const fila = await llamarProcedimiento<any>(nombre, params, salidas, cliente);
+  return fila && Object.values(fila).some((valor) => valor !== null) ? (fila as T) : null;
+}
+
 /** Comprueba que la base responde. */
 export async function baseDisponible(): Promise<boolean> {
   try {
@@ -104,7 +94,7 @@ export async function baseDisponible(): Promise<boolean> {
 }
 
 /**
- * Ejecuta varias consultas como una sola operación "todo o nada".
+ * Ejecuta varias rutinas como una sola operación "todo o nada".
  * Ejemplo de uso: crear un usuario Y asignarle sus perfiles — si falla
  * cualquiera de los dos pasos, ninguno queda guardado (ROLLBACK).
  */

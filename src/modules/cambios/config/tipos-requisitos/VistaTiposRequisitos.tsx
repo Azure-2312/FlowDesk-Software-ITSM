@@ -76,7 +76,7 @@ export default function ConfiguracionTiposRequisitosPage({ pestanaFija }: VistaT
         data.bloqueo && !data.bloqueo.bloqueado_por_mi ? data.bloqueo.usuario_nombre : undefined
       );
 
-      const snap = data.borrador?.snapshot || data.version_publicada?.snapshot || {};
+      const snap = data.borrador?.instantanea || data.version_publicada?.instantanea || {};
       setConfigSnapshot(snap);
       setSnapshotsPorTab((prev) => ({
         ...prev,
@@ -115,7 +115,7 @@ export default function ConfiguracionTiposRequisitosPage({ pestanaFija }: VistaT
           body: JSON.stringify({
             accion: "guardar_borrador",
             pestana: tId,
-            snapshot: snap,
+            instantanea: snap,
             motivo: `Guardado directo de tipos y requisitos en pestaña ${tId}`
           })
         });

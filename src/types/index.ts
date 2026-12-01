@@ -554,7 +554,7 @@ export interface Problema {
   estado_nombre?: string;
   causa_raiz?: string | null;
   metodo_analisis: "5_WHYS" | "ISHIKAWA" | "ARBOL_FALLAS" | "PRUEBAS_AISLAMIENTO" | string;
-  workaround?: string | null;
+  solucion_temporal?: string | null;
   es_error_conocido: boolean;
   id_ci_afectado?: number | null;
   ci_codigo?: string | null;
@@ -574,7 +574,7 @@ export interface ErrorConocido {
   codigo_kedb: string;
   titulo: string;
   sintomas: string;
-  workaround: string;
+  solucion_temporal: string;
   solucion_definitiva?: string | null;
   fecha_publicacion: string;
 }
@@ -599,7 +599,7 @@ export interface Cambio {
   estado_nombre?: string;
   justificacion: string;
   plan_implementacion: string;
-  plan_rollback: string;
+  plan_reversion: string;
   plan_pruebas?: string | null;
   ventana_inicio: string;
   ventana_fin: string;

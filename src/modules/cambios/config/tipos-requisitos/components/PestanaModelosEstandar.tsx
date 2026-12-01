@@ -26,7 +26,7 @@ interface ModeloEstandar {
   contenido_prellenado: {
     motivo?: string;
     plan_implementacion?: string;
-    plan_rollback?: string;
+    plan_reversion?: string;
     plan_pruebas?: string;
     criterios_exito?: string;
     duracion_estimada?: string;
@@ -36,7 +36,7 @@ interface ModeloEstandar {
   anticipacion_horas: number;
   limite_frecuencia_ci: number;
   paquete_tareas: any[];
-  checklist_items: string[];
+  lista_verificacion: string[];
   control_calidad_activo: boolean;
   umbral_tasa_fallo_pct: number;
   umbral_fallos_consecutivos: number;
@@ -109,11 +109,11 @@ export const PestanaModelosEstandar: React.FC<PestanaModelosEstandarProps> = () 
       contenido_prellenado: {
         motivo: "Procedimiento operativo estándar de mantenimiento recurrente.",
         plan_implementacion: "1. Notificar inicio de ventana.\n2. Ejecutar comandos autorizados.\n3. Verificar estado de salud del servicio.",
-        plan_rollback: "Ejecutar comando de reversión y validar retorno a estado inicial.",
+        plan_reversion: "Ejecutar comando de reversión y validar retorno a estado inicial.",
         plan_pruebas: "Verificación de conectividad y endpoints de prueba.",
         duracion_estimada: "30m"
       },
-      campos_bloqueados: ["plan_implementacion", "plan_rollback"],
+      campos_bloqueados: ["plan_implementacion", "plan_reversion"],
       control_calidad_activo: true,
       umbral_tasa_fallo_pct: 10.0,
       umbral_fallos_consecutivos: 2,
@@ -688,21 +688,21 @@ export const PestanaModelosEstandar: React.FC<PestanaModelosEstandarProps> = () 
                       <label style={{ fontSize: 11.5, color: "#64748b", display: "flex", alignItems: "center", gap: 4 }}>
                         <input
                           type="checkbox"
-                          checked={(modeloEnEdicion.campos_bloqueados || []).includes("plan_rollback")}
-                          onChange={() => toggleBloqueoCampo("plan_rollback")}
+                          checked={(modeloEnEdicion.campos_bloqueados || []).includes("plan_reversion")}
+                          onChange={() => toggleBloqueoCampo("plan_reversion")}
                         />
                         Bloquear edición
                       </label>
                     </div>
                     <textarea
                       rows={2}
-                      value={modeloEnEdicion.contenido_prellenado?.plan_rollback || ""}
+                      value={modeloEnEdicion.contenido_prellenado?.plan_reversion || ""}
                       onChange={(e) =>
                         setModeloEnEdicion({
                           ...modeloEnEdicion,
                           contenido_prellenado: {
                             ...modeloEnEdicion.contenido_prellenado,
-                            plan_rollback: e.target.value
+                            plan_reversion: e.target.value
                           }
                         })
                       }

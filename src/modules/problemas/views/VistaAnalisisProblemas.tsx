@@ -190,7 +190,7 @@ export default function VistaAnalisisProblemas({ problemaId, cerrado = false }: 
             </label>
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "#374151", marginTop: 12 }}>
               <input type="checkbox" checked={esErrorConocido} onChange={(e) => setEsErrorConocido(e.target.checked)} />
-              Marcar como error conocido (KEDB) con workaround documentado
+              Marcar como error conocido (KEDB) con solución temporal documentada
             </label>
             <button className="boton-primario" style={{ marginTop: 12 }} disabled={guardando} onClick={guardar}>
               {guardando ? "Guardando..." : "Guardar análisis"}

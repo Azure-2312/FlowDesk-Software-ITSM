@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import TablaDobleScroll from "@/shared/components/ui/TablaDobleScroll";
 
 interface CategoriaCambio {
-  id_item: number;
+  id_elemento: number;
   catalogo: string;
   id_padre?: number | null;
   padre_nombre?: string;
@@ -28,7 +28,7 @@ interface ModeloEstandar {
   contenido_prellenado: {
     motivo?: string;
     plan_implementacion?: string;
-    plan_rollback?: string;
+    plan_reversion?: string;
     plan_pruebas?: string;
     criterios_exito?: string;
     requiere_interrupcion?: boolean;
@@ -67,7 +67,7 @@ export const PestanaPlantillas: React.FC = () => {
     contenido_prellenado: {
       motivo: "",
       plan_implementacion: "",
-      plan_rollback: "",
+      plan_reversion: "",
       plan_pruebas: "",
       criterios_exito: "",
       requiere_interrupcion: false,
@@ -119,7 +119,7 @@ export const PestanaPlantillas: React.FC = () => {
       contenido_prellenado: {
         motivo: "Procedimiento operativo estándar recurrente de bajo riesgo.",
         plan_implementacion: "1. Notificar inicio de ventana técnica.\n2. Ejecutar procedimiento operativo validado.\n3. Verificar telemetría y salud del servicio.",
-        plan_rollback: "1. Revertir cambios ejecutados.\n2. Restaurar configuración base previa.\n3. Comprobar operatividad normal.",
+        plan_reversion: "1. Revertir cambios ejecutados.\n2. Restaurar configuración base previa.\n3. Comprobar operatividad normal.",
         plan_pruebas: "1. Verificación de logs y puertos.\n2. Prueba de humo y conectividad de usuarios.",
         criterios_exito: "1. Cero alertas críticas en monitoreo.\n2. Servicio restablecido y validado.",
         requiere_interrupcion: false,
@@ -230,7 +230,7 @@ export const PestanaPlantillas: React.FC = () => {
     }
     if (filtroCategoria !== "") {
       const catId = Number(filtroCategoria);
-      const hijasIds = obtenerHijas(catId).map((h) => h.id_item);
+      const hijasIds = obtenerHijas(catId).map((h) => h.id_elemento);
       const coincide = m.categoria_id === catId || (m.categoria_id ? hijasIds.includes(m.categoria_id) : false);
       if (!coincide) return false;
     }
@@ -304,12 +304,12 @@ export const PestanaPlantillas: React.FC = () => {
           >
             <option value="">Todas las categorías</option>
             {categoriasPadre.map((cp) => {
-              const hijas = obtenerHijas(cp.id_item);
+              const hijas = obtenerHijas(cp.id_elemento);
               return (
-                <React.Fragment key={cp.id_item}>
-                  <option value={cp.id_item}>{cp.nombre}</option>
+                <React.Fragment key={cp.id_elemento}>
+                  <option value={cp.id_elemento}>{cp.nombre}</option>
                   {hijas.map((h) => (
-                    <option key={h.id_item} value={h.id_item}>
+                    <option key={h.id_elemento} value={h.id_elemento}>
                       &nbsp;&nbsp;↳ {h.nombre}
                     </option>
                   ))}
@@ -567,12 +567,12 @@ export const PestanaPlantillas: React.FC = () => {
                       >
                         <option value="">— Seleccionar categoría técnica</option>
                         {categoriasPadre.map((padre) => {
-                          const hijas = obtenerHijas(padre.id_item);
+                          const hijas = obtenerHijas(padre.id_elemento);
                           return (
-                            <React.Fragment key={padre.id_item}>
-                              <option value={padre.id_item} style={{ fontWeight: "bold" }}>{padre.nombre}</option>
+                            <React.Fragment key={padre.id_elemento}>
+                              <option value={padre.id_elemento} style={{ fontWeight: "bold" }}>{padre.nombre}</option>
                               {hijas.map((h) => (
-                                <option key={h.id_item} value={h.id_item}>
+                                <option key={h.id_elemento} value={h.id_elemento}>
                                   &nbsp;&nbsp;&nbsp;&nbsp;↳ {h.nombre}
                                 </option>
                               ))}
@@ -752,11 +752,11 @@ export const PestanaPlantillas: React.FC = () => {
                     <textarea
                       className="input-base"
                       rows={2}
-                      value={modeloActivo.contenido_prellenado?.plan_rollback || ""}
+                      value={modeloActivo.contenido_prellenado?.plan_reversion || ""}
                       onChange={(e) =>
                         setModeloActivo({
                           ...modeloActivo,
-                          contenido_prellenado: { ...modeloActivo.contenido_prellenado, plan_rollback: e.target.value },
+                          contenido_prellenado: { ...modeloActivo.contenido_prellenado, plan_reversion: e.target.value },
                         })
                       }
                       style={{ width: "100%", fontSize: 12 }}

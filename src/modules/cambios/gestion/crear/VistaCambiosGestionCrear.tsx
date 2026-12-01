@@ -6,7 +6,7 @@ import { ElementoConfiguracion, Problema, SesionUsuario } from "@/types";
 import { validarTexto, validarFechaNoPasada } from "@/shared/lib/validaciones";
 
 interface CatalogoItem {
-  id_item: number;
+  id_elemento: number;
   catalogo: string;
   id_padre: number | null;
   codigo: string;
@@ -70,7 +70,7 @@ interface ModeloEstandar {
   contenido_prellenado?: {
     motivo?: string;
     plan_implementacion?: string;
-    plan_rollback?: string;
+    plan_reversion?: string;
     plan_pruebas?: string;
     criterios_exito?: string;
     duracion_estimada?: string;
@@ -118,7 +118,7 @@ export default function VistaCambiosGestionCrear() {
     exige_ci: boolean;
     exige_plan_pruebas: boolean;
     permite_emergencia: boolean;
-    exige_rollback: boolean;
+    exige_reversion: boolean;
     duracion_maxima_horas: number;
   }>({
     perfiles_solicitantes: [1, 2, 8],
@@ -126,7 +126,7 @@ export default function VistaCambiosGestionCrear() {
     exige_ci: true,
     exige_plan_pruebas: true,
     permite_emergencia: true,
-    exige_rollback: true,
+    exige_reversion: true,
     duracion_maxima_horas: 24,
   });
 
@@ -255,7 +255,7 @@ export default function VistaCambiosGestionCrear() {
             exige_ci: resConfigRfc.exige_ci !== false,
             exige_plan_pruebas: resConfigRfc.exige_plan_pruebas !== false,
             permite_emergencia: resConfigRfc.permite_emergencia !== false,
-            exige_rollback: resConfigRfc.exige_rollback !== false,
+            exige_reversion: resConfigRfc.exige_reversion !== false,
             duracion_maxima_horas: Number(resConfigRfc.duracion_maxima_horas) || 24,
           });
         }
@@ -342,7 +342,7 @@ export default function VistaCambiosGestionCrear() {
                   const cp = mod.contenido_prellenado;
                   if (cp.motivo) setMotivoCambio(cp.motivo);
                   if (cp.plan_implementacion) setPlanImplementacion(cp.plan_implementacion);
-                  if (cp.plan_rollback) setPlanRollback(cp.plan_rollback);
+                  if (cp.plan_reversion) setPlanRollback(cp.plan_reversion);
                   if (cp.plan_pruebas) setPlanPruebas(cp.plan_pruebas);
                   if (cp.criterios_exito) setCriteriosExito(cp.criterios_exito);
                 }
@@ -419,7 +419,7 @@ export default function VistaCambiosGestionCrear() {
       }
       if (categoriaFiltroId) {
         // Coincide con la principal o con alguna de sus hijas
-        const idsHijas = subcategoriasDisponibles.map((s) => s.id_item);
+        const idsHijas = subcategoriasDisponibles.map((s) => s.id_elemento);
         return m.categoria_id === Number(categoriaFiltroId) || (m.categoria_id && idsHijas.includes(m.categoria_id));
       }
       return true;
@@ -445,8 +445,8 @@ export default function VistaCambiosGestionCrear() {
       if (mod.contenido_prellenado.plan_implementacion) {
         setPlanImplementacion(mod.contenido_prellenado.plan_implementacion);
       }
-      if (mod.contenido_prellenado.plan_rollback) {
-        setPlanRollback(mod.contenido_prellenado.plan_rollback);
+      if (mod.contenido_prellenado.plan_reversion) {
+        setPlanRollback(mod.contenido_prellenado.plan_reversion);
       }
       if (mod.contenido_prellenado.plan_pruebas) {
         setPlanPruebas(mod.contenido_prellenado.plan_pruebas);
@@ -652,7 +652,7 @@ export default function VistaCambiosGestionCrear() {
         ventana_inicio: new Date(ventanaInicio).toISOString(),
         ventana_fin: new Date(ventanaFin).toISOString(),
         plan_implementacion: planImplementacion.trim() || null,
-        plan_rollback: planRollback.trim() || null,
+        plan_reversion: planRollback.trim() || null,
         plan_pruebas: planPruebas.trim() || null,
         criterios_exito: criteriosExito.trim() || null,
         evidencias: evidencias.trim() || null,
@@ -950,7 +950,7 @@ export default function VistaCambiosGestionCrear() {
                 >
                   <option value="">Todas las categorías...</option>
                   {categoriasPrincipales.map((c) => (
-                    <option key={c.id_item} value={c.id_item}>
+                    <option key={c.id_elemento} value={c.id_elemento}>
                       {c.nombre}
                     </option>
                   ))}
@@ -968,7 +968,7 @@ export default function VistaCambiosGestionCrear() {
                 >
                   <option value="">Todas las subcategorías...</option>
                   {subcategoriasDisponibles.map((s) => (
-                    <option key={s.id_item} value={s.id_item}>
+                    <option key={s.id_elemento} value={s.id_elemento}>
                       {s.nombre}
                     </option>
                   ))}
@@ -1074,7 +1074,7 @@ export default function VistaCambiosGestionCrear() {
                 >
                   {mediosEmergencia.length > 0 ? (
                     mediosEmergencia.map((m) => (
-                      <option key={m.id_item} value={m.nombre}>{m.nombre}</option>
+                      <option key={m.id_elemento} value={m.nombre}>{m.nombre}</option>
                     ))
                   ) : (
                     <>
@@ -1175,7 +1175,7 @@ export default function VistaCambiosGestionCrear() {
               >
                 {entornos.length > 0 ? (
                   entornos.map((ent) => (
-                    <option key={ent.id_item} value={ent.nombre}>{ent.nombre}</option>
+                    <option key={ent.id_elemento} value={ent.nombre}>{ent.nombre}</option>
                   ))
                 ) : (
                   <>
@@ -1232,7 +1232,7 @@ export default function VistaCambiosGestionCrear() {
               >
                 {origenesMotivos.length > 0 ? (
                   origenesMotivos.map((ori) => (
-                    <option key={ori.id_item} value={ori.nombre}>{ori.nombre}</option>
+                    <option key={ori.id_elemento} value={ori.nombre}>{ori.nombre}</option>
                   ))
                 ) : (
                   <>

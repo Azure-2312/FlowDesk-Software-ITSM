@@ -188,7 +188,7 @@ export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: Vist
           body: JSON.stringify({
             pantalla: "1.3.3.1",
             pestana: tId,
-            snapshot: snap,
+            instantanea: snap,
             motivo: `Guardado de borrador en pestaña ${tId}`,
           }),
         });
@@ -235,9 +235,9 @@ export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: Vist
         body: JSON.stringify({
           pantalla: "1.3.3.1",
           pestana: tabActiva,
-          snapshot: configSnapshot,
+          instantanea: configSnapshot,
           motivo,
-          diff: { tipo: "modificacion_general", pestana: tabActiva },
+          diferencias: { tipo: "modificacion_general", pestana: tabActiva },
         }),
       });
 
@@ -285,7 +285,7 @@ export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: Vist
       const data = await res.json();
       if (res.ok) {
         setHayBorrador(true);
-        if (data.snapshot) setConfigSnapshot(data.snapshot);
+        if (data.instantanea) setConfigSnapshot(data.instantanea);
         cargarDatos();
       }
     } catch (err) {
@@ -306,7 +306,7 @@ export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: Vist
             fecha_creacion: data.fecha_publicacion || new Date().toISOString(),
             autor_nombre: data.autor_publicacion || "Sistema ITSM",
             motivo: "Versión de fábrica inicial ITIL v4",
-            snapshot: data.configuracion,
+            instantanea: data.configuracion,
           },
         ]);
         setModalHistorialAbierto(true);

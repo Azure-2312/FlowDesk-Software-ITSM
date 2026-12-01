@@ -88,7 +88,7 @@ export default function VistaProblemaDetalle() {
       estado: problema.estado_nombre,
       metodo_analisis: problema.metodo_analisis,
       causa_raiz: problema.causa_raiz,
-      workaround: problema.workaround,
+      solucion_temporal: problema.solucion_temporal,
       solucion_definitiva: problema.solucion_definitiva,
       es_error_conocido: problema.es_error_conocido,
       tecnico_asignado: problema.tecnico_asignado_nombre,
@@ -186,7 +186,7 @@ export default function VistaProblemaDetalle() {
         cierreAutorizado={Boolean((problema as { cierre_autorizado?: boolean }).cierre_autorizado)}
         ultimaDevolucion={(problema as { ultima_devolucion?: string | null }).ultima_devolucion ?? null}
         causaRaiz={problema.causa_raiz ?? null}
-        workaround={problema.workaround ?? null}
+        solucion_temporal={problema.solucion_temporal ?? null}
         solucionDefinitiva={problema.solucion_definitiva ?? null}
         onActualizado={() => void cargar()}
       />
@@ -227,7 +227,7 @@ export default function VistaProblemaDetalle() {
               <div key={kedb.id_error_conocido} style={{ backgroundColor: "#ecfdf5", border: "1px solid #a7f3d0", padding: 8, borderRadius: 6, fontSize: 11.5 }}>
                 <strong style={{ color: "#065f46" }}>{kedb.codigo_kedb} · {kedb.titulo}</strong>
                 <p style={{ margin: "4px 0 0 0", color: "#334155" }}>
-                  <strong>Workaround:</strong> {kedb.workaround}
+                  <strong>Workaround:</strong> {kedb.solucion_temporal}
                 </p>
               </div>
             ))}

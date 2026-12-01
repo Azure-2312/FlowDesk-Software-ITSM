@@ -285,7 +285,7 @@ export const PestanaVistaTicket: React.FC<PestanaVistaTicketProps> = ({
             <div className="p-2 bg-blue-50/60 border border-blue-200 rounded">
               <span className="font-semibold text-blue-900 block">Acciones Rápidas Visibles:</span>
               <span className="text-[11px] text-slate-600">
-                [Iniciar análisis] [Registrar causa raíz] [Publicar workaround] [Resolver]
+                [Iniciar análisis] [Registrar causa raíz] [Publicar solución temporal] [Resolver]
               </span>
             </div>
             <div className="p-2 bg-slate-50 border border-slate-200 rounded">

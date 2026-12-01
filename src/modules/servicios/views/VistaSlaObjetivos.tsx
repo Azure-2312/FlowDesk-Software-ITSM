@@ -29,7 +29,7 @@ export default function PaginaSlaObjetivos() {
       horasRespuesta: 2,
       resolucion: "8 horas",
       horasResolucion: 8,
-      descripcion: "Afectación sustancial a un proceso clave o grupo significativo de usuarios sin workaround.",
+      descripcion: "Afectación sustancial a un proceso clave o grupo significativo de usuarios sin solución temporal.",
       color: "#ea580c",
       bg: "#ffedd5",
     },

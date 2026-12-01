@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 /**
@@ -50,29 +50,21 @@ function validarRegla(regla: any, base?: Partial<DatosRegla>): DatosRegla {
 }
 
 export async function listarReglasUmbral() {
-  const reglas = await query<any>(
-    `SELECT r.* FROM problema_regla_umbral r ORDER BY r.orden ASC, r.id_regla ASC`
-  );
+  const reglas = await llamarFuncion<any>("fn_problema_regla_umbral_listar_relaciones_problemas");
   return { ok: true, reglas };
 }
 
 export async function crearReglaUmbral(regla: any) {
   const d = validarRegla(regla);
-  const orden = await queryRow<{ n: number }>(`SELECT COALESCE(MAX(orden), 0) + 1 AS n FROM problema_regla_umbral`);
-  const nueva = await queryRow<any>(
-    `INSERT INTO problema_regla_umbral
-       (nombre, descripcion, orden, activa, prioridad_minima, agrupar_por, umbral_incidentes, ventana_horas)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     RETURNING *`,
-    [d.nombre, d.descripcion, orden?.n ?? 1, d.activa, d.prioridad_minima, d.agrupar_por, d.umbral_incidentes, d.ventana_horas]
-  );
+  const orden = await llamarFuncionFila<{ n: number }>("fn_problema_regla_umbral_maximo");
+  const nueva = await llamarProcedimientoFila<any>("sp_problema_regla_umbral_crear_regla_umbral_crear", [d.nombre, d.descripcion, orden?.n ?? 1, d.activa, d.prioridad_minima, d.agrupar_por, d.umbral_incidentes, d.ventana_horas], 14);
   return { ok: true, regla: nueva };
 }
 
 export async function duplicarReglaUmbral(regla: any) {
   const id = Number(regla?.id_regla);
   if (!id) throw new ErrorDominio("ID de regla requerido");
-  const orig = await queryRow<any>("SELECT * FROM problema_regla_umbral WHERE id_regla = $1", [id]);
+  const orig = await llamarFuncionFila<any>("fn_problema_regla_umbral_obtener", [id]);
   if (!orig) throw new ErrorDominio("Regla no encontrada", 404);
   return crearReglaUmbral({ ...orig, nombre: `${orig.nombre} (Copia)`.substring(0, 150), activa: false });
 }
@@ -80,24 +72,17 @@ export async function duplicarReglaUmbral(regla: any) {
 export async function actualizarReglaUmbral(body: any) {
   const id = Number(body?.id_regla);
   if (!id) throw new ErrorDominio("ID de regla requerido");
-  const actual = await queryRow<any>("SELECT * FROM problema_regla_umbral WHERE id_regla = $1", [id]);
+  const actual = await llamarFuncionFila<any>("fn_problema_regla_umbral_obtener", [id]);
   if (!actual) throw new ErrorDominio("Regla no encontrada", 404);
 
   const d = validarRegla(body, actual);
-  const actualizada = await queryRow<any>(
-    `UPDATE problema_regla_umbral
-     SET nombre = $1, descripcion = $2, agrupar_por = $3, umbral_incidentes = $4,
-         ventana_horas = $5, prioridad_minima = $6, activa = $7
-     WHERE id_regla = $8
-     RETURNING *`,
-    [d.nombre, d.descripcion, d.agrupar_por, d.umbral_incidentes, d.ventana_horas, d.prioridad_minima, d.activa, id]
-  );
+  const actualizada = await llamarProcedimientoFila<any>("sp_problema_regla_umbral_actualizar", [d.nombre, d.descripcion, d.agrupar_por, d.umbral_incidentes, d.ventana_horas, d.prioridad_minima, d.activa, id], 14);
   return { ok: true, regla: actualizada };
 }
 
 export async function eliminarReglaUmbral(id: string) {
   const n = Number(id);
   if (!Number.isInteger(n) || n <= 0) throw new ErrorDominio("ID de regla inválido");
-  await query("DELETE FROM problema_regla_umbral WHERE id_regla = $1", [n]);
+  await llamarProcedimiento("sp_problema_regla_umbral_eliminar_regla_umbral_eliminar", [n]);
   return { ok: true, mensaje: "Regla eliminada" };
 }

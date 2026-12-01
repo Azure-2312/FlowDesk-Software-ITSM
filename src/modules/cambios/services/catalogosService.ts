@@ -1,27 +1,14 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 export async function listarCatalogosCambio(catalogo: string | null) {
   if (catalogo) {
-    const items = await query<any>(`
-      SELECT c.*, p.nombre as padre_nombre,
-             CONCAT(u.nombres, ' ', u.apellido_paterno) as creador_nombre
-      FROM cambio_catalogo_item c
-      LEFT JOIN cambio_catalogo_item p ON p.id_item = c.id_padre
-      LEFT JOIN usuario u ON u.id_usuario = c.usuario_creacion
-      WHERE c.catalogo = $1
-      ORDER BY c.orden, c.id_item
-    `, [catalogo]);
+    const items = await llamarFuncion<any>("fn_cambio_catalogo_elemento_listar_catalogos_cambio", [catalogo]);
     return { ok: true, catalogo, items };
   }
 
   // Traer todos los catálogos agrupados
-  const items = await query<any>(`
-    SELECT c.*, p.nombre as padre_nombre
-    FROM cambio_catalogo_item c
-    LEFT JOIN cambio_catalogo_item p ON p.id_item = c.id_padre
-    ORDER BY c.catalogo, c.orden, c.id_item
-  `);
+  const items = await llamarFuncion<any>("fn_cambio_catalogo_elemento_con_padre");
 
   const agrupados: Record<string, any[]> = {};
   for (const item of items) {
@@ -42,8 +29,8 @@ export async function crearCatalogoCambio(sesion: any, body: any) {
       throw new ErrorDominio("id_origen e id_destino son requeridos para la fusión.");
     }
 
-    const origen = await queryRow<any>("SELECT * FROM cambio_catalogo_item WHERE id_item = $1", [id_origen]);
-    const destino = await queryRow<any>("SELECT * FROM cambio_catalogo_item WHERE id_item = $1", [id_destino]);
+    const origen = await llamarFuncionFila<any>("fn_cambio_catalogo_elemento_obtener_catalogo_cambio_crear", [id_origen]);
+    const destino = await llamarFuncionFila<any>("fn_cambio_catalogo_elemento_obtener_catalogo_cambio_crear", [id_destino]);
 
     if (!origen || !destino) {
       throw new ErrorDominio("Elementos no encontrados", 404);
@@ -54,21 +41,13 @@ export async function crearCatalogoCambio(sesion: any, body: any) {
     }
 
     // Reasignar subcategorías hijas si existen
-    await query("UPDATE cambio_catalogo_item SET id_padre = $1 WHERE id_padre = $2", [id_destino, id_origen]);
+    await llamarProcedimiento("sp_cambio_catalogo_elemento_actualizar_catalogo_cambio_crear", [id_destino, id_origen]);
 
     // Sumar usos
-    await query(`
-      UPDATE cambio_catalogo_item
-      SET usos_count = usos_count + $1
-      WHERE id_item = $2
-    `, [origen.usos_count, id_destino]);
+    await llamarProcedimiento("sp_cambio_catalogo_elemento_sumar_usos", [origen.cantidad_usos, id_destino]);
 
     // Desactivar el origen
-    await query(`
-      UPDATE cambio_catalogo_item
-      SET activo = false, descripcion = COALESCE(descripcion, '') || ' [Fusionado en ' || $1 || ']'
-      WHERE id_item = $2
-    `, [destino.nombre, id_origen]);
+    await llamarProcedimiento("sp_cambio_catalogo_elemento_desactivar_catalogo_cambio_crear", [destino.nombre, id_origen]);
 
     return {
       ok: true,
@@ -85,22 +64,13 @@ export async function crearCatalogoCambio(sesion: any, body: any) {
 
   const codigoNormalizado = codigo.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
 
-  const existe = await queryRow<any>(
-    "SELECT id_item FROM cambio_catalogo_item WHERE catalogo = $1 AND codigo = $2",
-    [catalogo, codigoNormalizado]
-  );
+  const existe = await llamarFuncionFila<any>("fn_cambio_catalogo_elemento_por_codigo", [catalogo, codigoNormalizado]);
 
   if (existe) {
     throw new ErrorDominio(`El código '${codigoNormalizado}' ya existe en el catálogo '${catalogo}'.`);
   }
 
-  const nuevo = await queryRow<any>(`
-    INSERT INTO cambio_catalogo_item (
-      catalogo, id_padre, codigo, nombre, descripcion, color, orden, activo, es_sistema, atributos, usuario_creacion
-    ) VALUES (
-      $1, $2, $3, $4, $5, $6, $7, true, false, $8, $9
-    ) RETURNING *
-  `, [
+  const nuevo = await llamarProcedimientoFila<any>("sp_cambio_catalogo_elemento_crear", [
     catalogo,
     id_padre || null,
     codigoNormalizado,
@@ -110,19 +80,19 @@ export async function crearCatalogoCambio(sesion: any, body: any) {
     orden,
     JSON.stringify(atributos),
     sesion.id_usuario,
-  ]);
+  ], 16);
 
   return { ok: true, mensaje: "Valor agregado exitosamente", item: nuevo };
 }
 
 export async function actualizarCatalogoCambio(sesion: any, body: any) {
-  const { id_item, nombre, descripcion, color, orden, activo, atributos, id_padre } = body;
+  const { id_elemento, nombre, descripcion, color, orden, activo, atributos, id_padre } = body;
 
-  if (!id_item) {
-    throw new ErrorDominio("id_item es obligatorio");
+  if (!id_elemento) {
+    throw new ErrorDominio("id_elemento es obligatorio");
   }
 
-  const actual = await queryRow<any>("SELECT * FROM cambio_catalogo_item WHERE id_item = $1", [id_item]);
+  const actual = await llamarFuncionFila<any>("fn_cambio_catalogo_elemento_obtener_catalogo_cambio_crear", [id_elemento]);
   if (!actual) {
     throw new ErrorDominio("Elemento no encontrado", 404);
   }
@@ -131,20 +101,7 @@ export async function actualizarCatalogoCambio(sesion: any, body: any) {
     throw new ErrorDominio("No es posible desactivar un elemento bloqueado del sistema.");
   }
 
-  const itemActualizado = await queryRow<any>(`
-    UPDATE cambio_catalogo_item SET
-      nombre = COALESCE($1, nombre),
-      descripcion = COALESCE($2, descripcion),
-      color = COALESCE($3, color),
-      orden = COALESCE($4, orden),
-      activo = COALESCE($5, activo),
-      atributos = COALESCE($6, atributos),
-      id_padre = CASE WHEN $7::integer IS NOT NULL THEN $7 ELSE id_padre END,
-      usuario_modificacion = $8,
-      fecha_modificacion = NOW()
-    WHERE id_item = $9
-    RETURNING *
-  `, [
+  const itemActualizado = await llamarProcedimientoFila<any>("sp_cambio_catalogo_elemento_actualizar_catalogo_cambio", [
     nombre ? nombre.trim() : null,
     descripcion !== undefined ? descripcion : null,
     color || null,
@@ -153,18 +110,18 @@ export async function actualizarCatalogoCambio(sesion: any, body: any) {
     atributos ? JSON.stringify(atributos) : null,
     id_padre !== undefined ? id_padre : null,
     sesion.id_usuario,
-    id_item,
-  ]);
+    id_elemento,
+  ], 16);
 
   return { ok: true, mensaje: "Catálogo actualizado", item: itemActualizado };
 }
 
 export async function eliminarCatalogoCambio(idItem: string) {
   if (!idItem) {
-    throw new ErrorDominio("id_item es requerido");
+    throw new ErrorDominio("id_elemento es requerido");
   }
 
-  const item = await queryRow<any>("SELECT * FROM cambio_catalogo_item WHERE id_item = $1", [idItem]);
+  const item = await llamarFuncionFila<any>("fn_cambio_catalogo_elemento_obtener_catalogo_cambio_crear", [idItem]);
   if (!item) {
     throw new ErrorDominio("Elemento no encontrado", 404);
   }
@@ -173,8 +130,8 @@ export async function eliminarCatalogoCambio(idItem: string) {
     throw new ErrorDominio("Los elementos del sistema están bloqueados y no pueden eliminarse.");
   }
 
-  if (item.usos_count > 0) {
-    await query("UPDATE cambio_catalogo_item SET activo = false WHERE id_item = $1", [idItem]);
+  if (item.cantidad_usos > 0) {
+    await llamarProcedimiento("sp_cambio_catalogo_elemento_desactivar_catalogo_cambio", [idItem]);
     return {
       ok: true,
       mensaje: "El elemento está en uso en registros históricos; se ha desactivado para proteger la trazabilidad.",
@@ -183,12 +140,12 @@ export async function eliminarCatalogoCambio(idItem: string) {
   }
 
   // Verificar si tiene subcategorías hijas
-  const tieneHijos = await queryRow<any>("SELECT id_item FROM cambio_catalogo_item WHERE id_padre = $1 LIMIT 1", [idItem]);
+  const tieneHijos = await llamarFuncionFila<any>("fn_cambio_catalogo_elemento_obtener_catalogo_cambio_eliminar", [idItem]);
   if (tieneHijos) {
     throw new ErrorDominio("No se puede eliminar una categoría que contiene subcategorías. Elimine o reasigne primero las subcategorías.");
   }
 
-  await query("DELETE FROM cambio_catalogo_item WHERE id_item = $1", [idItem]);
+  await llamarProcedimiento("sp_cambio_catalogo_elemento_eliminar", [idItem]);
 
   return { ok: true, mensaje: "Elemento eliminado exitosamente." };
 }

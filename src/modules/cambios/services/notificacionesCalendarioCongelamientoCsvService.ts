@@ -1,12 +1,8 @@
-import { query } from "@/shared/lib/db";
+import { llamarFuncion, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 export async function exportarCongelamientoCsv() {
-  const periodos = await query(`
-    SELECT nombre, motivo, fecha_inicio, fecha_fin, recurrente_anual, alcance_tipo, severidad, dias_aviso_anticipado, color, activo
-    FROM periodos_congelamiento
-    ORDER BY fecha_inicio ASC
-  `);
+  const periodos = await llamarFuncion("fn_periodos_congelamiento_listar_congelamiento_csv_exportar");
 
   let csv = "nombre,motivo,fecha_inicio,fecha_fin,recurrente_anual,alcance_tipo,severidad,dias_aviso_anticipado,color,activo\n";
   for (const p of periodos) {
@@ -69,12 +65,7 @@ export async function importarCongelamientoCsv(csv: any) {
       continue;
     }
 
-    await query(`
-      INSERT INTO periodos_congelamiento (
-        nombre, motivo, fecha_inicio, fecha_fin, recurrente_anual, alcance_tipo,
-        severidad, dias_aviso_anticipado, color, activo
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-    `, [nombre, motivo, fInicio, fFin, recurrente, alcance, severidad, aviso, color, activo]);
+    await llamarProcedimiento("sp_periodos_congelamiento_crear_congelamiento_csv_importar", [nombre, motivo, fInicio, fFin, recurrente, alcance, severidad, aviso, color, activo]);
     insertados++;
   }
 

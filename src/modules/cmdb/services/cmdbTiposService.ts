@@ -1,22 +1,8 @@
-import { query, queryRow, llamarProcedimiento } from "@/shared/lib/db";
+import { llamarFuncion, llamarProcedimiento, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 export async function listarTiposCi() {
-  return query(`
-    SELECT 
-      id_tipo_ci,
-      codigo,
-      nombre,
-      descripcion,
-      categoria,
-      icono,
-      atributos_requeridos,
-      reglas_impacto,
-      estado_registro,
-      fecha_creacion
-    FROM tipo_ci
-    ORDER BY id_tipo_ci ASC
-  `);
+  return llamarFuncion("fn_tipo_ci_listar");
 }
 
 export async function crearTipoCi(sesion: any, body: any, ip: string) {
@@ -28,11 +14,7 @@ export async function crearTipoCi(sesion: any, body: any, ip: string) {
 
   let row;
   try {
-    row = await queryRow(
-      `INSERT INTO tipo_ci (codigo, nombre, descripcion, categoria, icono, atributos_requeridos, reglas_impacto)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING *`,
-      [
+    row = await llamarProcedimientoFila("sp_tipo_ci_crear", [
         codigo.trim().toUpperCase(),
         nombre.trim(),
         descripcion?.trim() || null,
@@ -40,8 +22,7 @@ export async function crearTipoCi(sesion: any, body: any, ip: string) {
         icono || "server",
         JSON.stringify(atributos_requeridos || []),
         JSON.stringify(reglas_impacto || []),
-      ]
-    );
+      ], 10);
   } catch (error: any) {
     if (error.code === "23505") {
       throw new ErrorDominio("Ya existe un tipo de CI con ese código.");

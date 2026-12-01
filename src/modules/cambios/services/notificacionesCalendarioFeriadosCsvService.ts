@@ -1,12 +1,8 @@
-import { query } from "@/shared/lib/db";
+import { llamarFuncion, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 export async function exportarFeriadosCsv() {
-  const feriados = await query(`
-    SELECT fecha_inicio, fecha_fin, nombre, tipo, alcance, recurrente_anual, activo
-    FROM calendario_feriados
-    ORDER BY fecha_inicio ASC
-  `);
+  const feriados = await llamarFuncion("fn_calendario_feriados_listar_feriados_csv_exportar");
 
   let csv = "fecha_inicio,fecha_fin,nombre,tipo,alcance,recurrente_anual,activo\n";
   for (const f of feriados) {
@@ -64,10 +60,7 @@ export async function importarFeriadosCsv(csv: any) {
       continue;
     }
 
-    await query(`
-      INSERT INTO calendario_feriados (fecha_inicio, fecha_fin, nombre, tipo, alcance, recurrente_anual, activo)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
-    `, [fInicio, fFin, nombre, tipo, alcance, recurrente, activo]);
+    await llamarProcedimiento("sp_calendario_feriados_crear", [fInicio, fFin, nombre, tipo, alcance, recurrente, activo]);
     insertados++;
   }
 

@@ -196,7 +196,7 @@ export default function PresentadorRfcAprobador({
             Plan de Rollback (Retorno)
           </strong>
           <p style={{ margin: 0, fontSize: 12, color: "#334155", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
-            {cambio.plan_rollback || "No especificado."}
+            {cambio.plan_reversion || "No especificado."}
           </p>
         </div>
       </div>

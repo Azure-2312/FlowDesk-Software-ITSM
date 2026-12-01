@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 export interface FiltrosCmdb {
@@ -10,74 +10,12 @@ export interface FiltrosCmdb {
 export async function listarCmdb(filtros: FiltrosCmdb) {
   const { tipo, criticidad, estado } = filtros;
 
-  const condiciones: string[] = [];
-  const params: any[] = [];
-  let paramIdx = 1;
+  // Por defecto, solo los activos.
+  const activo = estado === "todos" ? null : estado !== "inactivos";
 
-  if (estado === "inactivos") {
-    condiciones.push("ci.estado_registro = false");
-  } else if (estado === "todos") {
-    // Sin filtro de estado
-  } else {
-    // Por defecto: activos
-    condiciones.push("ci.estado_registro = true");
-  }
+  const elementos = await llamarFuncion("fn_elemento_configuracion_listar_cmdb", [activo, tipo ? tipo.toUpperCase() : null, criticidad ? criticidad.toUpperCase() : null]);
 
-  if (tipo) {
-    condiciones.push(`ci.tipo_ci = $${paramIdx++}`);
-    params.push(tipo.toUpperCase());
-  }
-
-  if (criticidad) {
-    condiciones.push(`ci.criticidad = $${paramIdx++}`);
-    params.push(criticidad.toUpperCase());
-  }
-
-  const sql = `
-    SELECT 
-      ci.id_ci,
-      ci.id_activo,
-      a.codigo_patrimonial AS activo_codigo,
-      ci.codigo_ci,
-      ci.nombre,
-      ci.tipo_ci,
-      ci.ambiente,
-      ci.ip_principal,
-      ci.version_software,
-      ci.criticidad,
-      ci.id_departamento_soporte,
-      dep.nombre AS departamento_soporte_nombre,
-      ci.fecha_creacion,
-      ci.estado_registro,
-      ci.motivo_inactivacion,
-      ci.fecha_inactivacion,
-      ci.usuario_inactivacion,
-      CONCAT(u_inact.nombres, ' ', u_inact.apellido_paterno) AS usuario_inactivacion_nombre
-    FROM elemento_configuracion ci
-    LEFT JOIN activo a ON ci.id_activo = a.id_activo
-    LEFT JOIN departamento_ti dep ON ci.id_departamento_soporte = dep.id_departamento
-    LEFT JOIN usuario u_inact ON ci.usuario_inactivacion = u_inact.id_usuario
-    WHERE ${condiciones.length > 0 ? condiciones.join(" AND ") : "1=1"}
-    ORDER BY ci.id_ci ASC
-  `;
-
-  const elementos = await query(sql, params);
-
-  // Obtener relaciones para el mapa de dependencias
-  const relacionesSql = `
-    SELECT 
-      cr.id_ci_padre,
-      p.codigo_ci AS padre_codigo,
-      p.nombre AS padre_nombre,
-      cr.id_ci_hijo,
-      h.codigo_ci AS hijo_codigo,
-      h.nombre AS hijo_nombre,
-      cr.tipo_relacion
-    FROM ci_relacion cr
-    JOIN elemento_configuracion p ON cr.id_ci_padre = p.id_ci
-    JOIN elemento_configuracion h ON cr.id_ci_hijo = h.id_ci
-  `;
-  const relaciones = await query(relacionesSql);
+  const relaciones = await llamarFuncion("fn_ci_relacion_listar_cmdb");
 
   return { elementos, relaciones };
 }
@@ -100,25 +38,9 @@ export async function crearCi(sesion: any, body: any) {
     throw new ErrorDominio("Código, nombre, tipo, ambiente y criticidad son obligatorios para el CI.");
   }
 
-  const insertSql = `
-    INSERT INTO elemento_configuracion (
-      codigo_ci,
-      nombre,
-      tipo_ci,
-      ambiente,
-      ip_principal,
-      version_software,
-      criticidad,
-      id_activo,
-      id_departamento_soporte,
-      usuario_creacion
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-    RETURNING id_ci, codigo_ci, nombre
-  `;
-
   let ciRow: { id_ci: number; codigo_ci: string; nombre: string } | null;
   try {
-    ciRow = await queryRow<{ id_ci: number; codigo_ci: string; nombre: string }>(insertSql, [
+    ciRow = await llamarProcedimientoFila<{ id_ci: number; codigo_ci: string; nombre: string }>("sp_elemento_configuracion_crear", [
       codigo_ci.trim().toUpperCase(),
       nombre.trim(),
       tipo_ci.toUpperCase(),
@@ -129,7 +51,7 @@ export async function crearCi(sesion: any, body: any) {
       id_activo || null,
       id_departamento_soporte || 4,
       sesion.id_usuario,
-    ]);
+    ], 3);
   } catch (error: any) {
     if (error?.code === "23505") {
       throw new ErrorDominio("Ya existe un Elemento de Configuración con ese código CI.");
@@ -138,11 +60,7 @@ export async function crearCi(sesion: any, body: any) {
   }
 
   if (ciRow && relacion?.id_ci_padre) {
-    await query(
-      `INSERT INTO ci_relacion (id_ci_padre, id_ci_hijo, tipo_relacion)
-       VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
-      [relacion.id_ci_padre, ciRow.id_ci, relacion.tipo_relacion || "DEPENDE_DE"]
-    );
+    await llamarProcedimiento("sp_ci_relacion_crear", [relacion.id_ci_padre, ciRow.id_ci, relacion.tipo_relacion || "DEPENDE_DE"]);
   }
 
   return { mensaje: "Elemento de Configuración (CI) registrado exitosamente.", ci: ciRow };
@@ -155,7 +73,7 @@ export async function actualizarCi(sesion: any, body: any) {
     throw new ErrorDominio("ID de CI requerido");
   }
 
-  const actual = await queryRow<any>("SELECT * FROM elemento_configuracion WHERE id_ci = $1", [id_ci]);
+  const actual = await llamarFuncionFila<any>("fn_elemento_configuracion_obtener_ci_actualizar", [id_ci]);
   if (!actual) {
     throw new ErrorDominio("CI no encontrado", 404);
   }
@@ -192,23 +110,7 @@ export async function actualizarCi(sesion: any, body: any) {
 
   let actualizado;
   try {
-    actualizado = await queryRow(
-      `UPDATE elemento_configuracion SET
-        codigo_ci = $1,
-        nombre = $2,
-        tipo_ci = $3,
-        ambiente = $4,
-        ip_principal = $5,
-        version_software = $6,
-        criticidad = $7,
-        id_departamento_soporte = $8,
-        estado_registro = $9,
-        motivo_inactivacion = $10,
-        fecha_inactivacion = $11,
-        usuario_inactivacion = $12
-      WHERE id_ci = $13
-      RETURNING *`,
-      [
+    actualizado = await llamarProcedimientoFila("sp_elemento_configuracion_actualizar", [
         codigo_ci,
         nombre,
         tipo_ci,
@@ -222,8 +124,7 @@ export async function actualizarCi(sesion: any, body: any) {
         fechaInactivacion,
         usuarioInactivacion,
         id_ci,
-      ]
-    );
+      ], 16);
   } catch (err: any) {
     if (err?.code === "23505") {
       throw new ErrorDominio("Ya existe un CI con ese código.");

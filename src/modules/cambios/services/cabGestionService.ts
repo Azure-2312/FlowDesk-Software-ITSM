@@ -1,29 +1,15 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { validarTexto } from "@/shared/lib/validaciones";
 
 /** CAB presidido por el Gestor de Cambios: convocatoria, agenda y actas. */
 
 export async function listarReuniones() {
-  return query(
-    `SELECT r.id_reunion, r.titulo, r.fecha_reunion, r.tipo, r.estado, r.agenda, r.acta, r.fecha_creacion,
-            CONCAT(u.nombres, ' ', u.apellido_paterno) AS convocante_nombre
-     FROM cab_reunion r
-     LEFT JOIN usuario u ON u.id_usuario = r.id_convocante
-     WHERE r.estado_registro = true
-     ORDER BY r.fecha_reunion DESC`
-  );
+  return llamarFuncion("fn_cab_reunion_listar");
 }
 
 export async function listarCambiosParaAgenda() {
-  return query(
-    `SELECT c.id_cambio, c.codigo_cambio, c.titulo, c.tipo_cambio, c.ventana_inicio, c.ventana_fin,
-            it.nombre AS impacto_nombre
-     FROM cambio c
-     LEFT JOIN impacto_ticket it ON it.id_impacto = c.id_impacto
-     WHERE c.estado_registro = true AND c.id_estado IN (2, 3)
-     ORDER BY c.ventana_inicio ASC`
-  );
+  return llamarFuncion("fn_cambio_listar_cambios_para_agenda");
 }
 
 export async function crearReunion(idUsuario: number, body: any) {
@@ -37,20 +23,12 @@ export async function crearReunion(idUsuario: number, body: any) {
   }
   const agenda = Array.isArray(body.agenda) ? body.agenda : [];
 
-  const fila = await queryRow<any>(
-    `INSERT INTO cab_reunion (titulo, fecha_reunion, tipo, agenda, id_convocante)
-     VALUES ($1, $2, $3, $4, $5)
-     RETURNING id_reunion, titulo, fecha_reunion, tipo, estado`,
-    [String(body.titulo).trim(), body.fecha_reunion, tipo, JSON.stringify(agenda), idUsuario]
-  );
+  const fila = await llamarProcedimientoFila<any>("sp_cab_reunion_crear", [String(body.titulo).trim(), body.fecha_reunion, tipo, JSON.stringify(agenda), idUsuario], 5);
   return { mensaje: "Reunión del CAB convocada.", reunion: fila };
 }
 
 export async function actualizarReunion(idReunion: number, body: any) {
-  const reunion = await queryRow<{ id_reunion: number }>(
-    `SELECT id_reunion FROM cab_reunion WHERE id_reunion = $1 AND estado_registro = true`,
-    [idReunion]
-  );
+  const reunion = await llamarFuncionFila<{ id_reunion: number }>("fn_cab_reunion_obtener_reunion_actualizar", [idReunion]);
   if (!reunion) throw new ErrorDominio("La reunión no existe.", 404);
 
   const estado = body.estado ? String(body.estado).toUpperCase() : null;
@@ -59,14 +37,6 @@ export async function actualizarReunion(idReunion: number, body: any) {
   }
   const agenda = Array.isArray(body.agenda) ? JSON.stringify(body.agenda) : null;
 
-  const fila = await queryRow<any>(
-    `UPDATE cab_reunion
-     SET estado = COALESCE($1, estado),
-         acta = COALESCE($2, acta),
-         agenda = COALESCE($3::jsonb, agenda)
-     WHERE id_reunion = $4
-     RETURNING id_reunion, estado, acta`,
-    [estado, body.acta ?? null, agenda, idReunion]
-  );
+  const fila = await llamarProcedimientoFila<any>("sp_cab_reunion_cambiar_estado", [estado, body.acta ?? null, agenda, idReunion], 3);
   return { mensaje: "Reunión actualizada.", reunion: fila };
 }
