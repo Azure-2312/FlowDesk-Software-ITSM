@@ -1,7 +1,6 @@
-import { query, transaccion } from "@/shared/lib/db";
+import { llamarFuncion, llamarProcedimiento } from "@/shared/lib/db";
 import { hashearClave, validarFortalezaClave } from "@/shared/lib/auth";
 import { ErrorDominio } from "@/shared/lib/errores";
-import { asignarPerfilesAUsuario } from "@/shared/lib/usuarios";
 import { UsuarioConPerfiles } from "@/types";
 import {
   validarDni,
@@ -12,22 +11,10 @@ import {
 
 export async function listarUsuarios() {
   // 1) Todos los usuarios (activos e inactivos, para poder reactivarlos)
-  const usuarios = await query<Omit<UsuarioConPerfiles, "perfiles">>(
-    `SELECT u.id_usuario, u.dni, u.nombres, u.apellido_paterno, u.apellido_materno,
-            u.celular, u.correo_personal, u.correo_electronico, u.estado_registro,
-            u.intentos_fallidos, u.cuenta_bloqueada, u.id_departamento_empresa, u.nivel_prioridad,
-            de.nombre AS departamento_empresa_nombre
-     FROM usuario u LEFT JOIN departamento_empresa de ON de.id_departamento_empresa=u.id_departamento_empresa
-     ORDER BY u.fecha_creacion DESC`
-  );
+  const usuarios = await llamarFuncion<Omit<UsuarioConPerfiles, "perfiles">>("fn_usuario_listar");
 
   // 2) Todas las asignaciones usuario-perfil activas, en una sola consulta
-  const asignaciones = await query<{ id_usuario: number; id_perfil: number; nombre: string }>(
-    `SELECT up.id_usuario, p.id_perfil, p.nombre
-     FROM usuario_perfiles up
-     INNER JOIN perfiles p ON p.id_perfil = up.id_perfil
-     WHERE up.estado_registro = true AND p.estado_registro = true`
-  );
+  const asignaciones = await llamarFuncion<{ id_usuario: number; id_perfil: number; nombre: string }>("fn_usuario_perfiles_todos");
 
   // 3) Indexación eficiente O(M): Agrupar perfiles por usuario en un mapa para búsqueda O(1)
   const perfilesPorUsuario = new Map<number, { id_perfil: number; nombre: string }[]>();
@@ -45,9 +32,7 @@ export async function listarUsuarios() {
     ...u,
     perfiles: perfilesPorUsuario.get(u.id_usuario) || [],
   }));
-  const departamentos_empresa = await query<{ id_departamento_empresa: number; nombre: string }>(
-    "SELECT id_departamento_empresa,nombre FROM departamento_empresa WHERE estado_registro=true ORDER BY nombre"
-  );
+  const departamentos_empresa = await llamarFuncion<{ id_departamento_empresa: number; nombre: string }>("fn_departamento_empresa_activos");
   return { usuarios: resultado, departamentos_empresa };
 }
 
@@ -106,36 +91,29 @@ export async function crearUsuario(body: any, idUsuarioSesion: number) {
   }
 
   try {
-    const idUsuario = await transaccion(async (client) => {
-      const claveHash = await hashearClave(clave);
+    const claveHash = await hashearClave(clave);
 
-      const insertados = await client.query<{ id_usuario: number }>(
-        `INSERT INTO usuario
-           (dni, nombres, apellido_paterno, apellido_materno, celular,
-            correo_personal, correo_electronico, clave, id_departamento_empresa, nivel_prioridad, usuario_creacion, estado_registro, debe_cambiar_clave)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true, true)
-         RETURNING id_usuario`,
-        [
-          dni.trim(),
-          nombres.trim(),
-          apellido_paterno.trim(),
-          apellido_materno?.trim() || null,
-          celular?.trim() || null,
-          correoPersonalLimpio,
-          correoLimpio,
-          claveHash,
-          id_departamento_empresa || null,
-          prioridadInt,
-          idUsuarioSesion,
-        ]
-      );
+    // El usuario y sus perfiles se crean en una sola operación.
+    const creado = await llamarProcedimiento<{ id_usuario: number }>(
+      "sp_usuario_crear",
+      [
+        dni.trim(),
+        nombres.trim(),
+        apellido_paterno.trim(),
+        apellido_materno?.trim() || null,
+        celular?.trim() || null,
+        correoPersonalLimpio,
+        correoLimpio,
+        claveHash,
+        id_departamento_empresa || null,
+        prioridadInt,
+        idUsuarioSesion,
+        Array.isArray(perfiles) ? perfiles : [],
+      ],
+      1
+    );
 
-      const nuevoId = insertados.rows[0].id_usuario;
-      await asignarPerfilesAUsuario(client, nuevoId, Array.isArray(perfiles) ? perfiles : []);
-      return nuevoId;
-    });
-
-    return { httpStatus: 201, payload: { ok: true, id_usuario: idUsuario } };
+    return { httpStatus: 201, payload: { ok: true, id_usuario: creado!.id_usuario } };
   } catch (error: any) {
     // Código 23505 de PostgreSQL = violación de restricción UNIQUE (DNI o correo repetido)
     if (error.code === "23505") {

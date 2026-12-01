@@ -1,4 +1,4 @@
-import { query } from "@/shared/lib/db";
+import { llamarFuncion } from "@/shared/lib/db";
 
 /**
  * Motor de Cálculo de Acuerdos de Nivel de Servicio (SLA) en Horas Hábiles (RN-10)
@@ -52,11 +52,7 @@ export async function cargarFeriadosDesdeBaseDeDatos(): Promise<string[]> {
       return normalizarFeriados(cacheFeriadosDb.feriados);
     }
 
-    const filas = await query<{ fecha_inicio: string; fecha_fin: string; recurrente_anual: boolean }>(
-      `SELECT fecha_inicio::text, fecha_fin::text, recurrente_anual
-       FROM calendario_feriados
-       WHERE activo = true`
-    );
+    const filas = await llamarFuncion<{ fecha_inicio: string; fecha_fin: string; recurrente_anual: boolean }>("fn_feriado_activos");
 
     cacheFeriadosDb = {
       cargadoEn: ahora,

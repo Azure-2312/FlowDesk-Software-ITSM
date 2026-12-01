@@ -6,7 +6,7 @@
 // ============================================================================
 
 import { redirect } from "next/navigation";
-import { query } from "@/shared/lib/db";
+import { llamarFuncion } from "@/shared/lib/db";
 import { exigirMenuPagina, obtenerSesionPagina } from "@/shared/lib/page-auth";
 
 export interface DefinicionVista {
@@ -558,17 +558,8 @@ export async function cargarVistasPermitidas(urlBase: string, idPerfil: number):
     return pantalla.vistas.map((v) => v.codigo);
   }
 
-  const sql = `
-    SELECT ompv.vista
-    FROM opciones_menu_vistas_perfiles ompv
-    INNER JOIN opciones_menu om ON om.id_opcion_menu = ompv.id_opcion_menu
-    WHERE (om.url_menu = $1 OR om.id_opcion_menu = $2)
-      AND ompv.id_perfil = $3
-      AND ompv.estado_registro = true
-  `;
-
   try {
-    const rows = await query<{ vista: string }>(sql, [pantalla.urlBase, pantalla.idOpcion, idPerfil]);
+    const rows = await llamarFuncion<{ vista: string }>("fn_menu_vistas_perfil", [pantalla.urlBase, pantalla.idOpcion, idPerfil]);
     if (rows.length > 0) {
       const permitidasSet = new Set(rows.map((r) => r.vista));
       return pantalla.vistas.map((v) => v.codigo).filter((c) => permitidasSet.has(c));

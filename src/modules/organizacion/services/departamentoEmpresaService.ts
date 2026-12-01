@@ -1,11 +1,9 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { validarCodigo, validarTexto } from "@/shared/lib/validaciones";
 
 export async function listarDepartamentosEmpresa() {
-  const departamentos = await query(
-    "SELECT d.*,COUNT(u.id_usuario)::int AS colaboradores FROM departamento_empresa d LEFT JOIN usuario u ON u.id_departamento_empresa=d.id_departamento_empresa AND u.estado_registro=true GROUP BY d.id_departamento_empresa ORDER BY d.nombre"
-  );
+  const departamentos = await llamarFuncion("fn_departamento_empresa_listar");
   return { departamentos };
 }
 
@@ -20,10 +18,12 @@ export async function crearDepartamentoEmpresa(body: any) {
   const codigo = String(body.codigo).trim().toUpperCase();
 
   try {
-    const departamento = await queryRow(
-      "INSERT INTO departamento_empresa(codigo,nombre,descripcion) VALUES($1,$2,$3) RETURNING *",
-      [codigo, nombre, String(body.descripcion || "").trim() || null]
+    const creado = await llamarProcedimiento<{ id_departamento_empresa: number }>(
+      "sp_departamento_empresa_crear",
+      [codigo, nombre, String(body.descripcion || "").trim() || null],
+      1
     );
+    const departamento = await llamarFuncionFila("fn_departamento_empresa_fila", [creado!.id_departamento_empresa]);
     return { httpStatus: 201, payload: { departamento } };
   } catch (e: any) {
     if (e.code === "23505") throw new ErrorDominio("Ya existe un departamento con ese código o nombre.", 409);

@@ -1,8 +1,7 @@
-import { query, queryRow, transaccion } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { hashearClave, compararClave, validarFortalezaClave } from "@/shared/lib/auth";
 import { PERFILES } from "@/shared/lib/capacidades";
 import { ErrorDominio } from "@/shared/lib/errores";
-import { asignarPerfilesAUsuario } from "@/shared/lib/usuarios";
 import {
   validarDni,
   validarNombre,
@@ -16,34 +15,12 @@ export interface ContextoAuditoriaUsuario {
 }
 
 async function usuarioTienePerfilActivo(idUsuario: number, idPerfil: number): Promise<boolean> {
-  const fila = await queryRow<{ existe: boolean }>(
-    `SELECT EXISTS (
-       SELECT 1
-       FROM usuario u
-       INNER JOIN usuario_perfiles up ON up.id_usuario = u.id_usuario
-       WHERE u.id_usuario = $1
-         AND u.estado_registro = true
-         AND up.id_perfil = $2
-         AND up.estado_registro = true
-     ) AS existe`,
-    [idUsuario, idPerfil]
-  );
+  const fila = await llamarFuncionFila<{ existe: boolean }>("fn_usuario_tiene_perfil", [idUsuario, idPerfil]);
   return Boolean(fila?.existe);
 }
 
 async function existeOtroAdministradorActivo(idExcluido: number): Promise<boolean> {
-  const fila = await queryRow<{ existe: boolean }>(
-    `SELECT EXISTS (
-       SELECT 1
-       FROM usuario u
-       INNER JOIN usuario_perfiles up ON up.id_usuario = u.id_usuario
-       WHERE u.estado_registro = true
-         AND up.estado_registro = true
-         AND up.id_perfil = $1
-         AND u.id_usuario <> $2
-     ) AS existe`,
-    [PERFILES.ADMINISTRADOR, idExcluido]
-  );
+  const fila = await llamarFuncionFila<{ existe: boolean }>("fn_usuario_otro_con_perfil", [PERFILES.ADMINISTRADOR, idExcluido]);
   return Boolean(fila?.existe);
 }
 
@@ -111,10 +88,7 @@ export async function actualizarUsuario(idUsuario: number, body: any, contexto: 
       throw new ErrorDominio(errorClave);
     }
 
-    const actual = await query<{ clave: string }>(
-      `SELECT clave FROM usuario WHERE id_usuario = $1`,
-      [idUsuario]
-    );
+    const actual = await llamarFuncion<{ clave: string }>("fn_usuario_clave", [idUsuario]);
     if (actual.length > 0) {
       const esMisma = await compararClave(clave.trim(), actual[0].clave);
       if (esMisma) {
@@ -124,54 +98,29 @@ export async function actualizarUsuario(idUsuario: number, body: any, contexto: 
   }
 
   try {
-    await transaccion(async (client) => {
-      const claveHash = clave ? await hashearClave(clave) : null;
+    const claveHash = clave ? await hashearClave(clave) : null;
 
-      // Actualización unificada sin duplicación de sentencias SQL
-      await client.query(
-        `UPDATE usuario
-         SET dni = $1, nombres = $2, apellido_paterno = $3, apellido_materno = $4,
-             celular = $5, correo_personal = $6, correo_electronico = $7,
-             clave = COALESCE($8, clave),
-             id_departamento_empresa = $9, nivel_prioridad = $10,
-             usuario_modificacion = $11, fecha_modificacion = now(),
-             debe_cambiar_clave = CASE WHEN $8 IS NOT NULL THEN true ELSE debe_cambiar_clave END
-         WHERE id_usuario = $12`,
-        [
-          dni.trim(),
-          nombres.trim(),
-          apellido_paterno.trim(),
-          apellido_materno?.trim() || null,
-          celular?.trim() || null,
-          correoPersonalLimpio,
-          correoLimpio,
-          claveHash,
-          id_departamento_empresa || null,
-          prioridadInt,
-          contexto.idUsuarioSesion,
-          idUsuario,
-        ]
-      );
-
-      if (perfilesNormalizados) {
-        await asignarPerfilesAUsuario(client, idUsuario, perfilesNormalizados);
-      }
-      if (id_departamento_empresa) {
-        await client.query("UPDATE ticket SET id_departamento_empresa=$1 WHERE id_usuario_solicitante=$2 AND id_departamento_empresa IS NULL", [id_departamento_empresa,idUsuario]);
-      }
-
-      await client.query(
-        `INSERT INTO log_auditoria_sistema (id_usuario, modulo, accion, descripcion, detalles, direccion_ip)
-         VALUES ($1, 'USUARIOS', $2, $3, $4, $5)`,
-        [
-          contexto.idUsuarioSesion,
-          clave ? 'ACTUALIZAR_USUARIO_Y_CREDENCIALES' : 'ACTUALIZAR_DATOS_USUARIO',
-          `El Administrador modificó los datos del usuario ID ${idUsuario} (${correoLimpio})` + (clave ? ' incluyendo nueva contraseña' : ''),
-          JSON.stringify({ id_usuario_afectado: idUsuario, correo: correoLimpio, perfiles: perfilesNormalizados ?? perfiles, cambio_clave: Boolean(clave) }),
-          contexto.ip,
-        ]
-      );
-    });
+    // Datos, perfiles, área de sus tickets y auditoría en una sola operación.
+    await llamarProcedimiento("sp_usuario_actualizar", [
+      idUsuario,
+      dni.trim(),
+      nombres.trim(),
+      apellido_paterno.trim(),
+      apellido_materno?.trim() || null,
+      celular?.trim() || null,
+      correoPersonalLimpio,
+      correoLimpio,
+      claveHash,
+      id_departamento_empresa || null,
+      prioridadInt,
+      contexto.idUsuarioSesion,
+      perfilesNormalizados,
+      // Máximo 30 caracteres: es el tamaño de la columna.
+      clave ? "ACTUALIZAR_USUARIO_Y_CLAVE" : "ACTUALIZAR_DATOS_USUARIO",
+      `El Administrador modificó los datos del usuario ID ${idUsuario} (${correoLimpio})` + (clave ? " incluyendo nueva contraseña" : ""),
+      JSON.stringify({ id_usuario_afectado: idUsuario, correo: correoLimpio, perfiles: perfilesNormalizados ?? perfiles, cambio_clave: Boolean(clave) }),
+      contexto.ip,
+    ]);
 
     return { ok: true };
   } catch (error: any) {
@@ -184,10 +133,7 @@ export async function actualizarUsuario(idUsuario: number, body: any, contexto: 
 
 /** Activa/desactiva al usuario (soft delete). Nunca borra la fila. */
 export async function alternarEstadoUsuario(idUsuario: number, contexto: ContextoAuditoriaUsuario) {
-  const actuales = await query<{ estado_registro: boolean; correo_electronico: string }>(
-    `SELECT estado_registro, correo_electronico FROM usuario WHERE id_usuario = $1`,
-    [idUsuario]
-  );
+  const actuales = await llamarFuncion<{ estado_registro: boolean; correo_electronico: string }>("fn_usuario_estado", [idUsuario]);
   if (actuales.length === 0) {
     throw new ErrorDominio("Usuario no encontrado", 404);
   }
@@ -205,26 +151,13 @@ export async function alternarEstadoUsuario(idUsuario: number, contexto: Context
     }
   }
 
-  await transaccion(async (client) => {
-    await client.query(
-      `UPDATE usuario
-       SET estado_registro = $1, usuario_modificacion = $2, fecha_modificacion = now()
-       WHERE id_usuario = $3`,
-      [nuevoEstado, contexto.idUsuarioSesion, idUsuario]
-    );
-
-    await client.query(
-      `INSERT INTO log_auditoria_sistema (id_usuario, modulo, accion, descripcion, detalles, direccion_ip)
-       VALUES ($1, 'USUARIOS', $2, $3, $4, $5)`,
-      [
-        contexto.idUsuarioSesion,
-        nuevoEstado ? 'REACTIVAR_USUARIO' : 'SUSPENDER_USUARIO',
-        `El Administrador ${nuevoEstado ? 'reactivó' : 'suspendió'} al usuario ID ${idUsuario} (${actuales[0].correo_electronico})`,
-        JSON.stringify({ id_usuario_afectado: idUsuario, nuevo_estado: nuevoEstado }),
-        contexto.ip,
-      ]
-    );
-  });
+  await llamarProcedimiento("sp_usuario_cambiar_estado", [
+    idUsuario,
+    nuevoEstado,
+    contexto.idUsuarioSesion,
+    `El Administrador ${nuevoEstado ? "reactivó" : "suspendió"} al usuario ID ${idUsuario} (${actuales[0].correo_electronico})`,
+    contexto.ip,
+  ]);
 
   return { ok: true, estado_registro: nuevoEstado };
 }

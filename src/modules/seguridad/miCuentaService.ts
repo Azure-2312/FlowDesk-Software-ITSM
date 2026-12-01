@@ -1,54 +1,24 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { compararClave, hashearClave, validarFortalezaClave } from "./authService";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { Usuario, Perfil, SesionUsuario } from "@/types";
 
 export async function obtenerMiCuenta(idUsuario: number) {
-  const usuarios = await query<Usuario>(
-    `SELECT u.id_usuario, u.dni, u.nombres, u.apellido_paterno, u.apellido_materno,
-            u.celular, u.correo_electronico, u.correo_personal, u.estado_registro,
-            COALESCE(u.nivel_prioridad, 5) AS nivel_prioridad,
-            u.foto_perfil,
-            u.id_departamento_empresa,
-            de.nombre AS departamento_empresa_nombre,
-            de.codigo AS departamento_empresa_codigo,
-            u.id_departamento,
-            dt.nombre AS departamento_ti_nombre,
-            dt.codigo AS departamento_ti_codigo
-     FROM usuario u
-     LEFT JOIN departamento_empresa de ON de.id_departamento_empresa = u.id_departamento_empresa
-     LEFT JOIN departamento_ti dt ON dt.id_departamento = u.id_departamento
-     WHERE u.id_usuario = $1`,
-    [idUsuario]
-  );
+  const usuarios = await llamarFuncion<Usuario>("fn_mi_cuenta", [idUsuario]);
 
   if (usuarios.length === 0) {
     throw new ErrorDominio("Usuario no encontrado", 404);
   }
 
-  const perfiles = await query<Perfil>(
-    `SELECT p.id_perfil, p.nombre, p.descripcion, p.estado_registro
-     FROM perfiles p
-     INNER JOIN usuario_perfiles up ON up.id_perfil = p.id_perfil
-     WHERE up.id_usuario = $1 AND up.estado_registro = true AND p.estado_registro = true
-     ORDER BY p.nombre`,
-    [idUsuario]
-  );
+  const perfiles = await llamarFuncion<Perfil>("fn_mi_cuenta_perfiles", [idUsuario]);
 
-  const detalleTecnico = await queryRow<{
+  const detalleTecnico = await llamarFuncionFila<{
     nivel_soporte: number;
     especialidad_principal: string | null;
     capacidad_maxima_tickets: number | null;
     estado_operativo: string | null;
     departamento_nombre: string | null;
-  }>(
-    `SELECT td.nivel_soporte, td.especialidad_principal, td.capacidad_maxima_tickets, td.estado_operativo,
-            d.nombre AS departamento_nombre
-     FROM tecnico_detalle td
-     LEFT JOIN departamento_ti d ON td.id_departamento = d.id_departamento
-     WHERE td.id_usuario = $1 AND td.estado_registro = true LIMIT 1`,
-    [idUsuario]
-  );
+  }>("fn_mi_cuenta_tecnico", [idUsuario]);
 
   return { usuario: usuarios[0], perfiles, detalleTecnico: detalleTecnico ?? null };
 }
@@ -78,12 +48,7 @@ export async function actualizarMiCuenta(
       throw new ErrorDominio("La imagen seleccionada supera el tamaño máximo permitido (5 MB)");
     }
 
-    await query(
-      `UPDATE usuario
-       SET foto_perfil = $1, usuario_modificacion = $2, fecha_modificacion = now()
-       WHERE id_usuario = $3`,
-      [foto_perfil || null, sesion.id_usuario, sesion.id_usuario]
-    );
+    await llamarProcedimiento("sp_usuario_cambiar_foto", [sesion.id_usuario, foto_perfil || null]);
   }
 
   // 2. Actualización de Contraseña (si viene definida)
@@ -96,10 +61,7 @@ export async function actualizarMiCuenta(
       throw new ErrorDominio(errorFortaleza);
     }
 
-    const usuarioDb = await query<{ clave: string }>(
-      `SELECT clave FROM usuario WHERE id_usuario = $1`,
-      [sesion.id_usuario]
-    );
+    const usuarioDb = await llamarFuncion<{ clave: string }>("fn_usuario_clave", [sesion.id_usuario]);
 
     if (usuarioDb.length === 0) {
       throw new ErrorDominio("Usuario no encontrado", 404);
@@ -117,12 +79,7 @@ export async function actualizarMiCuenta(
 
     const nuevoHash = await hashearClave(clave_nueva.trim());
 
-    await query(
-      `UPDATE usuario
-       SET clave = $1, usuario_modificacion = $2, fecha_modificacion = now()
-       WHERE id_usuario = $3`,
-      [nuevoHash, sesion.id_usuario, sesion.id_usuario]
-    );
+    await llamarProcedimiento("sp_usuario_cambiar_clave", [sesion.id_usuario, nuevoHash]);
   }
 
   return {

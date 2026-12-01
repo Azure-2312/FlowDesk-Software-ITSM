@@ -1,4 +1,4 @@
-import { query } from "@/shared/lib/db";
+import { llamarFuncion, llamarProcedimiento } from "@/shared/lib/db";
 import { DOMINIO_CORPORATIVO } from "@/shared/lib/constants";
 import {
   compararClave,
@@ -42,10 +42,7 @@ export interface ResultadoLogin {
 
 /** Registra cada intento de login (exitoso o no) para auditoría de accesos. */
 async function registrarLogAcceso(idUsuario: number | null, correo: string, exitoso: boolean, ip: string) {
-  await query(
-    `INSERT INTO log_acceso (id_usuario, correo_intento, exitoso, ip) VALUES ($1, $2, $3, $4)`,
-    [idUsuario, correo, exitoso, ip]
-  );
+  await llamarProcedimiento("sp_acceso_registrar", [idUsuario, correo, exitoso, ip]);
 }
 
 export async function iniciarSesion(datos: DatosLogin): Promise<ResultadoLogin> {
@@ -94,12 +91,7 @@ export async function iniciarSesion(datos: DatosLogin): Promise<ResultadoLogin> 
   }
 
   // 2) Buscar al usuario por correo electrónico
-  const usuarios = await query<FilaUsuarioLogin>(
-    `SELECT id_usuario, nombres, correo_electronico, clave, intentos_fallidos, bloqueado_hasta, cuenta_bloqueada
-     FROM usuario
-     WHERE LOWER(correo_electronico) = $1 AND estado_registro = true`,
-    [correo_electronico]
-  );
+  const usuarios = await llamarFuncion<FilaUsuarioLogin>("fn_login_usuario", [correo_electronico]);
 
   // Mensaje de error genérico estricto para no revelar si el correo existe o no
   if (usuarios.length === 0) {
@@ -126,32 +118,15 @@ export async function iniciarSesion(datos: DatosLogin): Promise<ResultadoLogin> 
   const claveValida = await compararClave(clave, usuario.clave);
 
   if (!claveValida) {
-    const nuevosIntentos = usuario.intentos_fallidos + 1;
-    const seBloqueaDefinitivo = nuevosIntentos >= MAX_INTENTOS_FALLIDOS;
+    // Suma el intento, bloquea al 3er fallo y lo deja en el registro de accesos y la auditoría.
+    const fallo = await llamarProcedimiento<{ intentos: number; bloqueado: boolean }>(
+      "sp_login_fallo",
+      [usuario.id_usuario, correo_electronico, ip, MAX_INTENTOS_FALLIDOS],
+      2
+    );
+    const nuevosIntentos = fallo?.intentos ?? MAX_INTENTOS_FALLIDOS;
 
-    if (seBloqueaDefinitivo) {
-      // Bloqueo definitivo al 3er fallo
-      await query(
-        `UPDATE usuario
-         SET intentos_fallidos = $1,
-             cuenta_bloqueada = true,
-             bloqueado_hasta = now()
-         WHERE id_usuario = $2`,
-        [MAX_INTENTOS_FALLIDOS, usuario.id_usuario]
-      );
-
-      await registrarLogAcceso(usuario.id_usuario, correo_electronico, false, ip);
-
-      await query(
-        `INSERT INTO log_auditoria_sistema (id_usuario, modulo, accion, descripcion, detalles, direccion_ip)
-         VALUES ($1, 'SEGURIDAD', 'BLOQUEO_AUTOMATICO_INTENTOS', 'Usuario bloqueado preventivamente tras 3 intentos fallidos de autenticación', $2, $3)`,
-        [
-          usuario.id_usuario,
-          JSON.stringify({ correo: correo_electronico, max_intentos: MAX_INTENTOS_FALLIDOS }),
-          ip,
-        ]
-      );
-
+    if (fallo?.bloqueado ?? true) {
       return {
         httpStatus: 403,
         payload: {
@@ -165,15 +140,6 @@ export async function iniciarSesion(datos: DatosLogin): Promise<ResultadoLogin> 
     }
 
     // Si es el 2do fallo, alertar al usuario con pop-up en el frontend
-    await query(
-      `UPDATE usuario
-       SET intentos_fallidos = $1
-       WHERE id_usuario = $2`,
-      [nuevosIntentos, usuario.id_usuario]
-    );
-
-    await registrarLogAcceso(usuario.id_usuario, correo_electronico, false, ip);
-
     return {
       httpStatus: 401,
       payload: {
@@ -186,23 +152,10 @@ export async function iniciarSesion(datos: DatosLogin): Promise<ResultadoLogin> 
   }
 
   // 5) Login correcto: reiniciar contador de intentos a 0 y asegurar desbloqueo
-  await query(
-    `UPDATE usuario
-     SET intentos_fallidos = 0,
-         cuenta_bloqueada = false,
-         bloqueado_hasta = NULL
-     WHERE id_usuario = $1`,
-    [usuario.id_usuario]
-  );
+  await llamarProcedimiento("sp_login_exito", [usuario.id_usuario]);
 
   // 6) Consultar perfiles asignados al usuario
-  const perfiles = await query<{ id_perfil: number; nombre: string }>(
-    `SELECT p.id_perfil, p.nombre
-     FROM perfiles p
-     INNER JOIN usuario_perfiles up ON up.id_perfil = p.id_perfil
-     WHERE up.id_usuario = $1 AND up.estado_registro = true AND p.estado_registro = true`,
-    [usuario.id_usuario]
-  );
+  const perfiles = await llamarFuncion<{ id_perfil: number; nombre: string }>("fn_usuario_perfiles_activos", [usuario.id_usuario, null]);
 
   if (perfiles.length === 0) {
     await registrarLogAcceso(usuario.id_usuario, correo_electronico, false, ip);

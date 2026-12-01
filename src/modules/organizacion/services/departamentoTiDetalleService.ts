@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { CAPACIDADES, sesionTieneCapacidad } from "@/shared/lib/capacidades";
 import { DepartamentoTI } from "@/types";
@@ -10,21 +10,7 @@ export interface ContextoAuditoriaDepartamentoTi {
 }
 
 export async function obtenerDepartamentoTi(idDepartamento: number, sesion: any) {
-  const departamento = await queryRow<DepartamentoTI>(`
-      SELECT 
-        d.id_departamento,
-        d.codigo,
-        d.nombre,
-        d.descripcion,
-        d.id_supervisor,
-        CONCAT(u.nombres, ' ', u.apellido_paterno) as supervisor_nombre,
-        d.tiempo_ola_horas,
-        d.tiempo_ola_critico_hrs,
-        d.estado_registro
-      FROM departamento_ti d
-      LEFT JOIN usuario u ON u.id_usuario = d.id_supervisor
-      WHERE d.id_departamento = $1
-    `, [idDepartamento]);
+  const departamento = await llamarFuncionFila<DepartamentoTI>("fn_departamento_ti_detalle", [idDepartamento]);
 
   if (!departamento) {
     throw new ErrorDominio("Departamento no encontrado", 404);
@@ -39,27 +25,7 @@ export async function obtenerDepartamentoTi(idDepartamento: number, sesion: any)
     throw new ErrorDominio("Solo puedes consultar los grupos que supervisas.", 403);
   }
 
-  const tecnicos = await query<any>(`
-      SELECT 
-        td.id_tecnico_detalle,
-        td.id_usuario,
-        u.nombres,
-        u.apellido_paterno,
-        CONCAT(u.nombres, ' ', u.apellido_paterno) as nombre_completo,
-        u.correo_electronico,
-        u.celular,
-        td.nivel_soporte,
-        td.capacidad_maxima_tickets,
-        td.estado_operativo,
-        td.especialidad_principal,
-        COUNT(t.id_ticket) FILTER (WHERE t.id_estado IN (1, 2, 3, 4) AND t.estado_registro = true)::int as tickets_activos
-      FROM tecnico_detalle td
-      INNER JOIN usuario u ON u.id_usuario = td.id_usuario
-      LEFT JOIN ticket t ON t.id_usuario_asignado = td.id_usuario
-      WHERE td.id_departamento = $1 AND td.estado_registro = true AND u.estado_registro = true
-      GROUP BY td.id_tecnico_detalle, td.id_usuario, u.nombres, u.apellido_paterno, u.correo_electronico, u.celular, td.nivel_soporte, td.capacidad_maxima_tickets, td.estado_operativo, td.especialidad_principal
-      ORDER BY td.nivel_soporte ASC, u.nombres ASC
-    `, [idDepartamento]);
+  const tecnicos = await llamarFuncion<any>("fn_departamento_ti_tecnicos", [idDepartamento]);
 
   return { departamento, tecnicos };
 }
@@ -69,10 +35,7 @@ export async function actualizarDepartamentoTi(
   body: any,
   contexto: ContextoAuditoriaDepartamentoTi
 ) {
-  const actual = await queryRow<DepartamentoTI>(
-    "SELECT * FROM departamento_ti WHERE id_departamento = $1",
-    [idDepartamento]
-  );
+  const actual = await llamarFuncionFila<DepartamentoTI>("fn_departamento_ti_fila", [idDepartamento]);
 
   if (!actual) {
     throw new ErrorDominio("Departamento no encontrado", 404);
@@ -87,14 +50,7 @@ export async function actualizarDepartamentoTi(
   const estado_registro = body.estado_registro !== undefined ? Boolean(body.estado_registro) : actual.estado_registro;
 
   if (id_supervisor) {
-    const supervisorValido = await queryRow<{ existe: boolean }>(
-      `SELECT EXISTS (
-           SELECT 1 FROM usuario u
-           JOIN usuario_perfiles up ON up.id_usuario = u.id_usuario AND up.estado_registro = true
-           WHERE u.id_usuario = $1 AND u.estado_registro = true AND up.id_perfil = 4
-         ) AS existe`,
-      [id_supervisor]
-    );
+    const supervisorValido = await llamarFuncionFila<{ existe: boolean }>("fn_usuario_tiene_perfil", [id_supervisor, 4]);
     if (!supervisorValido?.existe) {
       throw new ErrorDominio("El responsable debe ser un usuario activo con el perfil Supervisor.");
     }
@@ -102,33 +58,26 @@ export async function actualizarDepartamentoTi(
 
   // Verificar si el código ya está en uso por otro departamento
   if (codigo !== actual.codigo) {
-    const repetido = await queryRow(
-      "SELECT id_departamento FROM departamento_ti WHERE codigo = $1 AND id_departamento != $2",
-      [codigo, idDepartamento]
-    );
+    const repetido = await llamarFuncionFila("fn_departamento_ti_por_codigo", [codigo, idDepartamento]);
     if (repetido) {
       throw new ErrorDominio(`El código [${codigo}] ya está siendo utilizado por otro departamento`, 409);
     }
   }
 
-  const actualizado = await queryRow<DepartamentoTI>(
-    `UPDATE departamento_ti SET
-        codigo = $1,
-        nombre = $2,
-        descripcion = $3,
-        id_supervisor = $4,
-        tiempo_ola_horas = $5,
-        tiempo_ola_critico_hrs = $6,
-        estado_registro = $7
-       WHERE id_departamento = $8
-       RETURNING *`,
-    [codigo, nombre, descripcion, id_supervisor, tiempo_ola_horas, tiempo_ola_critico_hrs, estado_registro, idDepartamento]
-  );
+  await llamarProcedimiento("sp_departamento_ti_actualizar", [
+    idDepartamento,
+    codigo,
+    nombre,
+    descripcion,
+    id_supervisor,
+    tiempo_ola_horas,
+    tiempo_ola_critico_hrs,
+    estado_registro,
+  ]);
+  const actualizado = await llamarFuncionFila<DepartamentoTI>("fn_departamento_ti_fila", [idDepartamento]);
 
-  await query(
-    `INSERT INTO log_auditoria_sistema (
-        id_usuario, modulo, accion, descripcion, detalles, direccion_ip
-      ) VALUES ($1, $2, $3, $4, $5, $6)`,
+  await llamarProcedimiento(
+    "sp_auditoria_registrar",
     [
       contexto.idUsuario,
       "ORGANIZACION",

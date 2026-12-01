@@ -5,7 +5,7 @@
 // Reemplaza integralmente SMTP, WhatsApp, SMS y Webhooks.
 // ============================================================================
 
-import { query, transaccion } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import {
   CodigoEventoNotificacion,
   CATALOGO_EVENTOS_NOTIFICACION,
@@ -54,16 +54,7 @@ export async function notificar(params: ParametrosNotificar): Promise<{ emitidas
   const listaUsuarios = Array.from(new Set(Array.isArray(usuarios) ? usuarios : [usuarios])).filter(Boolean);
   if (listaUsuarios.length === 0) return { emitidas: 0 };
 
-  await transaccion(async (client) => {
-    for (const uid of listaUsuarios) {
-      await client.query(
-        `INSERT INTO notificaciones 
-          (usuario_id, evento, titulo, mensaje, entidad_tipo, entidad_id, url_destino, leida, creada_en)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, false, CURRENT_TIMESTAMP)`,
-        [uid, evento, tituloFinal, mensajeFinal, entidad_tipo, entidad_id || null, urlFinal]
-      );
-    }
-  });
+  await llamarProcedimiento("sp_notificacion_emitir", [listaUsuarios, evento, tituloFinal, mensajeFinal, entidad_tipo, entidad_id || null, urlFinal]);
 
   return { emitidas: listaUsuarios.length };
 }
@@ -76,32 +67,11 @@ export async function obtenerNotificacionesUsuario(
   opciones: { soloSinLeer?: boolean; limite?: number; pagina?: number } = {}
 ): Promise<{ notificaciones: NotificacionRegistro[]; total: number; noLeidas: number }> {
   const { soloSinLeer = false, limite = 10, pagina = 1 } = opciones;
-  const offset = (pagina - 1) * limite;
+  const desde = (pagina - 1) * limite;
 
-  const whereClause = soloSinLeer
-    ? "WHERE usuario_id = $1 AND leida = false"
-    : "WHERE usuario_id = $1";
-
-  const totalRes = await query<{ count: string }>(
-    `SELECT count(*) FROM notificaciones ${whereClause}`,
-    [usuarioId]
-  );
-  const total = Number(totalRes[0]?.count || 0);
-
-  const noLeidasRes = await query<{ count: string }>(
-    `SELECT count(*) FROM notificaciones WHERE usuario_id = $1 AND leida = false`,
-    [usuarioId]
-  );
-  const noLeidas = Number(noLeidasRes[0]?.count || 0);
-
-  const filas = await query<NotificacionRegistro>(
-    `SELECT id, usuario_id, evento, titulo, mensaje, entidad_tipo, entidad_id, url_destino, leida, creada_en, leida_en
-     FROM notificaciones
-     ${whereClause}
-     ORDER BY creada_en DESC
-     LIMIT $2 OFFSET $3`,
-    [usuarioId, limite, offset]
-  );
+  const total = Number((await llamarFuncionFila<{ total: string }>("fn_notificacion_contar", [usuarioId, soloSinLeer]))?.total || 0);
+  const noLeidas = await contarNotificacionesNoLeidas(usuarioId);
+  const filas = await llamarFuncion<NotificacionRegistro>("fn_notificacion_listar", [usuarioId, soloSinLeer, limite, desde]);
 
   return {
     notificaciones: filas,
@@ -114,12 +84,7 @@ export async function obtenerNotificacionesUsuario(
  * Marca una notificación como leída.
  */
 export async function marcarNotificacionLeida(idNotificacion: number, usuarioId: number): Promise<boolean> {
-  const res = await query(
-    `UPDATE notificaciones
-     SET leida = true, leida_en = CURRENT_TIMESTAMP
-     WHERE id = $1 AND usuario_id = $2`,
-    [idNotificacion, usuarioId]
-  );
+  await llamarProcedimiento("sp_notificacion_marcar_leida", [idNotificacion, usuarioId]);
   return true;
 }
 
@@ -127,12 +92,7 @@ export async function marcarNotificacionLeida(idNotificacion: number, usuarioId:
  * Marca todas las notificaciones de un usuario como leídas.
  */
 export async function marcarTodasNotificacionesLeidas(usuarioId: number): Promise<boolean> {
-  await query(
-    `UPDATE notificaciones
-     SET leida = true, leida_en = CURRENT_TIMESTAMP
-     WHERE usuario_id = $1 AND leida = false`,
-    [usuarioId]
-  );
+  await llamarProcedimiento("sp_notificacion_marcar_leida", [null, usuarioId]);
   return true;
 }
 
@@ -140,9 +100,6 @@ export async function marcarTodasNotificacionesLeidas(usuarioId: number): Promis
  * Obtiene el contador instantáneo de notificaciones no leídas para la campana de cabecera.
  */
 export async function contarNotificacionesNoLeidas(usuarioId: number): Promise<number> {
-  const res = await query<{ count: string }>(
-    `SELECT count(*) FROM notificaciones WHERE usuario_id = $1 AND leida = false`,
-    [usuarioId]
-  );
-  return Number(res[0]?.count || 0);
+  const fila = await llamarFuncionFila<{ total: string }>("fn_notificacion_contar", [usuarioId, true]);
+  return Number(fila?.total || 0);
 }

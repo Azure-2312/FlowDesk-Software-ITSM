@@ -5,7 +5,7 @@
 // de navegación filtrado según los perfiles y permisos del usuario autenticado.
 // ============================================================================
 
-import { query } from "@/shared/lib/db";
+import { llamarFuncion } from "@/shared/lib/db";
 import { OpcionMenuArbol, OpcionMenuPlana } from "@/types";
 
 // ----------------------------------------------------------------------------
@@ -16,36 +16,14 @@ import { OpcionMenuArbol, OpcionMenuPlana } from "@/types";
  * Consulta las opciones de menú asignadas a un perfil específico en opciones_menu_perfiles.
  */
 async function obtenerOpcionesPorPerfil(idPerfil: number): Promise<OpcionMenuPlana[]> {
-  const sql = `
-    SELECT DISTINCT om.id_opcion_menu, om.nombre, om.url_menu, om.descripcion,
-           om.id_padre, om.nivel, om.orden, om.contador_clave, om.bloqueado, om.abierto_por_defecto
-    FROM opciones_menu om
-    INNER JOIN opciones_menu_perfiles omp ON omp.id_opcion_menu = om.id_opcion_menu
-    WHERE omp.id_perfil = $1
-      AND omp.estado_registro = true
-      AND om.estado_registro = true
-    ORDER BY om.nivel, om.orden;
-  `;
-  return query<OpcionMenuPlana>(sql, [idPerfil]);
+  return llamarFuncion<OpcionMenuPlana>("fn_menu_por_perfil", [idPerfil]);
 }
 
 /**
  * Consulta todas las opciones a las que tiene acceso el usuario según todos sus perfiles activos.
  */
 async function obtenerOpcionesPlanasPorUsuario(idUsuario: number): Promise<OpcionMenuPlana[]> {
-  const sql = `
-    SELECT DISTINCT om.id_opcion_menu, om.nombre, om.url_menu, om.descripcion,
-           om.id_padre, om.nivel, om.orden, om.contador_clave, om.bloqueado, om.abierto_por_defecto
-    FROM opciones_menu om
-    INNER JOIN opciones_menu_perfiles omp ON omp.id_opcion_menu = om.id_opcion_menu
-    INNER JOIN usuario_perfiles up ON up.id_perfil = omp.id_perfil
-    WHERE up.id_usuario = $1
-      AND up.estado_registro = true
-      AND omp.estado_registro = true
-      AND om.estado_registro = true
-    ORDER BY om.nivel, om.orden;
-  `;
-  return query<OpcionMenuPlana>(sql, [idUsuario]);
+  return llamarFuncion<OpcionMenuPlana>("fn_menu_por_usuario", [idUsuario]);
 }
 
 // ----------------------------------------------------------------------------

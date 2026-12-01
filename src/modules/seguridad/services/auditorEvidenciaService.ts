@@ -1,4 +1,4 @@
-import { query, queryRow } from "@/shared/lib/db";
+import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { validarTexto } from "@/shared/lib/validaciones";
 
@@ -8,11 +8,7 @@ import { validarTexto } from "@/shared/lib/validaciones";
  */
 
 async function verificarInforme(idInforme: number) {
-  const informe = await queryRow<{ id_informe: number }>(
-    `SELECT id_informe FROM informe_auditoria
-     WHERE id_informe = $1 AND estado_registro = true`,
-    [idInforme]
-  );
+  const informe = await llamarFuncionFila<{ id_informe: number }>("fn_informe_existe", [idInforme]);
   if (!informe) throw new ErrorDominio("El informe de auditoría no existe.", 404);
 }
 
@@ -21,15 +17,7 @@ export async function listarEvidencias(idInforme: number) {
   if (!id) throw new ErrorDominio("Debes indicar el informe de auditoría.");
   await verificarInforme(id);
 
-  return query(
-    `SELECT e.id_evidencia, e.id_informe, e.descripcion, e.contenido, e.creado_en,
-            CONCAT(u.nombres, ' ', u.apellido_paterno) AS creador_nombre
-     FROM informe_evidencia e
-     LEFT JOIN usuario u ON u.id_usuario = e.creado_por
-     WHERE e.id_informe = $1
-     ORDER BY e.creado_en DESC`,
-    [id]
-  );
+  return llamarFuncion("fn_evidencia_listar", [id]);
 }
 
 export async function agregarEvidencia(
@@ -48,12 +36,12 @@ export async function agregarEvidencia(
   const vContenido = validarTexto(contenido, 0, 8000, "El contenido de la evidencia", false);
   if (!vContenido.valido) throw new ErrorDominio(vContenido.mensaje!);
 
-  const fila = await queryRow(
-    `INSERT INTO informe_evidencia (id_informe, descripcion, contenido, creado_por)
-     VALUES ($1, $2, $3, $4)
-     RETURNING id_evidencia, id_informe, descripcion, contenido, creado_en`,
-    [id, String(descripcion).trim(), contenido ? String(contenido).trim() : null, creadoPor]
+  const creada = await llamarProcedimiento<{ id_evidencia: number }>(
+    "sp_evidencia_crear",
+    [id, String(descripcion).trim(), contenido ? String(contenido).trim() : null, creadoPor],
+    1
   );
+  const fila = await llamarFuncionFila("fn_evidencia_fila", [creada!.id_evidencia]);
 
   return { mensaje: "Evidencia registrada.", evidencia: fila };
 }
