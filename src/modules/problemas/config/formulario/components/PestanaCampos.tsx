@@ -31,7 +31,6 @@ export interface PestanaCamposProps {
   secciones?: SeccionFormulario[];
   onChangeSecciones?: (nuevasSecciones: SeccionFormulario[]) => void;
   camposPersonalizados?: any[];
-  onIrACamposPersonalizados?: () => void;
     puedeEditar?: boolean;
 }
 

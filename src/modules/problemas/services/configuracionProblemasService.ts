@@ -221,54 +221,7 @@ export const VALORES_FABRICA_PESTANAS: Record<string, any> = {
         ],
       },
     ],
-  },
-  vista_ticket: {
-    cabecera: [
-      { id: "id_problema", nombre: "Código PRB", fijo: true, visible: true, orden: 1 },
-      { id: "titulo", nombre: "Título Resumido", fijo: true, visible: true, orden: 2 },
-      { id: "estado", nombre: "Insignia de Estado", fijo: true, visible: true, orden: 3 },
-      { id: "prioridad", nombre: "Prioridad OLA", fijo: true, visible: true, orden: 4 },
-      { id: "responsable", nombre: "Especialista Asignado", fijo: false, visible: true, orden: 5 },
-      { id: "grupo", nombre: "Grupo Resolutor", fijo: false, visible: true, orden: 6 },
-      { id: "reloj_diagnostico", nombre: "Medidor Diagnóstico (Horas)", fijo: false, visible: true, orden: 7 },
-      { id: "reloj_resolucion", nombre: "Medidor Resolución (Horas)", fijo: false, visible: true, orden: 8 },
-    ],
-    pestanas: [
-      { id: "detalle", nombre: "Detalle", visible: true, fijo: true, orden: 1 },
-      { id: "incidentes", nombre: "Incidentes relacionados", visible: true, fijo: false, orden: 2 },
-      { id: "investigacion", nombre: "Investigación y causa raíz", visible: true, fijo: false, orden: 3 },
-      { id: "solucion_temporal", nombre: "Workaround", visible: true, fijo: false, orden: 4 },
-      { id: "kedb", nombre: "Error conocido", visible: true, fijo: false, orden: 5 },
-      { id: "solucion", nombre: "Solución permanente", visible: true, fijo: false, orden: 6 },
-      { id: "ci_afectados", nombre: "Activos / CI afectados", visible: true, fijo: false, orden: 7 },
-      { id: "tareas", nombre: "Tareas", visible: true, fijo: false, orden: 8 },
-      { id: "bitacora", nombre: "Comentarios y bitácora", visible: true, fijo: true, orden: 9 },
-      { id: "conocimiento", nombre: "Conocimiento", visible: true, fijo: false, orden: 10 },
-      { id: "cierre", nombre: "Cierre", visible: true, fijo: false, orden: 11 },
-      { id: "historial", nombre: "Historial / auditoría", visible: true, fijo: true, orden: 12 },
-    ],
-  },
-  campos_personalizados: {
-    formularios_visibles: ["registro", "edicion"],
-    limite: 30,
-    campos: [],
-  },
-  matriz_prioridad: {
-    usar_matriz_propia: false,
-    permitir_prioridad_manual: true,
-    perfiles_prioridad_manual: [1, 10, 4], // Administrador, Gestor de Problemas, Supervisor
-    recalcular_al_cambiar: true,
-    tooltips_impacto: {
-      "1": "Baja: afecta a funciones accesorias o a un único usuario sin impacto en operaciones críticas.",
-      "2": "Media: degradación parcial del rendimiento de un servicio sin paralización total.",
-      "3": "Alta: afectación crítica o interrupción total de un servicio esencial o más de 100 usuarios.",
-    },
-    tooltips_urgencia: {
-      "1": "Baja: la investigación puede programarse de forma estándar sin riesgo de recurrencia inmediata.",
-      "2": "Media: existen incidentes concurrentes o riesgo de recurrencia en horas punta.",
-      "3": "Alta: incidentes activos bloqueantes o compromiso de continuidad de negocio inminente.",
-    },
-  },
+  }
 };
 
 export async function obtenerConfiguracionProblemas(opciones: {

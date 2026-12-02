@@ -2,130 +2,70 @@
 
 import { useEffect, useState, useCallback } from "react";
 
-import { PestanaTiposCambio } from "./components/PestanaTiposCambio";
 import { PestanaMatrizAutoridad } from "./components/PestanaMatrizAutoridad";
-import { PestanaModelosEstandar } from "./components/PestanaModelosEstandar";
-import { PestanaReglasClasificacion } from "./components/PestanaReglasClasificacion";
 
-type TabId = "tipos" | "matriz_autoridad" | "modelos_estandar" | "reglas_clasificacion";
-
-const PESTANAS_INFO: Record<TabId, { numero: string; titulo: string; descripcion: string }> = {
-  tipos: {
-    numero: "1.3.3.2.1",
-    titulo: "Tipos de cambio",
-    descripcion: "Definición de tipos (Estándar, Normal, Emergencia), requisitos de campos y parámetros de ventana."
-  },
-  matriz_autoridad: {
-    numero: "1.3.3.2.2",
-    titulo: "Matriz de autoridad",
-    descripcion: "Asignación jerárquica de etapas de aprobación según riesgo, criticidad y condiciones técnicas."
-  },
-  modelos_estandar: {
-    numero: "1.3.3.2.3",
-    titulo: "Modelos de cambio estándar",
-    descripcion: "Catálogo de procedimientos rutinarios preautorizados con elegibilidad y control de calidad."
-  },
-  reglas_clasificacion: {
-    numero: "1.3.3.2.4",
-    titulo: "Reglas de clasificación",
-    descripcion: "Reglas automáticas de reclasificación de tipo, elevación de autoridad y bloqueos normativos."
-  }
-};
+const PESTANA = "matriz_autoridad";
+const TITULO = "Matriz de autoridad";
 
 interface VistaTiposRequisitosProps {
-  pestanaFija?: TabId;
+  pestanaFija: typeof PESTANA;
 }
 
-export default function ConfiguracionTiposRequisitosPage({ pestanaFija }: VistaTiposRequisitosProps = {}) {
-  const [tabActiva, setTabActiva] = useState<TabId>(pestanaFija || "tipos");
-
-  useEffect(() => {
-    if (pestanaFija) {
-      setTabActiva(pestanaFija);
-    }
-  }, [pestanaFija]);
+export default function ConfiguracionTiposRequisitosPage({ pestanaFija }: VistaTiposRequisitosProps) {
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
-
-  // Estados de control y autoría
   const [guardando, setGuardando] = useState<boolean>(false);
-  const [puedeEditar] = useState<boolean>(true);
-
-  // Snapshot activo
   const [configSnapshot, setConfigSnapshot] = useState<any>({});
-  const [snapshotsPorTab, setSnapshotsPorTab] = useState<Record<string, any>>({});
-  const [tabsModificadas, setTabsModificadas] = useState<Set<string>>(new Set());
 
-  // Cargar datos de la pestaña activa
   const cargarDatos = useCallback(async () => {
     try {
       setCargando(true);
       setErrorCarga(null);
 
-      const res = await fetch(`/api/cambios/configuracion/tipos-requisitos/configuracion?pestana=${tabActiva}`);
+      const res = await fetch(`/api/cambios/configuracion/tipos-requisitos/configuracion?pestana=${pestanaFija}`);
       if (!res.ok) throw new Error("Error al obtener la configuración del servidor");
       const data = await res.json();
 
-
-      const snap = data.borrador?.instantanea || data.version_publicada?.instantanea || {};
-      setConfigSnapshot(snap);
-      setSnapshotsPorTab((prev) => ({
-        ...prev,
-        [tabActiva]: prev[tabActiva] !== undefined ? prev[tabActiva] : snap,
-      }));
+      setConfigSnapshot(data.borrador?.instantanea || data.version_publicada?.instantanea || {});
     } catch (err: any) {
       setErrorCarga(err.message || "Error al cargar configuración");
     } finally {
       setCargando(false);
     }
-  }, [tabActiva]);
+  }, [pestanaFija]);
 
   useEffect(() => {
     cargarDatos();
   }, [cargarDatos]);
 
-  const actualizarSnapshotPestana = (nuevoSnap: any, pestanaId: string = tabActiva) => {
-    setConfigSnapshot(nuevoSnap);
-    setSnapshotsPorTab((prev) => ({ ...prev, [pestanaId]: nuevoSnap }));
-    setTabsModificadas((prev) => new Set(prev).add(pestanaId));
-  };
-
-  // Guardar y Aplicar Configuración Directamente
+  // Guarda el borrador y lo publica en el mismo paso.
   const handleGuardarConfiguracion = async () => {
     try {
       setGuardando(true);
-      const tabsAGuardar = tabsModificadas.size > 0 ? Array.from(tabsModificadas) : [tabActiva];
 
-      for (const tId of tabsAGuardar) {
-        const snap = snapshotsPorTab[tId] || (tId === tabActiva ? configSnapshot : null);
-        if (!snap) continue;
+      const resBorrador = await fetch("/api/cambios/configuracion/tipos-requisitos/configuracion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accion: "guardar_borrador",
+          pestana: pestanaFija,
+          instantanea: configSnapshot,
+          motivo: "Guardado directo de la matriz de autoridad",
+        }),
+      });
+      if (!resBorrador.ok) throw new Error("Error al guardar la matriz de autoridad");
 
-        const resBorrador = await fetch("/api/cambios/configuracion/tipos-requisitos/configuracion", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            accion: "guardar_borrador",
-            pestana: tId,
-            instantanea: snap,
-            motivo: `Guardado directo de tipos y requisitos en pestaña ${tId}`
-          })
-        });
-        if (!resBorrador.ok) throw new Error(`Error al guardar configuración en pestaña ${tId}`);
+      await fetch("/api/cambios/configuracion/tipos-requisitos/configuracion", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pestana: pestanaFija,
+          motivo: "Actualización de la matriz de autoridad",
+          impacto_resumen: `Publicación en Submódulo 1.3.3.2 (${TITULO})`,
+        }),
+      });
 
-        // Auto-publicar para persistir en activo
-        await fetch("/api/cambios/configuracion/tipos-requisitos/configuracion", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            pestana: tId,
-            motivo: "Actualización de tipos y requisitos de cambio",
-            impacto_resumen: `Publicación en Submódulo 1.3.3.2 (${PESTANAS_INFO[tId as TabId]?.titulo || tId})`
-          })
-        });
-      }
-
-      setTabsModificadas(new Set());
-      alert("Tipos y requisitos de cambio guardados exitosamente.");
+      alert("Matriz de autoridad guardada exitosamente.");
       await cargarDatos();
     } catch (err: any) {
       alert("Error: " + err.message);
@@ -137,30 +77,6 @@ export default function ConfiguracionTiposRequisitosPage({ pestanaFija }: VistaT
   return (
     <div style={{ backgroundColor: "#f8fafc", minHeight: "100vh", display: "flex", flexDirection: "column", flex: 1, width: "100%" }}>
       <div style={{ width: "100%", maxWidth: 1400, margin: "0 auto 0 0", padding: "28px 32px 32px 32px", flex: 1, boxSizing: "border-box" }}>
-      {/* Selector de Pestañas */}
-      {/* Selector de Pestañas (solo si no es pestaña fija) */}
-      {!pestanaFija && (
-      <div
-        className="pestanas"
-      >
-        {(["tipos", "matriz_autoridad", "modelos_estandar", "reglas_clasificacion"] as TabId[]).map((tab) => {
-          const info = PESTANAS_INFO[tab];
-          const activa = tabActiva === tab;
-          return (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setTabActiva(tab)}
-              className={activa ? "pestana pestana-activa" : "pestana"}
-            >
-              {info.titulo}
-            </button>
-          );
-        })}
-      </div>
-      )}
-
-        {/* Encabezado Principal Estandarizado */}
         <div style={{
           display: "flex",
           justifyContent: "space-between",
@@ -169,11 +85,9 @@ export default function ConfiguracionTiposRequisitosPage({ pestanaFija }: VistaT
           marginBottom: 16
         }}>
           <div>
-            <h1 className="titulo-pagina">
-              {PESTANAS_INFO[tabActiva].titulo}
-            </h1>
+            <h1 className="titulo-pagina">{TITULO}</h1>
             <p className="descripcion-pagina">
-              {PESTANAS_INFO[tabActiva].descripcion}
+              Asignación jerárquica de etapas de aprobación según riesgo, criticidad y condiciones técnicas.
             </p>
           </div>
 
@@ -181,7 +95,7 @@ export default function ConfiguracionTiposRequisitosPage({ pestanaFija }: VistaT
             <button
               type="button"
               onClick={handleGuardarConfiguracion}
-              disabled={guardando || !puedeEditar}
+              disabled={guardando}
               className="boton-primario"
               style={{ flexShrink: 0 }}
             >
@@ -190,55 +104,17 @@ export default function ConfiguracionTiposRequisitosPage({ pestanaFija }: VistaT
           </div>
         </div>
 
-      {/* Contenido Principal de la Pestaña Activa */}
-      {cargando ? (
-        <div style={{ padding: 48, textAlign: "center", color: "#64748b", backgroundColor: "#ffffff", borderRadius: 8, border: "1px solid #cbd5e1" }}>
-          Cargando configuración de {PESTANAS_INFO[tabActiva].titulo}...
-        </div>
-      ) : errorCarga ? (
-        <div style={{ padding: 24, backgroundColor: "#fee2e2", color: "#991b1b", borderRadius: 8, border: "1px solid #fecaca" }}>
-          <strong>Error al cargar pestaña:</strong> {errorCarga}
-        </div>
-      ) : (
-        <div>
-          <div style={{ display: tabActiva === "tipos" ? "block" : "none" }}>
-            <PestanaTiposCambio
-              config={snapshotsPorTab["tipos"] || configSnapshot}
-              onChange={(nuevo) => {
-                actualizarSnapshotPestana(nuevo, "tipos");
-              }}
-              onIrAMatrizAutoridad={() => setTabActiva("matriz_autoridad")}
-            />
+        {cargando ? (
+          <div style={{ padding: 48, textAlign: "center", color: "#64748b", backgroundColor: "#ffffff", borderRadius: 8, border: "1px solid #cbd5e1" }}>
+            Cargando configuración de {TITULO}...
           </div>
-
-          <div style={{ display: tabActiva === "matriz_autoridad" ? "block" : "none" }}>
-            <PestanaMatrizAutoridad
-              config={snapshotsPorTab["matriz_autoridad"] || configSnapshot}
-              onChange={(nuevo) => {
-                actualizarSnapshotPestana(nuevo, "matriz_autoridad");
-              }}
-            />
+        ) : errorCarga ? (
+          <div style={{ padding: 24, backgroundColor: "#fee2e2", color: "#991b1b", borderRadius: 8, border: "1px solid #fecaca" }}>
+            <strong>Error al cargar pestaña:</strong> {errorCarga}
           </div>
-
-          <div style={{ display: tabActiva === "modelos_estandar" ? "block" : "none" }}>
-            <PestanaModelosEstandar
-              config={snapshotsPorTab["modelos_estandar"] || configSnapshot}
-              onChange={(nuevo) => {
-                actualizarSnapshotPestana(nuevo, "modelos_estandar");
-              }}
-            />
-          </div>
-
-          <div style={{ display: tabActiva === "reglas_clasificacion" ? "block" : "none" }}>
-            <PestanaReglasClasificacion
-              config={snapshotsPorTab["reglas_clasificacion"] || configSnapshot}
-              onChange={(nuevo) => {
-                actualizarSnapshotPestana(nuevo, "reglas_clasificacion");
-              }}
-            />
-          </div>
-        </div>
-      )}
+        ) : (
+          <PestanaMatrizAutoridad config={configSnapshot} onChange={setConfigSnapshot} />
+        )}
       </div>
     </div>
   );

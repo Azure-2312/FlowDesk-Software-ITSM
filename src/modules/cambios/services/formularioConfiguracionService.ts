@@ -286,69 +286,7 @@ export const VALORES_FABRICA_PESTANAS: Record<string, any> = {
         ]
       }
     ]
-  },
-  prioridad: {
-    usar_matriz_propia: false,
-    matriz_personalizada: {
-      "1-1": "P1", "1-2": "P2", "1-3": "P3",
-      "2-1": "P2", "2-2": "P3", "2-3": "P4",
-      "3-1": "P3", "3-2": "P4", "3-3": "P5",
-    },
-    permitir_prioridad_manual: false,
-    perfiles_prioridad_manual: [1, 8],
-    recalcular_al_cambiar: true,
-    tooltips: {
-      impacto: {
-        alta: "Interrupción de servicios críticos institucionales o afectación generalizada a múltiples unidades de negocio.",
-        media: "Degradación de rendimiento o afectación de procesos auxiliares sin pérdida total de servicio.",
-        baja: "Afectación acotada o cosmética sin perjuicio operativo perceptible para los usuarios finales."
-      },
-      urgencia: {
-        alta: "Requiere implementación urgente; amenaza inminente a la estabilidad operativa o requerimiento regulatorio improrrogable.",
-        media: "Requiere atención en la siguiente ventana programada dentro del ciclo estándar.",
-        baja: "Puede programarse con holgura en ventanas diferidas sin generar contingencia."
-      }
-    }
-  },
-  vista_ticket: {
-    cabecera: [
-      { id: "codigo", etiqueta: "Código RFC", visible: true, fijo: true, orden: 1 },
-      { id: "titulo", etiqueta: "Título", visible: true, fijo: true, orden: 2 },
-      { id: "tipo_cambio", etiqueta: "Tipo de cambio", visible: true, fijo: true, orden: 3 },
-      { id: "id_estado", etiqueta: "Estado del ciclo de vida", visible: true, fijo: true, orden: 4 },
-      { id: "prioridad", etiqueta: "Prioridad técnica", visible: true, fijo: true, orden: 5 },
-      { id: "riesgo", etiqueta: "Nivel de riesgo", visible: true, fijo: false, orden: 6 },
-      { id: "solicitante", etiqueta: "Solicitante", visible: true, fijo: false, orden: 7 },
-      { id: "ventana", etiqueta: "Ventana programada", visible: true, fijo: false, orden: 8 },
-      { id: "etapa_aprobacion", etiqueta: "Etapa de aprobación actual", visible: true, fijo: false, orden: 9 },
-      { id: "plazo", etiqueta: "Indicadores de plazo", visible: true, fijo: false, orden: 10 }
-    ],
-    pestanas: [
-      { id: "solicitud", nombre: "Solicitud", visible: true, fijo: true, orden: 1, visible_desde: "solicitado", editable_en: ["solicitado", "en_evaluacion"] },
-      { id: "evaluacion", nombre: "Evaluación", visible: true, fijo: false, orden: 2, visible_desde: "en_evaluacion", editable_en: ["en_evaluacion", "en_autorizacion"] },
-      { id: "aprobaciones", nombre: "Aprobaciones", visible: true, fijo: false, orden: 3, visible_desde: "en_autorizacion", editable_en: ["en_autorizacion"] },
-      { id: "planificacion", nombre: "Planificación", visible: true, fijo: false, orden: 4, visible_desde: "autorizado", editable_en: ["autorizado", "programado"] },
-      { id: "implementacion", nombre: "Implementación", visible: true, fijo: false, orden: 5, visible_desde: "programado", editable_en: ["en_ejecucion", "implementado"] },
-      { id: "pir", nombre: "Revisión post-implementación (PIR)", visible: true, fijo: false, orden: 6, visible_desde: "implementado", editable_en: ["implementado", "en_revision_post"] },
-      { id: "relacionados", nombre: "Tickets relacionados", visible: true, fijo: false, orden: 7, visible_desde: "solicitado", editable_en: ["solicitado", "en_evaluacion", "en_autorizacion", "autorizado", "programado"] },
-      { id: "cmdb", nombre: "Activos / CIs afectados", visible: true, fijo: false, orden: 8, visible_desde: "solicitado", editable_en: ["solicitado", "en_evaluacion"] },
-      { id: "comentarios", nombre: "Comentarios y bitácora", visible: true, fijo: true, orden: 9, visible_desde: "solicitado", editable_en: ["solicitado", "en_evaluacion", "en_autorizacion", "autorizado", "programado", "en_ejecucion", "implementado"] },
-      { id: "auditoria", nombre: "Historial / Auditoría", visible: true, fijo: true, orden: 10, visible_desde: "solicitado", editable_en: [] }
-    ],
-    panel_lateral: [
-      { id: "tipo_modelo", etiqueta: "Tipo y modelo de cambio", visible: true, orden: 1 },
-      { id: "categoria", etiqueta: "Categoría tecnológica", visible: true, orden: 2 },
-      { id: "servicios", etiqueta: "Servicios afectados", visible: true, orden: 3 },
-      { id: "ci_afectados", etiqueta: "CIs y criticidad máxima", visible: true, orden: 4 },
-      { id: "entorno", etiqueta: "Entorno operativo", visible: true, orden: 5 },
-      { id: "prioridad_riesgo", etiqueta: "Prioridad y riesgo", visible: true, orden: 6 },
-      { id: "origen_ticket", etiqueta: "Origen y ticket motivador", visible: true, orden: 7 },
-      { id: "responsable_grupo", etiqueta: "Implementador y grupo", visible: true, orden: 8 },
-      { id: "aprobadores_pendientes", etiqueta: "Aprobadores pendientes y plazo", visible: true, orden: 9 },
-      { id: "reunion_cab", etiqueta: "Reunión de CAB agendada", visible: true, orden: 10 },
-      { id: "interrupcion", etiqueta: "Interrupción estimada", visible: true, orden: 11 }
-    ]
-  }
+  }
 };
 
 export async function obtenerConfiguracionFormulario(idUsuario: number, pantalla: string, pestana: string) {

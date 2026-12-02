@@ -2,41 +2,21 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { PestanaCampos } from "./components/PestanaCampos";
-import { PestanaCamposPersonalizados } from "./components/PestanaCamposPersonalizados";
 import { PestanaListasCatalogos } from "./components/PestanaListasCatalogos";
-import { PestanaPrioridad } from "./components/PestanaPrioridad";
-import { PestanaPlantillas } from "./components/PestanaPlantillas";
-import { PestanaVistaTicket } from "./components/PestanaVistaTicket";
 
-type TabId =
-  | "campos"
-  | "campos_personalizados"
-  | "listas_catalogos"
-  | "matriz_prioridad"
-  | "plantillas"
-  | "vista_ticket";
+type TabId = "campos" | "listas_catalogos";
 
 interface VistaFormularioProblemasProps {
-  pestanaFija?: "campos" | "listas_catalogos";
+  pestanaFija: TabId;
 }
 
-const TITULOS_PESTANA: Record<string, string> = {
+const TITULOS_PESTANA: Record<TabId, string> = {
   campos: "Campos del formulario de problemas",
-  campos_personalizados: "Campos personalizados de problemas",
   listas_catalogos: "Listas y catálogos de problemas",
-  matriz_prioridad: "Matriz de prioridad de problemas",
-  plantillas: "Plantillas de problema",
-  vista_ticket: "Diseño de la ficha del problema",
 };
 
-export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormularioProblemasProps = {}) {
-  const [tabActiva, setTabActiva] = useState<TabId>(pestanaFija || "campos");
-
-  useEffect(() => {
-    if (pestanaFija) {
-      setTabActiva(pestanaFija);
-    }
-  }, [pestanaFija]);
+export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormularioProblemasProps) {
+  const tabActiva = pestanaFija;
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
 
@@ -47,7 +27,6 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
   // Datos de las pestañas
   const [seccionesFormulario, setSeccionesFormulario] = useState<any[]>([]);
   const [camposPersonalizados, setCamposPersonalizados] = useState<any[]>([]);
-  const [limiteCampos, setLimiteCampos] = useState<number>(30);
   const [catalogosData, setCatalogosData] = useState<any>({
     categorias: [],
     origenes: [],
@@ -55,13 +34,6 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
     codigos_cierre: [],
     metodos_analisis: [],
   });
-  const [prioridadesData, setPrioridadesData] = useState<any[]>([]);
-  const [celdasCompartidas, setCeldasCompartidas] = useState<any[]>([]);
-  const [celdasProblemas, setCeldasProblemas] = useState<any[]>([]);
-  const [configMatriz, setConfigMatriz] = useState<any>({});
-  const [plantillasData, setPlantillasData] = useState<any[]>([]);
-  const [elementosCabecera, setElementosCabecera] = useState<any[]>([]);
-  const [pestanasTicket, setPestanasTicket] = useState<any[]>([]);
 
 
   // Cargar todos los datos iniciales
@@ -82,48 +54,24 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
         if (datosActivos.secciones) {
           setSeccionesFormulario(datosActivos.secciones);
         }
-        if (datosActivos.cabecera) {
-          setElementosCabecera(datosActivos.cabecera);
-        }
-        if (datosActivos.pestanas) {
-          setPestanasTicket(datosActivos.pestanas);
-        }
       }
 
       // 2. Cargar datos específicos adicionales en paralelo
-      const [resCampos, resCat, resMatriz, resPlantillas] = await Promise.all([
+      const [resCampos, resCat] = await Promise.all([
         fetch("/api/problemas/configuracion/campos-personalizados?entidad=problema"),
         fetch("/api/problemas/configuracion/catalogos"),
-        fetch("/api/problemas/configuracion/matriz-prioridad"),
-        fetch("/api/problemas/configuracion/plantillas"),
       ]);
 
-      const [dataCampos, dataCat, dataMatriz, dataPlantillas] = await Promise.all([
-        resCampos.json(),
-        resCat.json(),
-        resMatriz.json(),
-        resPlantillas.json(),
-      ]);
+      const [dataCampos, dataCat] = await Promise.all([resCampos.json(), resCat.json()]);
 
       if (dataCampos.ok) {
         setCamposPersonalizados(dataCampos.campos || []);
-        setLimiteCampos(dataCampos.limite || 30);
       }
 
       if (dataCat.ok) {
         setCatalogosData(dataCat.catalogos || {});
       }
 
-      if (dataMatriz.ok) {
-        setPrioridadesData(dataMatriz.prioridades || []);
-        setCeldasCompartidas(dataMatriz.celdas_compartidas || []);
-        setCeldasProblemas(dataMatriz.celdas_problemas || []);
-        setConfigMatriz(dataMatriz.config || {});
-      }
-
-      if (dataPlantillas.ok) {
-        setPlantillasData(dataPlantillas.plantillas || []);
-      }
     } catch (err: any) {
       console.error("Error al cargar configuración de formulario de problemas:", err);
       setErrorCarga(err.message || "Error al conectar con el servidor.");
@@ -142,43 +90,17 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
     try {
       setGuardando(true);
 
-      const peticiones = [
-        // 1. Campos
-        fetch("/api/problemas/configuracion/configuracion", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            accion: "guardar_borrador",
-            pestana: "campos",
-            instantanea: { secciones: seccionesFormulario },
-            motivo: "Actualización de campos de formulario de problemas",
-          }),
+      const respuesta = await fetch("/api/problemas/configuracion/configuracion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accion: "guardar_borrador",
+          pestana: "campos",
+          instantanea: { secciones: seccionesFormulario },
+          motivo: "Actualización de campos de formulario de problemas",
         }),
-        // 2. Vista Ticket
-        fetch("/api/problemas/configuracion/configuracion", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            accion: "guardar_borrador",
-            pestana: "vista_ticket",
-            instantanea: { cabecera: elementosCabecera, pestanas: pestanasTicket },
-            motivo: "Actualización de diseño de ticket de problemas",
-          }),
-        }),
-        // 3. Matriz de Prioridad
-        fetch("/api/problemas/configuracion/matriz-prioridad", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            config: configMatriz,
-            celdas_problemas: celdasProblemas,
-          }),
-        }),
-      ];
-
-      const respuestas = await Promise.all(peticiones);
-      const fallida = respuestas.some((r) => !r.ok);
-      if (fallida) {
+      });
+      if (!respuesta.ok) {
         throw new Error("No se pudo guardar la configuración completa.");
       }
 
@@ -190,43 +112,9 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
     }
   };
 
-
-
-
-
-
-
-
-
   return (
     <div style={{ width: "100%", backgroundColor: "#f8fafc", minHeight: "100vh", display: "flex", flexDirection: "column", flex: 1 }}>
       <div style={{ width: "100%", maxWidth: 1400, margin: "0 auto", padding: "24px 32px", flex: 1, boxSizing: "border-box" }}>
-
-      {/* Selector de Pestañas (solo si no es fija) */}
-      {!pestanaFija && (
-      <div className="pestanas">
-        {[
-          { id: "campos", label: "Campos" },
-          { id: "campos_personalizados", label: "Campos personalizados" },
-          { id: "listas_catalogos", label: "Listas y catálogos" },
-          { id: "matriz_prioridad", label: "Matriz de prioridad" },
-          { id: "plantillas", label: "Plantillas de problema" },
-          { id: "vista_ticket", label: "Diseño del ticket" },
-        ].map((tab) => {
-          const activa = tabActiva === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setTabActiva(tab.id as TabId)}
-              className={activa ? "pestana pestana-activa" : "pestana"}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-      )}
 
       {/* Encabezado Principal de la Pantalla */}
       <div style={{
@@ -241,11 +129,12 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
             {TITULOS_PESTANA[tabActiva] ?? "Configuración de formulario de problemas"}
           </h1>
           <p className="descripcion-pagina">
-            Definición de campos, formularios de alta y edición, catálogos ITIL 4, matriz institucional y parametrización visual del ticket.
+            Definición de campos del formulario y catálogos ITIL 4 de problemas.
           </p>
         </div>
 
         {/* Indicador de estado y Acción Primaria */}
+        {tabActiva === "campos" && (
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <button
             type="button"
@@ -257,6 +146,7 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
             {guardando ? "Guardando..." : "Guardar Configuración"}
           </button>
         </div>
+        )}
       </div>
 
       {/* Estados de Pantalla: Cargando / Error / Contenido */}
@@ -285,16 +175,7 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
                   setSeccionesFormulario(nuevas);
                 }}
                 camposPersonalizados={camposPersonalizados}
-                onIrACamposPersonalizados={() => setTabActiva("campos_personalizados")}
                                 puedeEditar={puedeEditar}
-              />
-            </div>
-
-            <div style={{ display: tabActiva === "campos_personalizados" ? "block" : "none" }}>
-              <PestanaCamposPersonalizados
-                campos={camposPersonalizados}
-                limite={limiteCampos}
-                onRecargar={cargarDatos}
               />
             </div>
 
@@ -348,66 +229,6 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
               />
             </div>
 
-            <div style={{ display: tabActiva === "matriz_prioridad" ? "block" : "none" }}>
-              <PestanaPrioridad
-                prioridades={prioridadesData}
-                celdasCompartidas={celdasCompartidas}
-                celdasProblemas={celdasProblemas}
-                config={configMatriz}
-                puedeEditar={puedeEditar}
-                onGuardar={(nuevaConfig, celdasProblemasActualizadas) => {
-                  setConfigMatriz(nuevaConfig);
-                  setCeldasProblemas(celdasProblemasActualizadas);
-                }}
-              />
-            </div>
-
-            <div style={{ display: tabActiva === "plantillas" ? "block" : "none" }}>
-              <PestanaPlantillas
-                plantillas={plantillasData}
-                puedeEditar={puedeEditar}
-                onCrearPlantilla={async (datos) => {
-                  const res = await fetch("/api/problemas/configuracion/plantillas", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(datos),
-                  });
-                  const r = await res.json();
-                  if (!r.ok) throw new Error(r.error || "Error al crear plantilla");
-                  cargarDatos();
-                }}
-                onActualizarPlantilla={async (id, datos) => {
-                  const res = await fetch("/api/problemas/configuracion/plantillas", {
-                    method: "PUT",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ id_plantilla: id, ...datos }),
-                  });
-                  const r = await res.json();
-                  if (!r.ok) throw new Error(r.error || "Error al actualizar plantilla");
-                  cargarDatos();
-                }}
-                onEliminarPlantilla={async (id) => {
-                  const res = await fetch(`/api/problemas/configuracion/plantillas?id=${id}`, {
-                    method: "DELETE",
-                  });
-                  const r = await res.json();
-                  if (!r.ok) throw new Error(r.error || "Error al eliminar plantilla");
-                  cargarDatos();
-                }}
-              />
-            </div>
-
-            <div style={{ display: tabActiva === "vista_ticket" ? "block" : "none" }}>
-              <PestanaVistaTicket
-                cabecera={elementosCabecera}
-                pestanas={pestanasTicket}
-                puedeEditar={puedeEditar}
-                onActualizarVista={async (datos) => {
-                  setElementosCabecera(datos.cabecera);
-                  setPestanasTicket(datos.pestanas);
-                }}
-              />
-            </div>
           </div>
         )}
       

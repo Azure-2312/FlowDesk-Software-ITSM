@@ -10,35 +10,19 @@
 import { useEffect, useState, useCallback } from "react";
 
 import { PestanaCampos } from "./components/PestanaCampos";
-import { PestanaCamposPersonalizados } from "./components/PestanaCamposPersonalizados";
 import { PestanaCatalogos } from "./components/PestanaCatalogos";
 import { PestanaCuestionarioRiesgo } from "./components/PestanaCuestionarioRiesgo";
-import { PestanaPrioridad } from "./components/PestanaPrioridad";
-import { PestanaPlantillas } from "./components/PestanaPlantillas";
-import { PestanaVistaTicket } from "./components/PestanaVistaTicket";
 
 // ----------------------------------------------------------------------------
 // 1. TAXONOMÍA ITIL: Metadatos y definición de pestañas de configuración
 // ----------------------------------------------------------------------------
-type TabId =
-  | "campos"
-  | "campos_personalizados"
-  | "catalogos"
-  | "cuestionario_riesgo"
-  | "prioridad"
-  | "plantillas"
-  | "vista_ticket";
+type TabId = "campos" | "catalogos" | "cuestionario_riesgo";
 
 const PESTANAS_INFO: Record<TabId, { numero: string; titulo: string; descripcion: string }> = {
   campos: {
     numero: "1.3.3.1.1",
     titulo: "Campos",
     descripcion: "Estructura, obligatoriedad y orden de los campos del formulario de registro y edición de RFC.",
-  },
-  campos_personalizados: {
-    numero: "1.3.3.1.2",
-    titulo: "Campos personalizados",
-    descripcion: "Definición y catálogo de campos técnicos personalizados para la entidad Cambio.",
   },
   catalogos: {
     numero: "1.3.3.1.3",
@@ -50,38 +34,17 @@ const PESTANAS_INFO: Record<TabId, { numero: string; titulo: string; descripcion
     titulo: "Cuestionario de riesgo",
     descripcion: "Ponderación multicriterio para el cálculo del nivel de riesgo y autoridad de cambio requerida.",
   },
-  prioridad: {
-    numero: "1.3.3.1.5",
-    titulo: "Prioridad (matriz compartida)",
-    descripcion: "Matriz institucional de Impacto × Urgencia compartida y textos guía para solicitudes de cambio.",
-  },
-  plantillas: {
-    numero: "1.3.3.1.6",
-    titulo: "Modelos de cambio estándar",
-    descripcion: "Catálogo institucional de procedimientos preautorizados con planes técnicos, rollback y criterios de elegibilidad.",
-  },
-  vista_ticket: {
-    numero: "1.3.3.1.7",
-    titulo: "Diseño del ticket",
-    descripcion: "Diseño de la cabecera fija, pestañas del ciclo de vida y panel lateral del ticket RFC.",
-  },
 };
 
 interface VistaFormularioCambioProps {
-  pestanaFija?: "campos" | "catalogos" | "cuestionario_riesgo";
+  pestanaFija: TabId;
 }
 
-export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: VistaFormularioCambioProps = {}) {
+export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: VistaFormularioCambioProps) {
   // --------------------------------------------------------------------------
   // 2. ESTADOS LOCALES: Control de versión, autoría, borrador y modales
   // --------------------------------------------------------------------------
-  const [tabActiva, setTabActiva] = useState<TabId>(pestanaFija || "campos");
-
-  useEffect(() => {
-    if (pestanaFija) {
-      setTabActiva(pestanaFija);
-    }
-  }, [pestanaFija]);
+  const tabActiva = pestanaFija;
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
 
@@ -94,7 +57,6 @@ export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: Vist
   const [snapshotsPorTab, setSnapshotsPorTab] = useState<Record<string, any>>({});
   const [tabsModificadas, setTabsModificadas] = useState<Set<string>>(new Set());
   const [camposPersonalizados, setCamposPersonalizados] = useState<any[]>([]);
-  const [limiteCampos, setLimiteCampos] = useState<number>(30);
 
 
   // --------------------------------------------------------------------------
@@ -132,7 +94,6 @@ export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: Vist
 
       if (dataCP.ok) {
         setCamposPersonalizados(dataCP.campos || []);
-        setLimiteCampos(dataCP.limite || 30);
       }
     } catch (err: any) {
       console.error("Error al cargar configuración:", err);
@@ -189,13 +150,6 @@ export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: Vist
     }
   };
 
-
-
-
-
-
-
-
   const pestanaActualInfo = PESTANAS_INFO[tabActiva];
 
   // --------------------------------------------------------------------------
@@ -205,28 +159,6 @@ export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: Vist
     <div style={{ width: "100%", maxWidth: "100%", overflowX: "auto", backgroundColor: "#f8fafc", minHeight: "100vh", display: "flex", flexDirection: "column", flex: 1 }}>
       <div style={{ padding: "32px 48px 48px 48px", flex: 1, width: "100%", maxWidth: 1650, margin: "0 auto 0 0", boxSizing: "border-box" }}>
 
-
-      {/* Selector de las 7 Pestañas (solo si no es pestaña fija) */}
-      {!pestanaFija && (
-      <div
-        className="pestanas"
-      >
-        {(Object.keys(PESTANAS_INFO) as TabId[]).map((tabKey) => {
-          const info = PESTANAS_INFO[tabKey];
-          const esActiva = tabActiva === tabKey;
-          return (
-            <button
-              key={tabKey}
-              type="button"
-              onClick={() => setTabActiva(tabKey)}
-              className={esActiva ? "pestana pestana-activa" : "pestana"}
-            >
-              {info.titulo}
-            </button>
-          );
-        })}
-      </div>
-      )}
 
       {/* 2. Encabezado con Indicador de Estado */}
       <div
@@ -302,15 +234,6 @@ export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: Vist
                 actualizarSnapshotPestana({ ...actual, secciones: nuevas }, "campos");
               }}
               camposPersonalizados={camposPersonalizados}
-              onIrACamposPersonalizados={() => setTabActiva("campos_personalizados")}
-            />
-          </div>
-
-          <div style={{ display: tabActiva === "campos_personalizados" ? "block" : "none" }}>
-            <PestanaCamposPersonalizados
-              campos={camposPersonalizados}
-              limite={limiteCampos}
-              onRecargar={cargarDatos}
             />
           </div>
 
@@ -327,27 +250,6 @@ export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: Vist
             />
           </div>
 
-          <div style={{ display: tabActiva === "prioridad" ? "block" : "none" }}>
-            <PestanaPrioridad
-              config={snapshotsPorTab["prioridad"] || configSnapshot}
-              onChangeConfig={(nueva) => {
-                actualizarSnapshotPestana(nueva, "prioridad");
-              }}
-            />
-          </div>
-
-          <div style={{ display: tabActiva === "plantillas" ? "block" : "none" }}>
-            <PestanaPlantillas />
-          </div>
-
-          <div style={{ display: tabActiva === "vista_ticket" ? "block" : "none" }}>
-            <PestanaVistaTicket
-              config={snapshotsPorTab["vista_ticket"] || configSnapshot}
-              onChangeConfig={(nueva) => {
-                actualizarSnapshotPestana(nueva, "vista_ticket");
-              }}
-            />
-          </div>
         </div>
       )}
       </div>
