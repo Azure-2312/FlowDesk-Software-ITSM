@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { BotonIcono } from "@/shared/components/ui/BotonIcono";
 import { Trash2 } from "@/shared/components/ui/Iconos";
 import { AlertaCampo } from "@/shared/components/ui/AlertaCampo";

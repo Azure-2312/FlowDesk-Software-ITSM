@@ -179,9 +179,6 @@ export function fusionarSeccionesConCamposPersonalizados(
   return seccionesResultado;
 }
 
-// Secciones del Alta inicial (solicitud) vs Secciones técnicas de Planificación y Aprobación
-const SECCIONES_ALTA_IDS = ["sec_a", "sec_b", "sec_c", "sec_d"];
-
 export const PestanaCampos: React.FC<PestanaCamposProps> = ({
   secciones = [],
   onChangeSecciones,

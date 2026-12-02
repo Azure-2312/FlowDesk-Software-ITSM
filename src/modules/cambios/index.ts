@@ -1,77 +1,4 @@
-export {
-  listarCambios,
-  crearCambio,
-  type FiltrosCambios,
-} from "./services/cambiosService";
 
-export {
-  obtenerDetalleCambio,
-  actualizarCambio,
-} from "./services/cambioDetalleService";
-
-export {
-  listarCatalogosCambio,
-  crearCatalogoCambio,
-  actualizarCatalogoCambio,
-  eliminarCatalogoCambio,
-} from "./services/catalogosService";
-
-export {
-  listarCamposPersonalizadosCambio,
-  crearCampoPersonalizadoCambio,
-  actualizarCampoPersonalizadoCambio,
-  eliminarCampoPersonalizadoCambio,
-} from "./services/camposPersonalizadosService";
-
-export {
-  listarModelosEstandar,
-  crearModeloEstandar,
-  actualizarModeloEstandar,
-  eliminarModeloEstandar,
-  type FiltrosModelosEstandar,
-} from "./services/modelosEstandarService";
-
-export { evaluarCuestionarioRiesgo } from "./services/cuestionarioRiesgoService";
-
-export {
-  obtenerConfiguracionRfc,
-  guardarConfiguracionRfc,
-} from "./services/rfcConfigService";
-
-export {
-  exportarFeriadosCsv,
-  importarFeriadosCsv,
-} from "./services/notificacionesCalendarioFeriadosCsvService";
-
-export {
-  exportarCongelamientoCsv,
-  importarCongelamientoCsv,
-} from "./services/notificacionesCalendarioCongelamientoCsvService";
-
-
-export {
-  VALORES_FABRICA_1332,
-  obtenerConfiguracionTiposRequisitos,
-  procesarAccionTiposRequisitos,
-  publicarConfiguracionTiposRequisitos,
-  descartarBorradorTiposRequisitos,
-} from "./services/tiposRequisitosConfiguracionService";
-
-export {
-  VALORES_FABRICA_1334,
-  obtenerConfiguracionNotificacionesCalendario,
-  procesarAccionNotificacionesCalendario,
-  publicarConfiguracionNotificacionesCalendario,
-  descartarBorradorNotificacionesCalendario,
-} from "./services/notificacionesCalendarioConfiguracionService";
-
-export {
-  VALORES_FABRICA_PESTANAS,
-  obtenerConfiguracionFormulario,
-  procesarAccionFormulario,
-  publicarConfiguracionFormulario,
-  descartarBorradorFormulario,
-} from "./services/formularioConfiguracionService";
 
 
 
@@ -83,7 +10,6 @@ export {
 // --- Consola del Gestor de Cambios (perfil 8): lógica de dominio movida desde
 // src/modules/perfiles/gestor-cambios para que el rol solo conserve su UI. ---
 export {
-  PLAZO_PIR_DIAS,
   obtenerPanelGestion,
   listarEvaluacion,
   listarEvaluadores,
@@ -91,8 +17,6 @@ export {
   enviarAAutorizacion,
   listarAutorizaciones,
   registrarRecordatorio,
-  listarExcepciones,
-  crearExcepcion,
   listarProgramacion,
   programarCambio,
   listarEjecucion,
@@ -114,7 +38,6 @@ export {
 } from "./services/cabGestionService";
 
 export {
-  detectarConflictos,
   validarProgramacion,
 } from "./services/conflictosService";
 
@@ -124,9 +47,6 @@ export {
   obtenerPanelAprobador,
   listarCambiosPendientes,
   resolverCambio,
-  listarModelosCambio,
-  listarHistorialDecisiones,
-  obtenerReportesDecisiones,
 } from "./services/aprobacionesService";
 
 export {
@@ -138,7 +58,6 @@ export {
 // src/modules/perfiles/supervisor para que el rol solo conserve su UI. ---
 export {
   resolverAprobacionTecnica,
-  reprogramarCambio,
 } from "./services/supervisionCambiosService";
 
 // --- Aprobación de negocio del Gestor de Área (perfil 5), movida desde

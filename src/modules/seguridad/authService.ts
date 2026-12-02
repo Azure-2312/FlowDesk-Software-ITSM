@@ -13,7 +13,5 @@ export {
   crearTokenSesion,
   hashearClave,
   validarFortalezaClave,
-  verificarTokenPreSesion,
   verificarTokenSesion,
 } from "@/shared/lib/auth";
-export type { DatosPreSesion } from "@/shared/lib/auth";

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { PestanaComites } from "@/modules/cambios/config/comites/PestanaComites";
 import { AlertCircle, CheckCircle2, RefreshCw } from "@/shared/components/ui/Iconos";
 

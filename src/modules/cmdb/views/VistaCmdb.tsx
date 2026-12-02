@@ -8,7 +8,6 @@
 "use client";
 
 import { useEffect, useState, FormEvent } from "react";
-import Link from "next/link";
 import { ElementoConfiguracion, CIRelacion } from "@/types";
 import { ACCIONES } from "@/shared/lib/capacidades";
 import { usePuede } from "@/shared/components/layout/PermisosProvider";

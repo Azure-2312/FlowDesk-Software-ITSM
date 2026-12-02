@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import TablaDobleScroll from "@/shared/components/ui/TablaDobleScroll";
-import { Eye, Check, X, Clock, CheckCircle2, AlertCircle, RefreshCw, FileText, ArrowRight } from "@/shared/components/ui/Iconos";
+import { Check, X, CheckCircle2, AlertCircle, RefreshCw } from "@/shared/components/ui/Iconos";
 
 interface Props {
   vistaInicial?: "pendientes" | "historial";

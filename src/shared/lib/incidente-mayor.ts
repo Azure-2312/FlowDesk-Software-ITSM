@@ -18,7 +18,3 @@ export const TRANSICIONES_INCIDENTE_MAYOR: Record<EstadoIncidenteMayor, EstadoIn
   MITIGADO: ["ABIERTO", "CERRADO"],
   CERRADO: [],
 };
-
-export function mayorActivo(estado: string | null | undefined): boolean {
-  return estado === "ABIERTO" || estado === "MITIGADO";
-}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo, FormEvent } from "react";
-import { validarTexto, validarNumeroPositivo, validarSlaTiempos } from "@/shared/lib/validaciones";
+import { validarSlaTiempos } from "@/shared/lib/validaciones";
 import { AlertaCampo } from "@/shared/components/ui/AlertaCampo";
 import { TablaDobleScroll } from "@/shared/components/ui/TablaDobleScroll";
 import Pestanas from "@/shared/components/ui/Pestanas";

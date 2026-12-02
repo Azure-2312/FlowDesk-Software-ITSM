@@ -2,10 +2,10 @@
 
 import { useRouter } from "next/navigation";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { rutaDetalleTicket } from "@/modules/tickets/rutas";
 import TablaDobleScroll from "@/shared/components/ui/TablaDobleScroll";
-import { Eye, Check, X, Clock, CheckCircle2, AlertCircle, RefreshCw, FileText } from "@/shared/components/ui/Iconos";
+import { Check, X, Clock, CheckCircle2, AlertCircle, RefreshCw, FileText } from "@/shared/components/ui/Iconos";
 
 interface Props {
   vistaInicial?: "pendientes" | "historial";

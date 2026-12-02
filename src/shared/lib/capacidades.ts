@@ -26,8 +26,6 @@ export const PERFILES = {
   GESTOR_PROBLEMAS: 10,
 } as const;
 
-export type IdPerfil = (typeof PERFILES)[keyof typeof PERFILES];
-
 /** Catalogo de capacidades en formato `dominio:accion`. */
 export const CAPACIDADES = {
   // Mesa de servicio / tickets
@@ -338,22 +336,6 @@ export function tieneCapacidad(idPerfil: number, capacidad: Capacidad): boolean 
   return resolverCapacidades(idPerfil).has(capacidad);
 }
 
-export function tieneAlgunaCapacidad(
-  idPerfil: number,
-  capacidades: readonly Capacidad[]
-): boolean {
-  const conjunto = resolverCapacidades(idPerfil);
-  return capacidades.some((capacidad) => conjunto.has(capacidad));
-}
-
-export function tieneTodasLasCapacidades(
-  idPerfil: number,
-  capacidades: readonly Capacidad[]
-): boolean {
-  const conjunto = resolverCapacidades(idPerfil);
-  return capacidades.every((capacidad) => conjunto.has(capacidad));
-}
-
 /** Capacidades efectivas del perfil activo de una sesion. */
 export function capacidadesDeSesion(
   sesion: SesionUsuario | null | undefined
@@ -413,8 +395,6 @@ export const ACCIONES = {
   /** Aprobar o retirar un modelo de cambio estándar. */
   CAMBIO_MODELO_APROBAR: [1, 8],
 } as const satisfies Record<string, readonly number[]>;
-
-export type Accion = (typeof ACCIONES)[keyof typeof ACCIONES];
 
 export function perfilPuedeAccion(idPerfil: number | null | undefined, accion: readonly number[]): boolean {
   return idPerfil != null && accion.includes(Number(idPerfil));

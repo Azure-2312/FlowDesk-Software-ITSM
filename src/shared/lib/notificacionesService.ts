@@ -6,21 +6,6 @@
 // ============================================================================
 
 import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
-import {
-  CodigoEventoNotificacion,
-  CATALOGO_EVENTOS_NOTIFICACION,
-} from "@/shared/lib/eventos-notificacion";
-
-export interface ParametrosNotificar {
-  usuarios: number[] | number;
-  evento: CodigoEventoNotificacion;
-  entidad_tipo: "ticket" | "rfc" | "problema" | "articulo" | "activo" | "sistema";
-  entidad_id?: number | null;
-  url_destino?: string;
-  variables?: Record<string, any>;
-  tituloPersonalizado?: string;
-  mensajePersonalizado?: string;
-}
 
 export interface NotificacionRegistro {
   id: number;
@@ -34,29 +19,6 @@ export interface NotificacionRegistro {
   leida: boolean;
   creada_en: string;
   leida_en: string | null;
-}
-
-/**
- * Emite una notificación in-app para uno o más usuarios destinatarios.
- */
-export async function notificar(params: ParametrosNotificar): Promise<{ emitidas: number }> {
-  const { usuarios, evento, entidad_tipo, entidad_id, variables = {} } = params;
-  const def = CATALOGO_EVENTOS_NOTIFICACION[evento];
-
-  const { titulo: titDef, mensaje: msjDef, urlDestino: urlDef } = def
-    ? def.construirMensaje({ entidadId: entidad_id, ...variables })
-    : { titulo: "Notificación del sistema", mensaje: "Tiene una nueva actualización.", urlDestino: "/plataforma/inicio" };
-
-  const tituloFinal = params.tituloPersonalizado || titDef;
-  const mensajeFinal = params.mensajePersonalizado || msjDef;
-  const urlFinal = params.url_destino || urlDef;
-
-  const listaUsuarios = Array.from(new Set(Array.isArray(usuarios) ? usuarios : [usuarios])).filter(Boolean);
-  if (listaUsuarios.length === 0) return { emitidas: 0 };
-
-  await llamarProcedimiento("sp_notificacion_emitir", [listaUsuarios, evento, tituloFinal, mensajeFinal, entidad_tipo, entidad_id || null, urlFinal]);
-
-  return { emitidas: listaUsuarios.length };
 }
 
 /**

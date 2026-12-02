@@ -36,15 +36,6 @@ export async function listarCambios(sesion: any, filtros: FiltrosCambios) {
   return llamarFuncion("fn_cambio_listar_cambios", params);
 }
 
-/**
- * Avisos de mantenimiento visibles para cualquier usuario autenticado
- * (página /avisos/mantenimientos): cambios aprobados, en planificación o en
- * ejecución cuya ventana es vigente o futura. No expone datos internos.
- */
-export async function listarAvisosMantenimiento() {
-  return llamarFuncion("fn_cambio_listar_avisos_mantenimiento");
-}
-
 export async function listarAprobadoresEmergencia() {
   return llamarFuncion<{
     id_usuario: number;

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { BotonIcono } from "@/shared/components/ui/BotonIcono";
 import { Edit2, Ban, Play, ArrowUp, ArrowDown, X } from "@/shared/components/ui/Iconos";
 import { SubpestanasEnRanura } from "@/shared/components/ui/RanuraSubpestanas";

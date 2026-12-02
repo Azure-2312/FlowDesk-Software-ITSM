@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Plus, Edit2, Trash2, Sun, Download, Upload, AlertCircle, X, Check } from "@/shared/components/ui/Iconos";
+import { useState } from "react";
+import { Trash2, Sun, AlertCircle, X } from "@/shared/components/ui/Iconos";
 import TablaDobleScroll from "@/shared/components/ui/TablaDobleScroll";
 
 interface PestanaFeriadosProps {

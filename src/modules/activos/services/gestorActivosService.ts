@@ -128,53 +128,6 @@ export async function revertirImportacion(idUsuario: number, idImportacion: numb
 }
 
 // ---------------------------------------------------------------------------
-// Recepción de adquisiciones
-// ---------------------------------------------------------------------------
-
-export async function listarRecepciones() {
-  const [recepciones, proveedores] = await Promise.all([
-    llamarFuncion("fn_recepcion_activo_listar"),
-    llamarFuncion("fn_proveedor_listar_contratos"),
-  ]);
-  return { recepciones, proveedores };
-}
-
-export async function crearRecepcion(idUsuario: number, body: any) {
-  const items = Array.isArray(body.items) ? body.items : [];
-  if (items.length === 0) throw new ErrorDominio("Debes registrar al menos un equipo recibido.");
-
-  const codigo = `REC-${Date.now()}`;
-  let total = 0;
-  for (const it of items) {
-    if (!it.tipo_activo || !it.marca || !it.modelo) continue;
-    await llamarProcedimiento("sp_activo_crear_recepcion_crear", [
-        String(it.codigo_patrimonial ?? `REC-${Date.now()}-${total + 1}`),
-        it.numero_serie ?? null,
-        String(it.tipo_activo).toUpperCase(),
-        it.marca,
-        it.modelo,
-        it.id_departamento ? Number(it.id_departamento) : null,
-        it.fecha_fin_garantia ?? null,
-        it.costo_compra ? Number(it.costo_compra) : null,
-        idUsuario,
-      ]);
-    total++;
-  }
-  if (total === 0) throw new ErrorDominio("Ningún ítem tenía tipo, marca y modelo completos.");
-
-  const fila = await llamarProcedimientoFila<any>("sp_recepcion_activo_crear", [
-      codigo,
-      body.id_proveedor ? Number(body.id_proveedor) : null,
-      body.documento ?? null,
-      body.id_solicitud_origen ? Number(body.id_solicitud_origen) : null,
-      total,
-      idUsuario,
-      JSON.stringify({ items }),
-    ], 4);
-  return { mensaje: `Recepción registrada con ${total} activos en stock.`, recepcion: fila };
-}
-
-// ---------------------------------------------------------------------------
 // Asignación, custodia y actas
 // ---------------------------------------------------------------------------
 
@@ -287,50 +240,6 @@ export async function registrarDisposicion(idUsuario: number, body: any) {
   const fila = await llamarProcedimientoFila<any>("sp_solicitud_baja_activo_actualizar_disposicion_registrar", [destino, Boolean(body.borrado_seguro), acta, idSolicitud], 3);
   if (!fila) throw new ErrorDominio("La baja debe estar aprobada y sin destino final registrado.", 409);
   return { mensaje: `Destino final registrado: ${ETIQUETA[destino]}.`, solicitud: fila };
-}
-
-// ---------------------------------------------------------------------------
-// Inventario físico (campañas)
-// ---------------------------------------------------------------------------
-
-export async function listarCampanas() {
-  const [campanas, activos, usuarios] = await Promise.all([
-    llamarFuncion("fn_campana_inventario_listar_campanas"),
-    llamarFuncion("fn_activo_listar_campanas"),
-    llamarFuncion("fn_usuario_listar_campanas"),
-  ]);
-  return { campanas, activos, usuarios };
-}
-
-export async function crearCampana(idUsuario: number, body: any) {
-  const vNombre = validarTexto(body.nombre, 5, 200, "El nombre de la campaña", true);
-  if (!vNombre.valido) throw new ErrorDominio(vNombre.mensaje!);
-  const idActivos = Array.isArray(body.activos) ? body.activos.map(Number).filter(Boolean) : [];
-  if (idActivos.length === 0) throw new ErrorDominio("Selecciona al menos un activo para la campaña.");
-
-  const codigo = `INV-${Date.now()}`;
-  const campana = await llamarProcedimientoFila<any>("sp_campana_inventario_crear", [
-      codigo, String(body.nombre).trim(), body.descripcion ?? null, body.alcance ?? null,
-      body.fecha_inicio ?? null, body.fecha_fin ?? null,
-      body.id_responsable ? Number(body.id_responsable) : idUsuario,
-    ], 4);
-  for (const idActivo of idActivos) {
-    await llamarProcedimiento("sp_campana_inventario_elemento_crear", [campana.id_campana, idActivo]);
-  }
-  return { mensaje: `Campaña creada con ${idActivos.length} activos.`, campana };
-}
-
-export async function detalleCampana(idCampana: number) {
-  const campana = await llamarFuncionFila<any>("fn_campana_inventario_obtener", [idCampana]);
-  if (!campana) throw new ErrorDominio("La campaña no existe.", 404);
-  const items = await llamarFuncion("fn_campana_inventario_elemento_listar", [idCampana]);
-  return { campana, items };
-}
-
-export async function cerrarCampana(idUsuario: number, idCampana: number) {
-  const fila = await llamarProcedimientoFila<any>("sp_campana_inventario_cambiar_estado", [idCampana], 3);
-  if (!fila) throw new ErrorDominio("La campaña no existe o ya está cerrada.", 409);
-  return { mensaje: "Campaña cerrada con acta.", campana: fila };
 }
 
 // ---------------------------------------------------------------------------

@@ -383,18 +383,6 @@ export interface DepartamentoTI {
   estado_registro: boolean;
 }
 
-export interface AcuerdoNivelOperativo {
-  id_ola: number;
-  id_departamento: number;
-  codigo_acuerdo: string;
-  nombre_acuerdo: string;
-  tipo_compromiso: string;
-  tiempo_maximo_horas: number;
-  tiempo_alerta_horas: number;
-  descripcion: string | null;
-  estado_registro: boolean;
-}
-
 export interface TecnicoDetalle {
   id_tecnico_detalle: number;
   id_usuario: number;
@@ -523,18 +511,6 @@ export interface CIRelacion {
   tipo_relacion: "DEPENDE_DE" | "ALBERGA_A" | "CONECTADO_CON";
 }
 
-export interface LicenciaSoftware {
-  id_licencia: number;
-  nombre_software: string;
-  fabricante: string;
-  clave_licencia?: string | null;
-  tipo_licencia: "PERPETUA" | "SUSCRIPCION_ANUAL" | "POR_VOLUMEN" | "OEM" | string;
-  cantidad_adquirida: number;
-  cantidad_en_uso: number;
-  fecha_vencimiento?: string | null;
-  costo_anual?: number | null;
-}
-
 // ============================================================
 // GESTION DE PROBLEMAS (ITIL v4)
 // ============================================================
@@ -633,36 +609,4 @@ export interface CambioAprobacion {
   decision: "APROBADO" | "RECHAZADO" | "OBSERVADO";
   comentario: string;
   fecha_decision: string;
-}
-
-// ============================================================
-// GESTION DEL CONOCIMIENTO (KNOWLEDGE MANAGEMENT - ITIL v4)
-// ============================================================
-
-export interface ArticuloConocimiento {
-  id_articulo: number;
-  codigo_articulo: string;
-  titulo: string;
-  contenido_markdown: string;
-  id_categoria?: number | null;
-  categoria_nombre?: string | null;
-  id_problema_origen?: number | null;
-  estado_editorial: "BORRADOR" | "EN_REVISION" | "PUBLICADO" | "ARCHIVADO";
-  id_autor: number;
-  autor_nombre?: string;
-  id_revisor?: number | null;
-  revisor_nombre?: string | null;
-  visitas: number;
-  utilidad_positiva: number;
-  utilidad_negativa: number;
-  fecha_publicacion?: string | null;
-  fecha_creacion: string;
-  audiencia_perfiles?: number[];
-  version?: number;
-  veces_utilizado_en_tickets?: number;
-  tipo_plantilla?: string | null;
-  clasificacion_seguridad?: string | null;
-  motivo_retiro?: string | null;
-  fecha_revision?: string | null;
-  estado_registro?: boolean;
 }

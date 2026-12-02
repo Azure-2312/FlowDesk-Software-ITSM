@@ -79,35 +79,6 @@ export async function registrarRecordatorio(idUsuario: number, idCambio: number,
   return { mensaje: accion === "ESCALAMIENTO" ? "Escalamiento registrado." : "Recordatorio registrado." };
 }
 
-export async function listarExcepciones() {
-  return llamarFuncion("fn_cambio_excepcion_listar");
-}
-
-export async function crearExcepcion(idUsuario: number, body: any) {
-  const idCambio = Number(body.id_cambio);
-  const tipo = String(body.tipo || "").toUpperCase();
-  if (!idCambio) throw new ErrorDominio("Debes indicar la RFC.");
-  if (!["CONFLICTO", "CONGELAMIENTO", "RECLASIFICACION"].includes(tipo)) {
-    throw new ErrorDominio("El tipo de excepción no es válido.");
-  }
-  const vMotivo = validarTexto(body.motivo, 5, 2000, "El motivo de la excepción", true);
-  if (!vMotivo.valido) throw new ErrorDominio(vMotivo.mensaje!);
-
-  const cambio = await llamarFuncionFila<{ id_cambio: number }>("fn_cambio_obtener_excepcion_crear", [idCambio]);
-  if (!cambio) throw new ErrorDominio("El cambio no existe.", 404);
-
-  if (tipo === "RECLASIFICACION") {
-    const nuevoTipo = String(body.nuevo_tipo || "").toUpperCase();
-    if (!["ESTANDAR", "NORMAL", "EMERGENCIA"].includes(nuevoTipo)) {
-      throw new ErrorDominio("Indica el nuevo tipo de cambio (ESTANDAR, NORMAL o EMERGENCIA).");
-    }
-    await llamarProcedimiento("sp_cambio_actualizar_excepcion_crear", [nuevoTipo, idCambio]);
-  }
-
-  const fila = await llamarProcedimientoFila<any>("sp_cambio_excepcion_crear", [idCambio, tipo, String(body.motivo).trim(), idUsuario], 3);
-  return { mensaje: "Excepción registrada.", excepcion: fila };
-}
-
 export async function listarProgramacion() {
   return llamarFuncion("fn_cambio_listar_programacion");
 }

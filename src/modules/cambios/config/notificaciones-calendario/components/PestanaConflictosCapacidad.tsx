@@ -1,7 +1,5 @@
 "use client";
-
-import React, { useState } from "react";
-import { Play, AlertTriangle, AlertCircle, CheckCircle2, Clock, Sliders, X, Check } from "@/shared/components/ui/Iconos";
+import { Sliders } from "@/shared/components/ui/Iconos";
 import TablaDobleScroll from "@/shared/components/ui/TablaDobleScroll";
 
 interface PestanaConflictosCapacidadProps {

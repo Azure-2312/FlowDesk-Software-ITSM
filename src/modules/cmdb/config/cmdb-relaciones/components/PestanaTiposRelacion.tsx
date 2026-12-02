@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { BotonIcono } from "@/shared/components/ui/BotonIcono";
-import { Edit2, X } from "@/shared/components/ui/Iconos";
+import { Edit2 } from "@/shared/components/ui/Iconos";
 
 export type DireccionImpacto = "destino_a_origen" | "origen_a_destino" | "bidireccional" | "ninguna";
 export type CardinalidadRelacion = "1:1" | "1:N" | "N:1" | "N:N";

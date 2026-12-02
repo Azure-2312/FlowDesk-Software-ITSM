@@ -7,7 +7,6 @@
 
 import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { Ticket, CrearTicketPayload } from "@/types";
-import { calcularFechaLimiteHorasHabiles, calcularFechaLimiteHorasHabilesAsync } from "@/shared/lib/sla";
 import { validarTexto, validarArchivoAdjunto } from "@/shared/lib/validaciones";
 import { validarCargaTecnico } from "./tecnicoCargaService";
 import { ErrorDominio } from "@/shared/lib/errores";

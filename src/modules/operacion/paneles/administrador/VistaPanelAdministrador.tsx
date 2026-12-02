@@ -2,19 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  RefreshCw,
-  Users,
-  ShieldAlert,
-  Shield,
-  Layers,
-  Database,
-  CheckCircle2,
-  ChevronRight,
-  Sliders,
-  Lock,
-  ShieldCheck,
-} from "@/shared/components/ui/Iconos";
+import { Users, ShieldAlert, Shield, Layers, Database, CheckCircle2, ChevronRight, Sliders, Lock, ShieldCheck } from "@/shared/components/ui/Iconos";
 
 interface LogAccesoItem {
   id_registro: number;

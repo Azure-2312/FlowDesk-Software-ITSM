@@ -1,7 +1,5 @@
 "use client";
 
-import React from "react";
-
 interface AlertaCampoProps {
   error?: string | null;
   exito?: string | null;

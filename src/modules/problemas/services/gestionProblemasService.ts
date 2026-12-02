@@ -122,30 +122,6 @@ export async function obtenerPanelProblemas() {
   };
 }
 
-/* -------------------------------------------------------------- Asignación */
-
-export async function listarAsignacion() {
-  const problemas = await llamarFuncion<any>("fn_problema_listar_asignacion");
-  const tecnicos = await llamarFuncion<any>("fn_usuario_listar_asignacion");
-  const departamentos = await llamarFuncion<any>("fn_departamento_listar_asignaciones");
-  const prioridades = await llamarFuncion<any>("fn_prioridad_ticket_listar_asignacion");
-  return { problemas, tecnicos, departamentos, prioridades };
-}
-
-export async function asignarProblema(idUsuario: number, body: any) {
-  const idProblema = Number(body?.id_problema);
-  if (!idProblema) throw new ErrorDominio("Debe indicar el problema.");
-
-  await llamarProcedimiento("sp_problema_actualizar_problema_asignar", [
-      numOrNull(body?.id_usuario_asignado),
-      numOrNull(body?.id_departamento),
-      numOrNull(body?.id_prioridad),
-      idUsuario,
-      idProblema,
-    ]);
-  return { ok: true };
-}
-
 /* ------------------------------------------- Identificación proactiva (HAM) */
 
 export async function listarCandidatos() {
@@ -217,62 +193,6 @@ export async function guardarAnalisis(idUsuario: number, body: any) {
   await llamarProcedimiento("sp_problema_actualizar_analisis_guardar", [metodo, conclusion, body?.es_error_conocido ?? null, idUsuario, idProblema]);
 
   return { ok: true, id_analisis: fila.id_analisis };
-}
-
-/* ------------------------------------------------ Cambios derivados (RFC) */
-
-export async function listarCambiosDerivados() {
-  const cambios = await llamarFuncion<any>("fn_cambio_listar_cambios_derivados");
-  const problemas = await llamarFuncion<any>("fn_problema_listar_cambios_derivados");
-  return { cambios, problemas };
-}
-
-export async function crearCambioDesdeProblema(idUsuario: number, body: any) {
-  const idProblema = Number(body?.id_problema);
-  if (!idProblema) throw new ErrorDominio("Debe indicar el problema.");
-  const titulo = String(body?.titulo ?? "").trim();
-  if (!titulo) throw new ErrorDominio("El título es obligatorio.");
-
-  const ventanaInicio = body?.ventana_inicio ? new Date(body.ventana_inicio) : new Date();
-  const ventanaFin = body?.ventana_fin ? new Date(body.ventana_fin) : new Date(Date.now() + 7 * 86400000);
-
-  const fila = await llamarProcedimientoFila<any>("sp_cambio_crear_cambio_desde_problema_crear", [
-      titulo,
-      body?.descripcion ? String(body.descripcion).trim() : null,
-      body?.tipo_cambio ?? "NORMAL",
-      body?.justificacion ? String(body.justificacion).trim() : null,
-      body?.plan_implementacion ? String(body.plan_implementacion).trim() : "Por definir",
-      body?.plan_reversion ? String(body.plan_reversion).trim() : "Por definir",
-      ventanaInicio,
-      ventanaFin,
-      idProblema,
-      idUsuario,
-    ], 2);
-  return { ok: true, id_cambio: fila.id_cambio, codigo_cambio: fila.codigo_cambio };
-}
-
-/* ------------------------------------------------- Conocimiento derivado */
-
-export async function listarConocimiento() {
-  const articulos = await llamarFuncion<any>("fn_articulo_conocimiento_listar");
-  const pendientes = await llamarFuncion<any>("fn_problema_listar_conocimiento");
-  return { articulos, pendientes };
-}
-
-export async function crearArticuloDesdeProblema(idUsuario: number, body: any) {
-  const idProblema = Number(body?.id_problema);
-  if (!idProblema) throw new ErrorDominio("Debe indicar el problema.");
-  const titulo = String(body?.titulo ?? "").trim();
-  if (!titulo) throw new ErrorDominio("El título es obligatorio.");
-
-  const fila = await llamarProcedimientoFila<any>("sp_articulo_conocimiento_crear", [
-      titulo,
-      body?.contenido_markdown ? String(body.contenido_markdown) : null,
-      numOrNull(body?.id_categoria),
-      idProblema,
-      idUsuario,
-    ], 2);
-  return { ok: true, id_articulo: fila.id_articulo, codigo_articulo: fila.codigo_articulo };
 }
 
 /* -------------------------------------------------- Objetivos de tiempo */

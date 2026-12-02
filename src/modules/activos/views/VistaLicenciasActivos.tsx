@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState, FormEvent } from "react";
-import { LicenciaSoftware } from "@/types";
-import { validarTexto, validarNumeroPositivo } from "@/shared/lib/validaciones";
+import { validarTexto } from "@/shared/lib/validaciones";
 import { AlertaCampo } from "@/shared/components/ui/AlertaCampo";
 import { ACCIONES, CAPACIDADES } from "@/shared/lib/capacidades";
 import { useCapacidad, usePuede } from "@/shared/components/layout/PermisosProvider";

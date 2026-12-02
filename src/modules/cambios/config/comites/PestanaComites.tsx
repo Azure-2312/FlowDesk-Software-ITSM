@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Plus, Edit2, Trash2, Users, Play, ShieldAlert, CheckCircle2, Clock, Calendar, Check, X, AlertCircle } from "@/shared/components/ui/Iconos";
+import { Edit2, Trash2, Users, ShieldAlert, Clock, Calendar } from "@/shared/components/ui/Iconos";
 import TablaDobleScroll from "@/shared/components/ui/TablaDobleScroll";
 
 interface MiembroComite {

@@ -1,4 +1,4 @@
-import { generarCaptchaDesafio, verificarCaptcha } from "@/shared/lib/security";
+import { generarCaptchaDesafio } from "@/shared/lib/security";
 
 export interface CaptchaResultado {
   token: string;
@@ -11,9 +11,4 @@ export function generarNuevoCaptcha(): CaptchaResultado {
     token: desafio.token,
     svg: desafio.svg,
   };
-}
-
-export function validarCodigoCaptcha(token: string, respuestaUsuario: string): boolean {
-  const resultado = verificarCaptcha(token, respuestaUsuario);
-  return resultado.valido;
 }

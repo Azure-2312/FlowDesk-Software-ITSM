@@ -1,5 +1,4 @@
 import { llamarFuncion, llamarFuncionFila } from "@/shared/lib/db";
-import { ErrorDominio } from "@/shared/lib/errores";
 import { registrarVotoCab } from "./votacionCabService";
 import { UMBRAL_MONTO_APROBACION as UMBRAL_MONTO } from "@/shared/lib/parametros";
 
@@ -34,30 +33,6 @@ export async function resolverCambio(idUsuario: number, idCambio: number, decisi
   return registrarVotoCab(idUsuario, idCambio, decision, comentario);
 }
 
-export async function listarModelosCambio() {
-  return llamarFuncion("fn_cambio_modelo_estandar_listar_modelos_cambio");
-}
-
 export async function listarHistorialDecisiones(idUsuario: number) {
   return llamarFuncion("fn_cambio_listar_historial_decisiones", [idUsuario]);
-}
-
-export async function obtenerReportesDecisiones(idUsuario: number) {
-  const resumen = await llamarFuncionFila<any>("fn_cambio_aprobacion_obtener_reportes_decisiones", [idUsuario]);
-
-  const porMes = await llamarFuncion("fn_cambio_aprobacion_listar_reportes_decisiones", [idUsuario]);
-
-  const total = resumen?.total ?? 0;
-  const aprobadas = resumen?.aprobadas ?? 0;
-  return {
-    resumen: {
-      total,
-      aprobadas,
-      rechazadas: resumen?.rechazadas ?? 0,
-      observadas: resumen?.observadas ?? 0,
-      tasa_aprobacion: total > 0 ? Math.round((aprobadas / total) * 100) : null,
-      horas_promedio: resumen?.horas_promedio !== null && resumen?.horas_promedio !== undefined ? Number(resumen.horas_promedio) : null,
-    },
-    porMes,
-  };
 }

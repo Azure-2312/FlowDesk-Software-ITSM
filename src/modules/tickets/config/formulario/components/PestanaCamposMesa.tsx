@@ -11,22 +11,6 @@ export interface SeccionMesa {
   campos: CampoMesa[];
 }
 
-export interface NivelSolicitanteInfo {
-  id: number;
-  codigo: string;
-  nombre: string;
-  color: string;
-  bg: string;
-}
-
-export const NIVELES_SOLICITANTE: NivelSolicitanteInfo[] = [
-  { id: 1, codigo: "VIP", nombre: "Nivel 1 — VIP", color: "#7c3aed", bg: "#f3e8ff" },
-  { id: 2, codigo: "EJE", nombre: "Nivel 2 — Ejecutiva", color: "#2563eb", bg: "#eff6ff" },
-  { id: 3, codigo: "PREF", nombre: "Nivel 3 — Preferente", color: "#0891b2", bg: "#ecfeff" },
-  { id: 4, codigo: "OPE", nombre: "Nivel 4 — Operativa (Técnicos)", color: "#059669", bg: "#ecfdf5" },
-  { id: 5, codigo: "EST", nombre: "Nivel 5 — Estándar (Todos)", color: "#475569", bg: "#f1f5f9" },
-];
-
 const SECCIONES_INICIALES_INCIDENTE: SeccionMesa[] = [
   {
     id: "sec_identificacion",

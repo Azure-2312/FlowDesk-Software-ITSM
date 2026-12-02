@@ -18,11 +18,6 @@ export function PermisosProvider({ idPerfil, children }: { idPerfil: number | nu
   return <ContextoPerfil.Provider value={idPerfil}>{children}</ContextoPerfil.Provider>;
 }
 
-/** Perfil activo de la sesión (null fuera de la plataforma). */
-export function usePerfilActivo(): number | null {
-  return useContext(ContextoPerfil);
-}
-
 /** ¿El perfil activo tiene la capacidad que exige la ruta? */
 export function useCapacidad(capacidad: Capacidad): boolean {
   const perfil = useContext(ContextoPerfil);

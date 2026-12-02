@@ -59,28 +59,3 @@ export function calcularDiffConfig(
   }
   return { cambios, total: cambios.length };
 }
-
-/**
- * Diff detallado entre dos snapshots de configuración. Reporta altas, bajas y
- * modificaciones por sección.
- */
-export function calcularDiffDetalladoConfig(
-  base: any,
-  nuevo: any
-): { agregados: string[]; modificados: string[]; eliminados: string[] } {
-  const agregados: string[] = [];
-  const modificados: string[] = [];
-  const eliminados: string[] = [];
-
-  const baseObj = base || {};
-  const nuevoObj = nuevo || {};
-
-  const claves = new Set([...Object.keys(baseObj), ...Object.keys(nuevoObj)]);
-  for (const clave of claves) {
-    if (!(clave in baseObj)) agregados.push(clave);
-    else if (!(clave in nuevoObj)) eliminados.push(clave);
-    else if (JSON.stringify(baseObj[clave]) !== JSON.stringify(nuevoObj[clave])) modificados.push(clave);
-  }
-
-  return { agregados, modificados, eliminados };
-}

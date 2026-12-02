@@ -1,4 +1,4 @@
-import { llamarFuncionFila, llamarProcedimientoFila } from "@/shared/lib/db";
+import { llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 /**
@@ -40,28 +40,4 @@ export async function resolverAprobacionTecnica(
     mensaje: `Concepto técnico registrado (${normalizada === "APROBAR" ? "recomienda" : "no recomienda"} el cambio). La decisión final es del CAB.`,
     cambio: fila,
   };
-}
-
-export async function reprogramarCambio(
-  idUsuario: number,
-  idCambio: number,
-  ventanaInicio: string,
-  ventanaFin: string
-) {
-  const inicio = new Date(ventanaInicio).getTime();
-  const fin = new Date(ventanaFin).getTime();
-  if (!Number.isFinite(inicio) || !Number.isFinite(fin) || fin <= inicio) {
-    throw new ErrorDominio("La ventana debe tener fechas válidas y el fin posterior al inicio.");
-  }
-  if (inicio < Date.now()) {
-    throw new ErrorDominio("La nueva ventana no puede empezar en el pasado.");
-  }
-  // Mismas reglas que al registrar la RFC: sin choques en el mismo CI
-  const choque = await llamarFuncionFila<{ codigo_cambio: string }>("fn_cambio_obtener_reprogramar_cambio", [idCambio, ventanaFin, ventanaInicio]);
-  if (choque) {
-    throw new ErrorDominio(`La nueva ventana choca con ${choque.codigo_cambio} sobre el mismo elemento de configuración.`, 409);
-  }
-  const fila = await llamarProcedimientoFila<any>("sp_cambio_actualizar_reprogramar_cambio", [ventanaInicio, ventanaFin, idUsuario, idCambio], 4);
-  if (!fila) throw new ErrorDominio("El cambio no existe o no admite reprogramación.", 404);
-  return { mensaje: "Ventana de cambio actualizada.", cambio: fila };
 }

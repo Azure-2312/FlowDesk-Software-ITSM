@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
-import Link from "next/link";
+import { useEffect, useState, useCallback } from "react";
 
 import { PestanaTiposCambio } from "./components/PestanaTiposCambio";
 import { PestanaMatrizAutoridad } from "./components/PestanaMatrizAutoridad";

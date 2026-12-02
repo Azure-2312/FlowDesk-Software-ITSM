@@ -3,15 +3,7 @@
 import { useEffect, useState, useMemo, FormEvent, Suspense, ChangeEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CatalogosTickets, CampoFormularioServicio, ServicioCatalogo, Usuario } from "@/types";
-import {
-  validarTexto,
-  validarNombre,
-  validarFechaNoPasada,
-  validarArchivoAdjunto,
-  validarNumeroPositivo,
-  validarCorreo,
-  validarSlaTiempos,
-} from "@/shared/lib/validaciones";
+import { validarTexto, validarNombre, validarFechaNoPasada, validarArchivoAdjunto, validarNumeroPositivo, validarSlaTiempos } from "@/shared/lib/validaciones";
 import { AlertaCampo } from "@/shared/components/ui/AlertaCampo";
 import WidgetTicketDeflection from "@/modules/conocimiento/components/WidgetTicketDeflection";
 
@@ -43,10 +35,7 @@ interface UsuarioItemBusqueda {
   cargo?: string;
   nivel_prioridad?: number;
   departamento_nombre?: string;
-}
-
-const EXTENSIONES_PROHIBIDAS = [".exe", ".bat", ".cmd", ".sh", ".ps1", ".vbs", ".js", ".msi", ".com", ".scr", ".jar"];
-const TAMANO_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+} // 5 MB
 
 const NIVELES_PRIORIDAD_MAP: Record<number, { nombre: string; color: string; bg: string }> = {
   1: { nombre: "Prioridad VIP", color: "#7c3aed", bg: "#f3e8ff" },

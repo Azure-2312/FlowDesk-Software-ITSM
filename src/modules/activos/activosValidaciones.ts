@@ -19,15 +19,8 @@ export const ESTADOS_ACTIVO_VALIDOS = [
   "DADO_DE_BAJA",
 ] as const;
 
-export type EstadoActivo = (typeof ESTADOS_ACTIVO_VALIDOS)[number];
-
 /** Acciones de custodia admitidas por el endpoint de asignaciones. */
 export const ACCIONES_ASIGNACION_VALIDAS = ["ASIGNAR", "TRANSFERIR", "DEVOLVER"] as const;
-
-export type AccionAsignacion = (typeof ACCIONES_ASIGNACION_VALIDAS)[number];
-
-/** Longitud maxima del numero de serie segun el esquema (`VARCHAR(100)`). */
-const MAX_LONGITUD_NUMERO_SERIE = 100;
 
 function normalizar(valor: unknown): string {
   return String(valor ?? "").trim();
@@ -35,93 +28,6 @@ function normalizar(valor: unknown): string {
 
 function normalizarClave(valor: unknown): string {
   return normalizar(valor).toUpperCase();
-}
-
-/**
- * Valida el numero de serie de un activo: no vacio (si es obligatorio) y con
- * un formato alfanumerico razonable (letras, digitos, guiones, puntos y barras).
- */
-export function validarNumeroSerie(
-  numeroSerie: string | null | undefined,
-  obligatorio = false
-): ResultadoValidacion {
-  const limpio = normalizar(numeroSerie);
-
-  if (limpio.length === 0) {
-    return obligatorio
-      ? { valido: false, mensaje: "El número de serie del activo es obligatorio." }
-      : { valido: true };
-  }
-
-  if (limpio.length > MAX_LONGITUD_NUMERO_SERIE) {
-    return {
-      valido: false,
-      mensaje: `El número de serie no puede superar los ${MAX_LONGITUD_NUMERO_SERIE} caracteres.`,
-    };
-  }
-
-  if (!/^[A-Za-z0-9][A-Za-z0-9._\-/]*$/.test(limpio)) {
-    return {
-      valido: false,
-      mensaje:
-        "El número de serie solo puede contener letras, números, guiones, puntos o barras, y debe iniciar con un carácter alfanumérico.",
-    };
-  }
-
-  return { valido: true };
-}
-
-/**
- * Verifica que el numero de serie no colisione con los ya registrados en el
- * inventario. La comparacion ignora mayusculas y espacios exteriores.
- */
-export function validarNumeroSerieUnico(
-  numeroSerie: string | null | undefined,
-  numerosSerieExistentes: Iterable<string | null | undefined>
-): ResultadoValidacion {
-  const clave = normalizarClave(numeroSerie);
-  if (clave.length === 0) return { valido: true };
-
-  for (const existente of numerosSerieExistentes) {
-    if (normalizarClave(existente) === clave) {
-      return {
-        valido: false,
-        mensaje: `Ya existe un activo registrado con el número de serie "${normalizar(numeroSerie)}".`,
-      };
-    }
-  }
-
-  return { valido: true };
-}
-
-export interface FechasActivo {
-  fecha_adquisicion?: string | null;
-  fecha_fin_garantia?: string | null;
-}
-
-/**
- * Valida la coherencia temporal del activo: las fechas deben tener formato
- * valido y la garantia no puede finalizar antes de la adquisicion.
- */
-export function validarFechasActivo({ fecha_adquisicion, fecha_fin_garantia }: FechasActivo): ResultadoValidacion {
-  const adquisicion = fecha_adquisicion ? new Date(fecha_adquisicion) : null;
-  const garantia = fecha_fin_garantia ? new Date(fecha_fin_garantia) : null;
-
-  if (adquisicion && Number.isNaN(adquisicion.getTime())) {
-    return { valido: false, mensaje: "La fecha de adquisición no tiene un formato válido." };
-  }
-  if (garantia && Number.isNaN(garantia.getTime())) {
-    return { valido: false, mensaje: "La fecha de fin de garantía no tiene un formato válido." };
-  }
-
-  if (adquisicion && garantia && garantia.getTime() < adquisicion.getTime()) {
-    return {
-      valido: false,
-      mensaje: "La fecha de fin de garantía no puede ser anterior a la fecha de adquisición del activo.",
-    };
-  }
-
-  return { valido: true };
 }
 
 /** Valida que el estado del activo pertenezca al ciclo de vida reconocido. */

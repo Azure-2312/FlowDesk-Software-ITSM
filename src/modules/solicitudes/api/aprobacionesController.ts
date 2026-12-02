@@ -5,7 +5,6 @@ import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/
 import { ErrorDominio, respuestaError } from "@/shared/lib/errores";
 
 export const dynamic = "force-dynamic";
-export const revalidate = 0;
 
 /**
  * GET /api/aprobaciones

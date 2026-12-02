@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Plus, Edit2, Copy, Trash2, Snowflake, Download, Upload, AlertTriangle, AlertCircle, X, Check } from "@/shared/components/ui/Iconos";
+import { useState } from "react";
+import { Copy, Trash2, Snowflake, AlertCircle, X } from "@/shared/components/ui/Iconos";
 import TablaDobleScroll from "@/shared/components/ui/TablaDobleScroll";
 
 interface PestanaPeriodosCongelamientoProps {

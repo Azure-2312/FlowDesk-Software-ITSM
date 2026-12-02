@@ -7,7 +7,7 @@
 
 import { redirect } from "next/navigation";
 import { llamarFuncion } from "@/shared/lib/db";
-import { exigirMenuPagina, obtenerSesionPagina } from "@/shared/lib/page-auth";
+import { exigirMenuPagina } from "@/shared/lib/page-auth";
 
 export interface DefinicionVista {
   codigo: string;
@@ -570,14 +570,6 @@ export async function cargarVistasPermitidas(urlBase: string, idPerfil: number):
 
   // Fallback seguro: devolver vista por defecto de la pantalla si el usuario tiene acceso a la pantalla
   return [obtenerVistaPorDefecto(pantalla.urlBase, idPerfil)];
-}
-
-/**
- * Valida en acciones de servidor y rutas API si un perfil puede operar una vista (R5).
- */
-export async function puedeVerVista(urlBase: string, vista: string, idPerfil: number): Promise<boolean> {
-  const permitidas = await cargarVistasPermitidas(urlBase, idPerfil);
-  return permitidas.includes(vista);
 }
 
 // ----------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ServicioCatalogo, ServicioFlujoPaso } from "@/types";
@@ -2139,39 +2139,5 @@ export function VistaCatalogoServicios({
         </div>
       )}
     </div>
-  );
-}
-
-function ContenidoAdminServicios() {
-  const searchParams = useSearchParams();
-  const vistaParam = searchParams.get("vista");
-  const tipoParam = searchParams.get("tipo");
-
-  if (vistaParam === "categorias") {
-    return (
-      <div className="vista-contenedor">
-        <GestionCategorias />
-      </div>
-    );
-  }
-
-  if (vistaParam === "sla") {
-    return (
-      <div className="vista-contenedor">
-        <ConfiguracionObjetivosSla />
-      </div>
-    );
-  }
-
-  const keyDinamica = `${vistaParam || "catalogo"}-${tipoParam || "1"}`;
-
-  return <VistaCatalogoServicios key={keyDinamica} />;
-}
-
-export default function PaginaAdminServicios() {
-  return (
-    <Suspense fallback={<div className="vista-contenedor"><p>Cargando catálogo de servicios...</p></div>}>
-      <ContenidoAdminServicios />
-    </Suspense>
   );
 }

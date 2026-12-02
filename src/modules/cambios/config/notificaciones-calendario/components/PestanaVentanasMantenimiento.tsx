@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Plus, Edit2, Copy, Trash2, Calendar, Clock, Eye, AlertCircle, X, Check } from "@/shared/components/ui/Iconos";
+import { useState } from "react";
+import { Copy, Trash2, Calendar, Clock, AlertCircle, X } from "@/shared/components/ui/Iconos";
 import TablaDobleScroll from "@/shared/components/ui/TablaDobleScroll";
 
 interface PestanaVentanasMantenimientoProps {

@@ -2,19 +2,6 @@ import { llamarFuncion, llamarFuncionFila, llamarProcedimientoFila } from "@/sha
 import { ErrorDominio } from "@/shared/lib/errores";
 import { validarTexto } from "@/shared/lib/validaciones";
 
-/**
- * Cumplimiento y sobreuso de licencias (SAM) y catálogo de software autorizado
- * para el Gestor de Activos y Configuración.
- */
-
-export async function listarCumplimiento() {
-  const licencias = await llamarFuncion("fn_licencia_software_listar_cumplimiento");
-
-  const resumen = await llamarFuncionFila<any>("fn_licencia_software_obtener_cumplimiento");
-
-  return { licencias, resumen };
-}
-
 export async function listarSoftware() {
   return llamarFuncion("fn_software_autorizado_listar");
 }

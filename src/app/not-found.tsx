@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowLeft, Home } from "@/shared/components/ui/Iconos";
+import { AlertCircle } from "@/shared/components/ui/Iconos";
 
 export default function Pagina404NoEncontrada() {
   const router = useRouter();

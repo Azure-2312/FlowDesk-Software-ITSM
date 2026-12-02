@@ -1,6 +1,4 @@
 "use client";
-
-import React from "react";
 import { PropsVistaPresentadorTicket } from "@/modules/tickets/ticket-detail/tipos";
 import PanelInfraestructuraCi from "@/modules/tickets/ticket-detail/secciones/PanelInfraestructuraCi";
 

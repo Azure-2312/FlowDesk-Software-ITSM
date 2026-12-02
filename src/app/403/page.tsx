@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShieldAlert, ArrowLeft, Home, LogOut } from "@/shared/components/ui/Iconos";
+import { ShieldAlert, LogOut } from "@/shared/components/ui/Iconos";
 
 export default function Pagina403AccesoDenegado() {
   const router = useRouter();
