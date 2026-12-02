@@ -54,8 +54,6 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
     causas_raiz: [],
     codigos_cierre: [],
     metodos_analisis: [],
-    motivos_espera: [],
-    motivos_cancelacion: [],
   });
   const [prioridadesData, setPrioridadesData] = useState<any[]>([]);
   const [celdasCompartidas, setCeldasCompartidas] = useState<any[]>([]);

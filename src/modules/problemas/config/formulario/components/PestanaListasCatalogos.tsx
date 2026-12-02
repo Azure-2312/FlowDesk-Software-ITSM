@@ -25,8 +25,6 @@ interface PestanaListasCatalogosProps {
     causas_raiz: CatalogoItem[];
     codigos_cierre: CatalogoItem[];
     metodos_analisis: CatalogoItem[];
-    motivos_espera: CatalogoItem[];
-    motivos_cancelacion: CatalogoItem[];
   };
   puedeEditar: boolean;
   onCrearItem: (catalogo: string, datos: any) => Promise<void>;
@@ -41,8 +39,6 @@ const CATALOGOS_DEF = [
   { id: "causas_raiz", nombre: "Categorías de causa raíz", desc: "Taxonomía técnica de la falla de origen" },
   { id: "codigos_cierre", nombre: "Códigos de cierre", desc: "Condiciones de solución definitiva y éxito" },
   { id: "metodos_analisis", nombre: "Métodos de análisis", desc: "Metodologías (5 Porqués, Línea de tiempo, etc.)" },
-  { id: "motivos_espera", nombre: "Motivos de espera", desc: "Causales de pausa en relojes de atención" },
-  { id: "motivos_cancelacion", nombre: "Motivos de cancelación", desc: "Justificaciones de anulación del ticket" },
 ];
 
 export const PestanaListasCatalogos: React.FC<PestanaListasCatalogosProps> = ({
@@ -125,7 +121,7 @@ export const PestanaListasCatalogos: React.FC<PestanaListasCatalogosProps> = ({
       if (esNuevo) {
         await onCrearItem(catalogoActivo, datos);
       } else if (itemEnEdicion) {
-        const idCampo = (itemEnEdicion as any).id_categoria || (itemEnEdicion as any).id_origen || (itemEnEdicion as any).id_causa_categoria || (itemEnEdicion as any).id_codigo_cierre || (itemEnEdicion as any).id_metodo || (itemEnEdicion as any).id_motivo_espera || (itemEnEdicion as any).id_motivo_cancelacion || itemEnEdicion.id;
+        const idCampo = (itemEnEdicion as any).id_categoria || (itemEnEdicion as any).id_origen || (itemEnEdicion as any).id_causa_categoria || (itemEnEdicion as any).id_codigo_cierre || (itemEnEdicion as any).id_metodo || itemEnEdicion.id;
         await onActualizarItem(catalogoActivo, idCampo, datos);
       }
 
@@ -142,7 +138,7 @@ export const PestanaListasCatalogos: React.FC<PestanaListasCatalogosProps> = ({
     try {
       setGuardando(true);
       setErrorLocal("");
-      const idOrigen = (origenFusion as any).id_categoria || (origenFusion as any).id_origen || (origenFusion as any).id_causa_categoria || (origenFusion as any).id_codigo_cierre || (origenFusion as any).id_metodo || (origenFusion as any).id_motivo_espera || (origenFusion as any).id_motivo_cancelacion || origenFusion.id;
+      const idOrigen = (origenFusion as any).id_categoria || (origenFusion as any).id_origen || (origenFusion as any).id_causa_categoria || (origenFusion as any).id_codigo_cierre || (origenFusion as any).id_metodo || origenFusion.id;
       await onFusionarItem(catalogoActivo, idOrigen, destinoFusionId);
       setModalFusion(false);
     } catch (err: any) {
@@ -285,7 +281,7 @@ export const PestanaListasCatalogos: React.FC<PestanaListasCatalogosProps> = ({
                   </tr>
                 ) : (
                   itemsFiltrados.map((item, idx) => {
-                    const idCampo = (item as any).id_categoria || (item as any).id_origen || (item as any).id_causa_categoria || (item as any).id_codigo_cierre || (item as any).id_metodo || (item as any).id_motivo_espera || (item as any).id_motivo_cancelacion || item.id;
+                    const idCampo = (item as any).id_categoria || (item as any).id_origen || (item as any).id_causa_categoria || (item as any).id_codigo_cierre || (item as any).id_metodo || item.id;
 
                     return (
                       <tr key={idx} className="hover:bg-slate-50 transition">
@@ -323,11 +319,6 @@ export const PestanaListasCatalogos: React.FC<PestanaListasCatalogosProps> = ({
                             <span>
                               {item.cuenta_como_exito ? "Exitoso | " : "No resuelto | "}
                               {item.requiere_rfc_cerrada ? "Req. RFC" : ""}
-                            </span>
-                          )}
-                          {catalogoActivo === "motivos_espera" && (
-                            <span>
-                              {item.pausa_resolucion ? "Pausa Reloj" : "Reloj Activo"}
                             </span>
                           )}
                           {catalogoActivo === "categorias" && (
@@ -570,7 +561,7 @@ export const PestanaListasCatalogos: React.FC<PestanaListasCatalogosProps> = ({
                   .map((i, idx) => (
                     <option
                       key={idx}
-                      value={(i as any).id_categoria || (i as any).id_origen || (i as any).id_causa_categoria || (i as any).id_codigo_cierre || (i as any).id_metodo || (i as any).id_motivo_espera || (i as any).id_motivo_cancelacion || i.id}
+                      value={(i as any).id_categoria || (i as any).id_origen || (i as any).id_causa_categoria || (i as any).id_codigo_cierre || (i as any).id_metodo || i.id}
                     >
                       {i.nombre} ({i.codigo})
                     </option>

@@ -7,6 +7,7 @@ import { Ticket, SesionUsuario, Problema, ErrorConocido } from "@/types";
 import PresentadorProblema from "@/modules/tickets/presentadores/PresentadorProblema";
 import VistaAnalisisProblemas from "./VistaAnalisisProblemas";
 import GestionEstadoProblema from "@/modules/problemas/components/GestionEstadoProblema";
+import { useMetodosAnalisis } from "@/modules/problemas/components/useMetodosAnalisis";
 
 type ProblemaDetalle = Problema & { errores_conocidos?: ErrorConocido[] };
 
@@ -19,6 +20,7 @@ export default function VistaProblemaDetalle() {
   const [sesion, setSesion] = useState<SesionUsuario | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { nombreDe: nombreMetodo } = useMetodosAnalisis();
 
   async function cargar() {
     setCargando(true);
@@ -86,7 +88,7 @@ export default function VistaProblemaDetalle() {
     canal_comunicacion: "PORTAL_WEB",
     campos_adicionales: {
       estado: problema.estado_nombre,
-      metodo_analisis: problema.metodo_analisis,
+      metodo_analisis: nombreMetodo(problema.metodo_analisis),
       causa_raiz: problema.causa_raiz,
       solucion_temporal: problema.solucion_temporal,
       solucion_definitiva: problema.solucion_definitiva,

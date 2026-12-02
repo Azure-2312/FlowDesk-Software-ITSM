@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Pestanas from "@/shared/components/ui/Pestanas";
+import { useMetodosAnalisis, METODO_POR_DEFECTO } from "../components/useMetodosAnalisis";
 
 interface ErrorConocidoItem {
   id_problema: number;
@@ -29,6 +30,7 @@ export default function VistaKedb() {
   const [ok, setOk] = useState<string | null>(null);
   const [procesando, setProcesando] = useState(false);
   const [busqueda, setBusqueda] = useState("");
+  const { activos: metodosAnalisis } = useMetodosAnalisis();
 
   // Estado del formulario de nuevo error conocido
   const [form, setForm] = useState({
@@ -38,7 +40,7 @@ export default function VistaKedb() {
     solucion_temporal: "",
     id_impacto: 2,
     id_urgencia: 2,
-    metodo_analisis: "5_porques",
+    metodo_analisis: METODO_POR_DEFECTO,
   });
 
   async function cargarKedb() {
@@ -176,7 +178,7 @@ export default function VistaKedb() {
           solucion_temporal: "",
           id_impacto: 2,
           id_urgencia: 2,
-          metodo_analisis: "5_porques",
+          metodo_analisis: METODO_POR_DEFECTO,
         });
         await cargarKedb();
         setPestanaActiva("plantillas");
@@ -315,7 +317,7 @@ export default function VistaKedb() {
                       <Link
                         href={`/plataforma/problemas/crear?titulo=${encodeURIComponent(k.titulo)}&descripcion=${encodeURIComponent(
                           `${k.descripcion}\n\n[Causa Raíz Documentada]: ${k.causa_raiz || "N/A"}\n[Solución Temporal (Workaround)]: ${k.solucion_temporal || "N/A"}`
-                        )}&impacto=${k.id_impacto || 2}&urgencia=${k.id_urgencia || 2}&metodo=${encodeURIComponent(k.metodo_analisis || "5_porques")}`}
+                        )}&impacto=${k.id_impacto || 2}&urgencia=${k.id_urgencia || 2}&metodo=${encodeURIComponent(k.metodo_analisis || METODO_POR_DEFECTO)}`}
                         className="boton-primario"
                       >
                         <span>Crear problema con esta plantilla</span>
@@ -459,11 +461,9 @@ export default function VistaKedb() {
                   onChange={(e) => setForm((p) => ({ ...p, metodo_analisis: e.target.value }))}
                   style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 13 }}
                 >
-                  <option value="5_porques">5 Porqués</option>
-                  <option value="arbol_fallas">Árbol de Fallas (FTA)</option>
-                  <option value="ishikawa">Diagrama de Ishikawa</option>
-                  <option value="linea_tiempo">Línea de tiempo</option>
-                  <option value="otro">Análisis Técnico Libre</option>
+                  {metodosAnalisis.map((m) => (
+                    <option key={m.codigo} value={m.codigo}>{m.nombre}</option>
+                  ))}
                 </select>
               </div>
             </div>

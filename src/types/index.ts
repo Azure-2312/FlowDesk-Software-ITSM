@@ -529,7 +529,7 @@ export interface Problema {
   id_estado: number; // 1: Registrado, 2: En Investigacion, 3: Causa Raiz Identificada, 4: Error Conocido, 5: Resuelto, 6: Cerrado
   estado_nombre?: string;
   causa_raiz?: string | null;
-  metodo_analisis: "5_WHYS" | "ISHIKAWA" | "ARBOL_FALLAS" | "PRUEBAS_AISLAMIENTO" | string;
+  metodo_analisis: string; // código de problema_metodo_analisis
   solucion_temporal?: string | null;
   es_error_conocido: boolean;
   id_ci_afectado?: number | null;

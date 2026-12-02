@@ -177,7 +177,7 @@ export async function listarAnalisis(idProblema?: number | null) {
 export async function guardarAnalisis(idUsuario: number, body: any) {
   const idProblema = Number(body?.id_problema);
   if (!idProblema) throw new ErrorDominio("Debe indicar el problema.");
-  const metodo = String(body?.metodo ?? "5_WHYS");
+  const metodo = String(body?.metodo || "metodo_5_porques");
   const conclusion = body?.conclusion ? String(body.conclusion).trim() : null;
 
   const fila = await llamarProcedimientoFila<any>("sp_problema_analisis_crear", [

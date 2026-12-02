@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CAPACIDADES } from "@/shared/lib/capacidades";
 import { useCapacidad } from "@/shared/components/layout/PermisosProvider";
+import { useMetodosAnalisis, METODO_POR_DEFECTO } from "../components/useMetodosAnalisis";
 
 interface Problema {
   id_problema: number;
@@ -23,12 +24,6 @@ interface Analisis {
   autor: string | null;
   fecha_creacion: string;
 }
-
-const METODOS = [
-  { valor: "5_WHYS", etiqueta: "5 porqués" },
-  { valor: "TIMELINE", etiqueta: "Línea de tiempo" },
-  { valor: "COMBINADO", etiqueta: "Combinado" },
-];
 
 function lineas(v: string) {
   return v.split("\n").map((s) => s.trim()).filter(Boolean);
@@ -56,7 +51,8 @@ export default function VistaAnalisisProblemas({ problemaId, cerrado = false }: 
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
-  const [metodo, setMetodo] = useState("5_WHYS");
+  const [metodo, setMetodo] = useState(METODO_POR_DEFECTO);
+  const { activos: metodos, nombreDe } = useMetodosAnalisis();
   const [porques, setPorques] = useState("");
   const [timeline, setTimeline] = useState("");
   const [conclusion, setConclusion] = useState("");
@@ -157,7 +153,7 @@ export default function VistaAnalisisProblemas({ problemaId, cerrado = false }: 
           </label>
           {seleccionado && (
             <div style={{ fontSize: 12.5, color: "#6b7280", marginTop: 8 }}>
-              {seleccionado.estado_nombre} · Método actual {seleccionado.metodo_analisis ?? "—"} · Causa raíz {seleccionado.causa_raiz ?? "sin registrar"}
+              {seleccionado.estado_nombre} · Método actual {nombreDe(seleccionado.metodo_analisis)} · Causa raíz {seleccionado.causa_raiz ?? "sin registrar"}
             </div>
           )}
         </div>
@@ -171,7 +167,7 @@ export default function VistaAnalisisProblemas({ problemaId, cerrado = false }: 
             <label style={{ fontSize: 12, color: "#374151", display: "block", marginBottom: 10 }}>
               Método de investigación
               <select value={metodo} onChange={(e) => setMetodo(e.target.value)} style={{ display: "block", marginTop: 4, padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 8, minWidth: 260 }}>
-                {METODOS.map((m) => <option key={m.valor} value={m.valor}>{m.etiqueta}</option>)}
+                {metodos.map((m) => <option key={m.codigo} value={m.codigo}>{m.nombre}</option>)}
               </select>
             </label>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", gap: 12 }}>
@@ -208,7 +204,7 @@ export default function VistaAnalisisProblemas({ problemaId, cerrado = false }: 
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 {analisis.map((a) => (
                   <div key={a.id_analisis} style={{ borderLeft: "3px solid #be185d", paddingLeft: 12 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600 }}>{a.metodo} · {a.autor ?? "—"}</div>
+                    <div style={{ fontSize: 13, fontWeight: 600 }}>{nombreDe(a.metodo)} · {a.autor ?? "—"}</div>
                     <div style={{ fontSize: 11.5, color: "#6b7280" }}>{new Date(a.fecha_creacion).toLocaleString("es-PE")}</div>
                     {a.cinco_porques && a.cinco_porques.length > 0 && (
                       <ol style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 12.5 }}>

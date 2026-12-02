@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useMetodosAnalisis, METODO_POR_DEFECTO } from "../components/useMetodosAnalisis";
 
 interface ErrorConocidoItem {
   id_problema: number;
@@ -23,22 +24,8 @@ function FormularioProblemasCrear() {
   const [descripcion, setDescripcion] = useState(searchParams.get("descripcion") || "");
   const [idImpacto, setIdImpacto] = useState<number>(Number(searchParams.get("impacto")) || 2);
   const [idUrgencia, setIdUrgencia] = useState<number>(Number(searchParams.get("urgencia")) || 2);
-  const [metodoAnalisis, setMetodoAnalisis] = useState(searchParams.get("metodo") || "5_porques");
-  // Métodos de análisis configurados en Problemas → Configuración → Listas
-  const [metodosConfigurados, setMetodosConfigurados] = useState<{ codigo: string; nombre: string }[]>([]);
-
-  useEffect(() => {
-    fetch("/api/problemas/configuracion/catalogos?catalogo=metodos_analisis")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        const activos = (d?.metodos_analisis || []).filter((m: any) => m.activo !== false);
-        if (activos.length > 0) {
-          setMetodosConfigurados(activos.map((m: any) => ({ codigo: m.codigo, nombre: m.nombre })));
-          if (!searchParams.get("metodo")) setMetodoAnalisis(activos[0].codigo);
-        }
-      })
-      .catch(() => {});
-  }, [searchParams]);
+  const [metodoAnalisis, setMetodoAnalisis] = useState(searchParams.get("metodo") || METODO_POR_DEFECTO);
+  const { activos: metodosConfigurados } = useMetodosAnalisis();
 
   const [listaKedb, setListaKedb] = useState<ErrorConocidoItem[]>([]);
   const [cargandoKedb, setCargandoKedb] = useState(false);
@@ -79,7 +66,7 @@ function FormularioProblemasCrear() {
     );
     setIdImpacto(encontrado.id_impacto || 2);
     setIdUrgencia(encontrado.id_urgencia || 2);
-    setMetodoAnalisis(encontrado.metodo_analisis || "5_porques");
+    setMetodoAnalisis(encontrado.metodo_analisis || METODO_POR_DEFECTO);
   }
 
   async function registrarProblema(e: React.FormEvent) {
@@ -311,18 +298,9 @@ function FormularioProblemasCrear() {
                 fontSize: 13,
               }}
             >
-              {metodosConfigurados.length > 0 ? (
-                metodosConfigurados.map((m) => (
-                  <option key={m.codigo} value={m.codigo}>{m.nombre}</option>
-                ))
-              ) : (
-                <>
-                  <option value="5_porques">5 Porqués</option>
-                  <option value="linea_tiempo">Línea de tiempo</option>
-                  <option value="arbol_fallas">Árbol de Fallas (FTA)</option>
-                  <option value="otro">Análisis Técnico Libre</option>
-                </>
-              )}
+              {metodosConfigurados.map((m) => (
+                <option key={m.codigo} value={m.codigo}>{m.nombre}</option>
+              ))}
             </select>
           </div>
         </div>

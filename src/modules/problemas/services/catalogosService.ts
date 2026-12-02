@@ -27,24 +27,12 @@ export async function listarCatalogosProblemas(catalogo?: string | null) {
     if (catalogo === "metodos_analisis") return { ok: true, metodos_analisis };
   }
 
-  if (catalogo === "motivos_espera" || !catalogo) {
-    const motivos_espera = await llamarFuncion<any>("fn_problema_motivo_espera_listar");
-    if (catalogo === "motivos_espera") return { ok: true, motivos_espera };
-  }
-
-  if (catalogo === "motivos_cancelacion" || !catalogo) {
-    const motivos_cancelacion = await llamarFuncion<any>("fn_problema_motivo_cancelacion_listar");
-    if (catalogo === "motivos_cancelacion") return { ok: true, motivos_cancelacion };
-  }
-
   const [
     categorias,
     origenes,
     causas_raiz,
     codigos_cierre,
     metodos_analisis,
-    motivos_espera,
-    motivos_cancelacion,
     departamentos,
     servicios,
   ] = await Promise.all([
@@ -53,8 +41,6 @@ export async function listarCatalogosProblemas(catalogo?: string | null) {
     llamarFuncion<any>("fn_problema_causa_raiz_categoria_activas"),
     llamarFuncion<any>("fn_problema_codigo_cierre_activos"),
     llamarFuncion<any>("fn_problema_metodo_analisis_activos"),
-    llamarFuncion<any>("fn_problema_motivo_espera_listar"),
-    llamarFuncion<any>("fn_problema_motivo_cancelacion_listar"),
     llamarFuncion<any>("fn_departamento_listar_catalogos_problemas"),
     llamarFuncion<any>("fn_servicio_catalogo_listar_catalogos_problemas"),
   ]);
@@ -67,8 +53,6 @@ export async function listarCatalogosProblemas(catalogo?: string | null) {
       causas_raiz,
       codigos_cierre,
       metodos_analisis,
-      motivos_espera,
-      motivos_cancelacion,
     },
     referencias: {
       departamentos,
@@ -133,20 +117,6 @@ export async function crearValorCatalogo(body: any) {
     return { ok: true, mensaje: "Método de análisis agregado.", item: res };
   }
 
-  if (catalogo === "motivos_espera") {
-    const { codigo, nombre, descripcion, color, pausa_reloj_resolucion, requiere_fecha_reanudacion } = item;
-    const res = await llamarProcedimientoFila<any>("sp_problema_motivo_espera_crear", [codigo.trim().toLowerCase(), nombre.trim(), descripcion || null, color || "#f97316", Boolean(pausa_reloj_resolucion), Boolean(requiere_fecha_reanudacion)], 10);
-
-    return { ok: true, mensaje: "Motivo de espera agregado.", item: res };
-  }
-
-  if (catalogo === "motivos_cancelacion") {
-    const { codigo, nombre, descripcion, color, requiere_aprobacion } = item;
-    const res = await llamarProcedimientoFila<any>("sp_problema_motivo_cancelacion_crear", [codigo.trim().toLowerCase(), nombre.trim(), descripcion || null, color || "#dc2626", Boolean(requiere_aprobacion)], 9);
-
-    return { ok: true, mensaje: "Motivo de cancelación agregado.", item: res };
-  }
-
   throw new ErrorDominio("Catálogo no reconocido.");
 }
 
@@ -178,17 +148,14 @@ export async function actualizarValorCatalogo(body: any) {
     return { ok: true, mensaje: "Método de análisis actualizado." };
   }
 
-  if (catalogo === "motivos_espera") {
-    await llamarProcedimiento("sp_problema_motivo_espera_actualizar", [item.nombre, item.descripcion, item.color, item.pausa_reloj_resolucion, item.requiere_fecha_reanudacion, item.activo, item.orden || 1, item.id_motivo_espera]);
-    return { ok: true, mensaje: "Motivo de espera actualizado." };
-  }
-
-  if (catalogo === "motivos_cancelacion") {
-    await llamarProcedimiento("sp_problema_motivo_cancelacion_actualizar", [item.nombre, item.descripcion, item.color, item.requiere_aprobacion, item.activo, item.orden || 1, item.id_motivo_cancelacion]);
-    return { ok: true, mensaje: "Motivo de cancelación actualizado." };
-  }
-
   throw new ErrorDominio("Catálogo no reconocido.");
+}
+
+// Origen y método de análisis se guardan en cada problema (llave foránea por
+// código): uno en uso no puede borrarse, solo desactivarse.
+async function exigirSinUso(catalogo: "origenes" | "metodos_analisis", id: string, nombre: string) {
+  const uso = await llamarFuncionFila<{ en_uso: boolean }>("fn_problema_catalogo_en_uso", [catalogo, Number(id)]);
+  if (uso?.en_uso) throw new ErrorDominio(`El ${nombre} está en uso por problemas registrados. Desactívelo en su lugar.`);
 }
 
 export async function eliminarValorCatalogo(catalogo: string, id: string) {
@@ -207,6 +174,7 @@ export async function eliminarValorCatalogo(catalogo: string, id: string) {
   if (catalogo === "origenes") {
     const item = await llamarFuncionFila<any>("fn_problema_origen_obtener", [id]);
     if (item?.es_sistema) throw new ErrorDominio("El origen es protegido del sistema y no puede eliminarse.");
+    await exigirSinUso("origenes", id, "origen");
     await llamarProcedimiento("sp_problema_origen_eliminar", [id]);
     return { ok: true, mensaje: "Origen eliminado." };
   }
@@ -226,18 +194,9 @@ export async function eliminarValorCatalogo(catalogo: string, id: string) {
   }
 
   if (catalogo === "metodos_analisis") {
+    await exigirSinUso("metodos_analisis", id, "método de análisis");
     await llamarProcedimiento("sp_problema_metodo_analisis_eliminar", [id]);
     return { ok: true, mensaje: "Método de análisis eliminado." };
-  }
-
-  if (catalogo === "motivos_espera") {
-    await llamarProcedimiento("sp_problema_motivo_espera_eliminar", [id]);
-    return { ok: true, mensaje: "Motivo de espera eliminado." };
-  }
-
-  if (catalogo === "motivos_cancelacion") {
-    await llamarProcedimiento("sp_problema_motivo_cancelacion_eliminar", [id]);
-    return { ok: true, mensaje: "Motivo de cancelación eliminado." };
   }
 
   throw new ErrorDominio("Catálogo no reconocido.");

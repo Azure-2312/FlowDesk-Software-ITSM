@@ -39,26 +39,13 @@ export interface DatosEquipoProblemas {
   historialResueltos: ProblemaEquipoResumen[];
 }
 
-function mapearEstadoProblema(idEstado: number): { nombre: string; color: string } {
-  switch (idEstado) {
-    case 1:
-      return { nombre: "Registrado", color: "#64748b" };
-    case 2:
-      return { nombre: "En Investigación", color: "#d97706" };
-    case 3:
-      return { nombre: "Causa Raíz Identificada", color: "#2563eb" };
-    case 4:
-      return { nombre: "Error Conocido (KEDB)", color: "#7c3aed" };
-    case 5:
-      return { nombre: "Resuelto", color: "#059669" };
-    case 6:
-      return { nombre: "Cerrado", color: "#10b981" };
-    default:
-      return { nombre: "En Curso", color: "#3b82f6" };
-  }
-}
-
 export async function obtenerDatosEquipoProblemas(idUsuario: number): Promise<DatosEquipoProblemas> {
+  // Nombre y color de cada estado: catálogo problema_estado
+  const estados = new Map(
+    (await llamarFuncion<{ id_estado: number; nombre: string; color: string }>("fn_problema_estado_listar")).map((e) => [e.id_estado, e])
+  );
+  const mapearEstadoProblema = (idEstado: number) => estados.get(idEstado) ?? { nombre: "Desconocido", color: "#64748b" };
+
   // 1. Obtener departamento del usuario
   const usuarioInfo = await llamarFuncionFila<{
     id_departamento: number | null;

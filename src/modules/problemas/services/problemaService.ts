@@ -117,7 +117,7 @@ export async function crearProblema(body: DatosProblema, sesion: SesionProblema)
       Number(id_urgencia) || 2,
       Number(id_prioridad) || 2,
       estadoFinal,
-      metodo_analisis || "5_WHYS",
+      metodo_analisis || "metodo_5_porques",
       id_ci_afectado || null,
       sesion.idUsuario,
       idDepartamentoFinal,
