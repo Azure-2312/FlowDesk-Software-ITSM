@@ -1,5 +1,6 @@
 import { exigirVistaPagina } from "@/shared/lib/vistas";
 import PestanasVista from "@/shared/components/ui/PestanasVista";
+import { PestanaCamposPersonalizadosMesa } from "@/modules/tickets/config/formulario/components/PestanaCamposPersonalizadosMesa";
 import VistaFormularioCambio from "@/modules/cambios/config/formulario/VistaFormularioCambio";
 import VistaTiposRequisitos from "@/modules/cambios/config/tipos-requisitos/VistaTiposRequisitos";
 
@@ -24,6 +25,11 @@ export default async function PaginaCambiosConfiguracion({ searchParams }: PageP
           />
       )}
       {vistaActiva === "campos" && <VistaFormularioCambio pestanaFija="campos" />}
+      {vistaActiva === "personalizados" && (
+        <div className="vista-contenedor">
+          <PestanaCamposPersonalizadosMesa tipo="cambio" />
+        </div>
+      )}
       {vistaActiva === "listas" && <VistaFormularioCambio pestanaFija="catalogos" />}
       {vistaActiva === "riesgo" && <VistaFormularioCambio pestanaFija="cuestionario_riesgo" />}
       {vistaActiva === "autoridad" && <VistaTiposRequisitos pestanaFija="matriz_autoridad" />}

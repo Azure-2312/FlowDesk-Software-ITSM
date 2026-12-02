@@ -1,3 +1,3 @@
 export const dynamic = "force-dynamic";
 
-export { GET } from "@/modules/problemas/api/config/camposPersonalizadosController";
+export { GET, POST, PUT, DELETE } from "@/modules/problemas/api/config/camposPersonalizadosController";

@@ -17,8 +17,68 @@ export interface CampoPersonalizadoMesa {
   fecha_creacion?: string;
 }
 
+export type EntidadCamposPersonalizados = "incidente" | "solicitud" | "cambio" | "problema";
+
+// Por entidad: la ruta de la API, el nombre en plural y las secciones de su formulario.
+const CONFIG_ENTIDAD: Record<EntidadCamposPersonalizados, {
+  api: string;
+  plural: string;
+  secciones: { id: string; label: string }[];
+  seccionPorDefecto: string;
+}> = {
+  incidente: {
+    api: "/api/tickets/configuracion/campos-personalizados",
+    plural: "Incidentes",
+    seccionPorDefecto: "sec_detalle",
+    secciones: [
+      { id: "sec_identificacion", label: "Sección A — Identificación" },
+      { id: "sec_detalle", label: "Sección B — Detalle del Incidente" },
+      { id: "sec_severidad", label: "Sección C — Severidad ITIL" },
+      { id: "sec_adjuntos", label: "Sección D — Elementos CMDB y Evidencias" },
+    ],
+  },
+  solicitud: {
+    api: "/api/tickets/configuracion/campos-personalizados",
+    plural: "Solicitudes",
+    seccionPorDefecto: "sec_justificacion",
+    secciones: [
+      { id: "sec_identificacion", label: "Sección A — Identificación del Requerimiento" },
+      { id: "sec_justificacion", label: "Sección B — Justificación y Destino" },
+      { id: "sec_adjuntos", label: "Sección C — Elemento CMDB y Evidencias" },
+    ],
+  },
+  cambio: {
+    api: "/api/cambios/configuracion/campos-personalizados",
+    plural: "Cambios",
+    seccionPorDefecto: "sec_b",
+    secciones: [
+      { id: "sec_a", label: "Sección A — Identificación del Cambio" },
+      { id: "sec_b", label: "Sección B — Justificación y Descripción Técnica" },
+      { id: "sec_c", label: "Sección C — Alcance y Elementos CI (CMDB)" },
+      { id: "sec_d", label: "Sección D — Evaluación de Prioridad y Riesgo" },
+      { id: "sec_e", label: "Sección E — Programación y Ventana de Mantenimiento" },
+      { id: "sec_f", label: "Sección F — Planes Técnicos y Gobernanza CAB" },
+      { id: "sec_g", label: "Sección G — Justificación de Emergencia (ECAB)" },
+      { id: "sec_h", label: "Sección H — Evidencias y Documentación Técnica" },
+    ],
+  },
+  problema: {
+    api: "/api/problemas/configuracion/campos-personalizados",
+    plural: "Problemas",
+    seccionPorDefecto: "sec_alcance",
+    secciones: [
+      { id: "sec_identificacion", label: "Sección A — Identificación" },
+      { id: "sec_alcance", label: "Sección B — Alcance del Problema" },
+      { id: "sec_clasificacion", label: "Sección C — Clasificación y Priorización" },
+      { id: "sec_asignacion", label: "Sección D — Asignación Resolutora" },
+      { id: "sec_mitigacion", label: "Sección E — Mitigación y Workaround" },
+      { id: "sec_adjuntos", label: "Sección F — Evidencias y Adjuntos" },
+    ],
+  },
+};
+
 interface PestanaCamposPersonalizadosMesaProps {
-  tipo: "incidente" | "solicitud";
+  tipo: EntidadCamposPersonalizados;
   onCampoCreado?: () => void;
 }
 
@@ -39,28 +99,14 @@ export const PestanaCamposPersonalizadosMesa: React.FC<PestanaCamposPersonalizad
   const [nuevoCodigo, setNuevoCodigo] = useState<string>("");
   const [nuevaAyuda, setNuevaAyuda] = useState<string>("");
   const [nuevasOpciones, setNuevasOpciones] = useState<string>("");
-  const [nuevaSeccion, setNuevaSeccion] = useState<string>(
-    tipo === "incidente" ? "sec_detalle" : "sec_justificacion"
-  );
+  const { api, plural, secciones: seccionesDisponibles, seccionPorDefecto } = CONFIG_ENTIDAD[tipo];
+  const [nuevaSeccion, setNuevaSeccion] = useState<string>(seccionPorDefecto);
   const [nuevoObligatorio, setNuevoObligatorio] = useState<string>("no");
-
-  const seccionesDisponibles = tipo === "incidente"
-    ? [
-        { id: "sec_identificacion", label: "Sección A — Identificación" },
-        { id: "sec_detalle", label: "Sección B — Detalle del Incidente" },
-        { id: "sec_severidad", label: "Sección C — Severidad ITIL" },
-        { id: "sec_adjuntos", label: "Sección D — Elementos CMDB y Evidencias" },
-      ]
-    : [
-        { id: "sec_identificacion", label: "Sección A — Identificación del Requerimiento" },
-        { id: "sec_justificacion", label: "Sección B — Justificación y Destino" },
-        { id: "sec_adjuntos", label: "Sección C — Elemento CMDB y Evidencias" },
-      ];
 
   const cargarCampos = async () => {
     setCargando(true);
     try {
-      const res = await fetch(`/api/tickets/configuracion/campos-personalizados?entidad=${tipo}`);
+      const res = await fetch(`${api}?entidad=${tipo}`);
       const data = await res.json();
       if (data.ok && data.campos) {
         setCampos(data.campos);
@@ -108,7 +154,7 @@ export const PestanaCamposPersonalizadosMesa: React.FC<PestanaCamposPersonalizad
       : [];
 
     try {
-      const res = await fetch(`/api/tickets/configuracion/campos-personalizados`, {
+      const res = await fetch(api, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -152,7 +198,7 @@ export const PestanaCamposPersonalizadosMesa: React.FC<PestanaCamposPersonalizad
 
   const handleToggleActivo = async (idCampo: number, activoActual: boolean, etiqueta: string) => {
     try {
-      const res = await fetch("/api/tickets/configuracion/campos-personalizados", {
+      const res = await fetch(api, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -180,7 +226,7 @@ export const PestanaCamposPersonalizadosMesa: React.FC<PestanaCamposPersonalizad
     }
 
     try {
-      const res = await fetch(`/api/tickets/configuracion/campos-personalizados?id=${idCampo}`, {
+      const res = await fetch(`${api}?id=${idCampo}`, {
         method: "DELETE",
       });
       const data = await res.json();
@@ -224,7 +270,7 @@ export const PestanaCamposPersonalizadosMesa: React.FC<PestanaCamposPersonalizad
       >
         <div>
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: "0 0 4px 0", color: "#0f172a" }}>
-            Biblioteca de Campos Personalizados ({tipo === "incidente" ? "Incidentes" : "Solicitudes"})
+            Biblioteca de Campos Personalizados ({plural})
           </h2>
           <p style={{ margin: 0, fontSize: 12.5, color: "#64748b" }}>
             Defina atributos institucionales propios para complementar los campos normativos ITIL. Los campos creados aquí se integran automáticamente en la pestaña de Campos para ordenarlos a gusto.
@@ -271,7 +317,7 @@ export const PestanaCamposPersonalizadosMesa: React.FC<PestanaCamposPersonalizad
               <tr>
                 <td colSpan={7} className="celda-vacia">
                   <div style={{ fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 4 }}>
-                    No hay campos personalizados registrados para {tipo === "incidente" ? "incidentes" : "solicitudes"}.
+                    No hay campos personalizados registrados para {plural.toLowerCase()}.
                   </div>
                   <div style={{ fontSize: 12, color: "#94a3b8" }}>
                     Haga clic en "Nuevo Campo Personalizado" para añadir campos específicos a su organización.
@@ -387,7 +433,7 @@ export const PestanaCamposPersonalizadosMesa: React.FC<PestanaCamposPersonalizad
             >
               <div>
                 <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "#0f172a" }}>
-                  Crear Campo Personalizado para {tipo === "incidente" ? "Incidentes" : "Solicitudes"}
+                  Crear Campo Personalizado para {plural}
                 </h3>
                 <p style={{ margin: "2px 0 0 0", fontSize: 12, color: "#64748b" }}>
                   Defina las propiedades y la sección del formulario donde se incorporará.

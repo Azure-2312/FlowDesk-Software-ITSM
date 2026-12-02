@@ -103,11 +103,11 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     ],
   },
 
-  // 6. #21240 Configuración de incidentes
+  // 6. #21240 Configuración del formulario (incidentes)
   "/plataforma/incidentes/configuracion": {
     idOpcion: 21240,
     urlBase: "/plataforma/incidentes/configuracion",
-    nombre: "Configuración de incidentes",
+    nombre: "Configuración del formulario",
     vistaPorDefecto: "campos",
     vistas: [
       { codigo: "campos", etiqueta: "Campos del formulario" },
@@ -115,11 +115,11 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     ],
   },
 
-  // 7. #21250 Configuración de solicitudes
+  // 7. #21250 Configuración del formulario (solicitudes)
   "/plataforma/solicitudes/configuracion": {
     idOpcion: 21250,
     urlBase: "/plataforma/solicitudes/configuracion",
-    nombre: "Configuración de solicitudes",
+    nombre: "Configuración del formulario",
     vistaPorDefecto: "campos",
     vistas: [
       { codigo: "campos", etiqueta: "Campos del formulario" },
@@ -211,14 +211,15 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     ],
   },
 
-  // 13. #21191 Configuración de cambios
+  // 13. #21191 Configuración del formulario (cambios)
   "/plataforma/cambios/configuracion": {
     idOpcion: 21191,
     urlBase: "/plataforma/cambios/configuracion",
-    nombre: "Configuración de cambios",
+    nombre: "Configuración del formulario",
     vistaPorDefecto: "campos",
     vistas: [
       { codigo: "campos", etiqueta: "Campos del formulario" },
+      { codigo: "personalizados", etiqueta: "Campos personalizados" },
       { codigo: "listas", etiqueta: "Listas y catálogos" },
       { codigo: "riesgo", etiqueta: "Cuestionario de riesgo" },
       { codigo: "autoridad", etiqueta: "Matriz de autoridad" },
@@ -238,14 +239,15 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     ],
   },
 
-  // 17. #21199 Configuración de problemas
+  // 17. #21199 Configuración del formulario (problemas)
   "/plataforma/problemas/configuracion": {
     idOpcion: 21199,
     urlBase: "/plataforma/problemas/configuracion",
-    nombre: "Configuración de problemas",
+    nombre: "Configuración del formulario",
     vistaPorDefecto: "campos",
     vistas: [
       { codigo: "campos", etiqueta: "Campos del formulario" },
+      { codigo: "personalizados", etiqueta: "Campos personalizados" },
       { codigo: "listas", etiqueta: "Listas auxiliares" },
     ],
   },

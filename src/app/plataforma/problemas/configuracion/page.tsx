@@ -1,5 +1,6 @@
 import { exigirVistaPagina } from "@/shared/lib/vistas";
 import PestanasVista from "@/shared/components/ui/PestanasVista";
+import { PestanaCamposPersonalizadosMesa } from "@/modules/tickets/config/formulario/components/PestanaCamposPersonalizadosMesa";
 import VistaFormularioProblemas from "@/modules/problemas/config/formulario/VistaFormularioProblemas";
 
 interface PageProps {
@@ -23,6 +24,11 @@ export default async function PaginaProblemasConfiguracion({ searchParams }: Pag
           />
       )}
       {vistaActiva === "campos" && <VistaFormularioProblemas pestanaFija="campos" />}
+      {vistaActiva === "personalizados" && (
+        <div className="vista-contenedor">
+          <PestanaCamposPersonalizadosMesa tipo="problema" />
+        </div>
+      )}
       {vistaActiva === "listas" && <VistaFormularioProblemas pestanaFija="listas_catalogos" />}
     </div>
   );

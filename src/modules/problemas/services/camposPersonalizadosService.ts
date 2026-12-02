@@ -1,11 +1,24 @@
 import { llamarFuncion, llamarFuncionFila, llamarProcedimiento, llamarProcedimientoFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
+// Límite de campos por entidad: cambios tiene su propio parámetro; el resto usa el de problemas.
+async function limiteCampos(entidad: string): Promise<number> {
+  const funcion = entidad === "cambio" ? "fn_configuracion_limite_campos" : "fn_configuracion_limite_campos_problema";
+  const limiteRow = await llamarFuncionFila<{ valor: string }>(funcion);
+  return limiteRow ? parseInt(limiteRow.valor, 10) : 30;
+}
+
+// Si se indica la entidad, el campo debe pertenecer a ella (cada módulo solo toca los suyos).
+async function exigirCampoDeEntidad(idCampo: number | string, entidad?: string) {
+  if (!entidad) return;
+  const campo = await llamarFuncionFila<{ entidad: string }>("fn_campo_personalizado_obtener_campo_personalizado", [idCampo]);
+  if (!campo) throw new ErrorDominio("Campo no encontrado", 404);
+  if (campo.entidad !== entidad) throw new ErrorDominio("El campo no pertenece a este formulario", 403);
+}
+
 export async function listarCamposPersonalizados(entidad: string) {
   const campos = await llamarFuncion<any>("fn_campo_personalizado_listar_campos_personalizados", [entidad]);
-
-  const limiteRow = await llamarFuncionFila<{ valor: string }>("fn_configuracion_limite_campos_problema");
-  const limite = limiteRow ? parseInt(limiteRow.valor, 10) : 30;
+  const limite = await limiteCampos(entidad);
 
   return {
     ok: true,
@@ -48,8 +61,7 @@ export async function crearCampoPersonalizado(body: any, idUsuario: number) {
   }
 
   const totalRow = await llamarFuncionFila<{ total: number }>("fn_campo_personalizado_contar", [entidad]);
-  const limiteRow = await llamarFuncionFila<{ valor: string }>("fn_configuracion_limite_campos_problema");
-  const limite = limiteRow ? parseInt(limiteRow.valor, 10) : 30;
+  const limite = await limiteCampos(entidad);
 
   if ((totalRow?.total || 0) >= limite) {
     throw new ErrorDominio(
@@ -81,11 +93,12 @@ export async function crearCampoPersonalizado(body: any, idUsuario: number) {
   return { ok: true, campo: campoCreado };
 }
 
-export async function actualizarCampoPersonalizado(body: any) {
+export async function actualizarCampoPersonalizado(body: any, entidad?: string) {
   // Actualización por lote
   if (Array.isArray(body.campos)) {
     for (const c of body.campos) {
       if (!c.id_campo) continue;
+      await exigirCampoDeEntidad(c.id_campo, entidad);
       await llamarProcedimiento("sp_campo_personalizado_editar_en_uso", [
           c.activo !== undefined ? c.activo : null,
           c.obligatorio || null,
@@ -120,6 +133,9 @@ export async function actualizarCampoPersonalizado(body: any) {
   if (!campoActual) {
     throw new ErrorDominio("Campo no encontrado", 404);
   }
+  if (entidad && campoActual.entidad !== entidad) {
+    throw new ErrorDominio("El campo no pertenece a este formulario", 403);
+  }
 
   const actualizado = await llamarProcedimientoFila<any>("sp_campo_personalizado_editar", [
       etiqueta ? etiqueta.trim() : null,
@@ -138,14 +154,15 @@ export async function actualizarCampoPersonalizado(body: any) {
   return { ok: true, campo: actualizado };
 }
 
-export async function eliminarCampoPersonalizado(id: string) {
+export async function eliminarCampoPersonalizado(id: string, entidad?: string) {
+  await exigirCampoDeEntidad(id, entidad);
   const campo = await llamarFuncionFila<any>("fn_campo_personalizado_obtener_campo_personalizado_eliminar", [id]);
 
   if (!campo) throw new ErrorDominio("Campo no encontrado", 404);
 
   if (campo.veces_usado > 0) {
     throw new ErrorDominio(
-      `No es posible eliminar el campo '${campo.etiqueta}' (${campo.codigo}) porque está siendo utilizado en ${campo.veces_usado} tickets. Solo puede desactivarlo.`
+      `No es posible eliminar el campo '${campo.etiqueta}' (${campo.codigo}) porque está siendo utilizado en ${campo.veces_usado} registros. Solo puede desactivarlo.`
     );
   }
 
