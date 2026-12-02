@@ -23,7 +23,6 @@ interface ReglaAutoridad {
     criticidad_maxima?: string;
     requiere_interrupcion?: boolean;
     fuera_de_ventana?: boolean;
-    dentro_congelamiento?: boolean;
   };
   sin_aprobacion: boolean;
   accion_especial?: string;
@@ -45,7 +44,6 @@ const ETAPAS_CATALOGO = [
   { id: "ecab", nombre: "Comité de Emergencia (ECAB)" },
   { id: "direccion", nombre: "Dirección Institucional" },
   { id: "excepcion_ventana", nombre: "Aprobación Excepción de Ventana" },
-  { id: "excepcion_congelamiento", nombre: "Aprobación Excepción de Congelamiento" },
   { id: "cab_retroactivo", nombre: "Revisión Retroactiva por CAB" }
 ];
 

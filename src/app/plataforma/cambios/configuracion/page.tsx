@@ -2,7 +2,6 @@ import { exigirVistaPagina } from "@/shared/lib/vistas";
 import PestanasVista from "@/shared/components/ui/PestanasVista";
 import VistaFormularioCambio from "@/modules/cambios/config/formulario/VistaFormularioCambio";
 import VistaTiposRequisitos from "@/modules/cambios/config/tipos-requisitos/VistaTiposRequisitos";
-import VistaNotificacionesCalendario from "@/modules/cambios/config/notificaciones-calendario/VistaNotificacionesCalendario";
 
 interface PageProps {
   searchParams?: Promise<{ vista?: string }> | { vista?: string };
@@ -28,7 +27,6 @@ export default async function PaginaCambiosConfiguracion({ searchParams }: PageP
       {vistaActiva === "listas" && <VistaFormularioCambio pestanaFija="catalogos" />}
       {vistaActiva === "riesgo" && <VistaFormularioCambio pestanaFija="cuestionario_riesgo" />}
       {vistaActiva === "autoridad" && <VistaTiposRequisitos pestanaFija="matriz_autoridad" />}
-      {vistaActiva === "calendario" && <VistaNotificacionesCalendario />}
     </div>
   );
 }

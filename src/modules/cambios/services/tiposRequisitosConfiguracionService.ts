@@ -19,8 +19,6 @@ export const VALORES_FABRICA_1332: Record<string, any> = {
         corte_agenda_cab_horas: 0,
         caducidad_autorizacion_dias: 30,
         politica_ventana: "dentro",
-        politica_congelamiento: "bloquear",
-        politica_feriados: "bloquear",
         pir_politica: "solo_si_falla_o_muestreo",
         pir_muestreo_pct: 10,
         registro_retroactivo: false,
@@ -44,8 +42,6 @@ export const VALORES_FABRICA_1332: Record<string, any> = {
         corte_agenda_cab_horas: 24,
         caducidad_autorizacion_dias: 7,
         politica_ventana: "fuera_con_aprobacion",
-        politica_congelamiento: "excepcion",
-        politica_feriados: "advertir",
         pir_politica: "siempre",
         pir_muestreo_pct: 100,
         registro_retroactivo: false,
@@ -69,8 +65,6 @@ export const VALORES_FABRICA_1332: Record<string, any> = {
         corte_agenda_cab_horas: 0,
         caducidad_autorizacion_dias: 1,
         politica_ventana: "libre",
-        politica_congelamiento: "excepcion_ecab",
-        politica_feriados: "ignorar",
         pir_politica: "siempre",
         pir_muestreo_pct: 100,
         registro_retroactivo: true,
@@ -298,20 +292,6 @@ export const VALORES_FABRICA_1332: Record<string, any> = {
         accion: "agregar_etapa_aprobacion",
         etapa_a_agregar: "excepcion_ventana",
         mensaje: "Intervención fuera de ventana en activo productivo crítico: se incorpora obligatoriamente la etapa de Aprobación de Excepción de Ventana.",
-        veces_aplicada: 0
-      },
-      {
-        id: "regla_clasif_5",
-        orden: 5,
-        nombre: "Cualquier tipo dentro de período de congelamiento",
-        activa: true,
-        cuando: "al_enviar",
-        condiciones: {
-          dentro_congelamiento: true
-        },
-        accion: "agregar_etapa_aprobacion",
-        etapa_a_agregar: "excepcion_congelamiento",
-        mensaje: "La ventana coincide con un período de congelamiento institucional activo. Se requiere autorización de Excepción de Congelamiento.",
         veces_aplicada: 0
       },
       {

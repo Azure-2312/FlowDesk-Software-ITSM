@@ -96,15 +96,9 @@ export default function PaginaProblemasAsignados() {
           <div style={{ fontSize: 16, fontWeight: 600, color: "#1e293b", marginBottom: 6 }}>
             No tienes problemas asignados actualmente
           </div>
-          <p style={{ fontSize: 13.5, color: "#64748b", margin: "0 0 16px" }}>
-            Revisa los problemas de tu grupo o analiza candidatos por incidentes recurrentes.
+          <p style={{ fontSize: 13.5, color: "#64748b", margin: 0 }}>
+            Revisa los problemas de tu grupo.
           </p>
-          <Link
-            href="/plataforma/problemas/candidatos"
-            className="boton-primario"
-          >
-            Explorar candidatos a problema
-          </Link>
         </div>
       )}
 

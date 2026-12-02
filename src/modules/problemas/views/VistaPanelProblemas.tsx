@@ -31,12 +31,10 @@ interface Panel {
     por_vencer: number;
     kedb_marcados: number;
     mayores_activos: number;
-    candidatos: number;
   };
   kedb: Kedb[];
   proximos: Problema[];
   sin_asignar: Problema[];
-  candidatos: { dimension: string; valor: string; total: number }[];
 }
 
 function Kpi({ titulo, valor, color, subtitulo }: { titulo: string; valor: number; color?: string; subtitulo?: string }) {
@@ -110,7 +108,7 @@ export default function VistaPanelProblemas() {
             Gestión de Problemas & Catálogo KEDB (ITIL v4)
           </span>
           <h1 className="titulo-pagina">Panel de gestión de problemas</h1>
-          <p className="descripcion-pagina">Problemas abiertos, sin asignar, por vencer, mayores activos, errores conocidos y candidatos detectados.</p>
+          <p className="descripcion-pagina">Problemas abiertos, sin asignar, por vencer, mayores activos y errores conocidos.</p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <Link
@@ -137,7 +135,6 @@ export default function VistaPanelProblemas() {
         <Kpi titulo="Por vencer (24 h)" valor={data.kpis.por_vencer} color={data.kpis.por_vencer > 0 ? "#b45309" : undefined} subtitulo="Próximos a límite" />
         <Kpi titulo="Problemas mayores" valor={data.kpis.mayores_activos} color={data.kpis.mayores_activos > 0 ? "#b91c1c" : undefined} subtitulo="Comité RCA convocado" />
         <Kpi titulo="Errores conocidos" valor={data.kpis.kedb_marcados} subtitulo="Artículos en KEDB" />
-        <Kpi titulo="Candidatos" valor={data.kpis.candidatos} subtitulo="Incidentes recurrentes" />
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))", gap: 16 }}>
@@ -145,7 +142,6 @@ export default function VistaPanelProblemas() {
           <h2>Accesos rápidos</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <Link href="/plataforma/problemas/mios" className="boton-secundario" >Mis problemas</Link>
-            <Link href="/plataforma/problemas/candidatos" className="boton-secundario" >Candidatos a problema</Link>
             <Link href="/plataforma/problemas/crear" className="boton-secundario" >Registrar problema</Link>
             <Link href="/plataforma/problemas/kedb" className="boton-secundario" >Errores conocidos (KEDB)</Link>
           </div>

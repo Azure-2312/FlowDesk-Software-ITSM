@@ -73,8 +73,6 @@ export default function VistaProgramacion() {
       else {
         const mensajes: string[] = [];
         if (json.conflictos?.solapamiento?.length) mensajes.push(`Solapamiento con ${json.conflictos.solapamiento.length} RFC`);
-        if (json.conflictos?.congelamiento?.length) mensajes.push(`Coincide con período de congelamiento: ${json.conflictos.congelamiento.map((x: any) => x.nombre).join(", ")}`);
-        if (json.conflictos?.feriado?.length) mensajes.push(`Coincide con feriado: ${json.conflictos.feriado.map((x: any) => x.nombre).join(", ")}`);
         setAvisos((prev) => ({ ...prev, [idCambio]: mensajes }));
         setOk(json.mensaje ?? "RFC programada.");
         await cargar();

@@ -89,6 +89,7 @@ export default function VistaProblemaDetalle() {
     campos_adicionales: {
       estado: problema.estado_nombre,
       metodo_analisis: nombreMetodo(problema.metodo_analisis),
+      categoria_causa_raiz: problema.causa_categoria_nombre,
       causa_raiz: problema.causa_raiz,
       solucion_temporal: problema.solucion_temporal,
       solucion_definitiva: problema.solucion_definitiva,
@@ -188,6 +189,7 @@ export default function VistaProblemaDetalle() {
         cierreAutorizado={Boolean((problema as { cierre_autorizado?: boolean }).cierre_autorizado)}
         ultimaDevolucion={(problema as { ultima_devolucion?: string | null }).ultima_devolucion ?? null}
         causaRaiz={problema.causa_raiz ?? null}
+        idCausaCategoria={problema.id_causa_categoria ?? null}
         solucion_temporal={problema.solucion_temporal ?? null}
         solucionDefinitiva={problema.solucion_definitiva ?? null}
         onActualizado={() => void cargar()}

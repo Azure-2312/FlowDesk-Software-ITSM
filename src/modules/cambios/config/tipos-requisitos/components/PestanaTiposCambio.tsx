@@ -16,8 +16,6 @@ interface TipoCambioData {
   corte_agenda_cab_horas: number;
   caducidad_autorizacion_dias: number;
   politica_ventana: string;
-  politica_congelamiento: string;
-  politica_feriados: string;
   pir_politica: string;
   pir_muestreo_pct: number;
   registro_retroactivo: boolean;
@@ -91,8 +89,6 @@ export const PestanaTiposCambio: React.FC<PestanaTiposCambioProps> = ({
     corte_agenda_cab_horas: 0,
     caducidad_autorizacion_dias: 7,
     politica_ventana: "dentro",
-    politica_congelamiento: "bloquear",
-    politica_feriados: "advertir",
     pir_politica: "siempre",
     pir_muestreo_pct: 100,
     registro_retroactivo: false,
@@ -173,8 +169,6 @@ export const PestanaTiposCambio: React.FC<PestanaTiposCambioProps> = ({
         corte_agenda_cab_horas: 0,
         caducidad_autorizacion_dias: 30,
         politica_ventana: "dentro",
-        politica_congelamiento: "bloquear",
-        politica_feriados: "bloquear",
         pir_politica: "solo_si_falla_o_muestreo",
         pir_muestreo_pct: 10,
         registro_retroactivo: false,
@@ -188,8 +182,6 @@ export const PestanaTiposCambio: React.FC<PestanaTiposCambioProps> = ({
         corte_agenda_cab_horas: 24,
         caducidad_autorizacion_dias: 7,
         politica_ventana: "fuera_con_aprobacion",
-        politica_congelamiento: "excepcion",
-        politica_feriados: "advertir",
         pir_politica: "siempre",
         pir_muestreo_pct: 100,
         registro_retroactivo: false,
@@ -203,8 +195,6 @@ export const PestanaTiposCambio: React.FC<PestanaTiposCambioProps> = ({
         corte_agenda_cab_horas: 0,
         caducidad_autorizacion_dias: 1,
         politica_ventana: "libre",
-        politica_congelamiento: "excepcion_ecab",
-        politica_feriados: "ignorar",
         pir_politica: "siempre",
         pir_muestreo_pct: 100,
         registro_retroactivo: true,
@@ -748,36 +738,6 @@ export const PestanaTiposCambio: React.FC<PestanaTiposCambioProps> = ({
                 </select>
               </div>
 
-              <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#334155", marginBottom: 4 }}>
-                  Períodos de congelamiento institucional:
-                </label>
-                <select
-                  value={tipoActual.politica_congelamiento}
-                  onChange={(e) => actualizarTipoActual({ politica_congelamiento: e.target.value })}
-                  style={{ width: "100%", padding: "7px 10px", fontSize: 12.5, border: "1px solid #cbd5e1", borderRadius: 6 }}
-                >
-                  <option value="bloquear">Bloquear totalmente ejecución</option>
-                  <option value="excepcion">Permitir con excepción aprobada</option>
-                  <option value="excepcion_ecab">Permitir solo con excepción de ECAB</option>
-                  <option value="ignorar">Ignorar período de congelamiento</option>
-                </select>
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#334155", marginBottom: 4 }}>
-                  Intervención en feriados o no laborables:
-                </label>
-                <select
-                  value={tipoActual.politica_feriados}
-                  onChange={(e) => actualizarTipoActual({ politica_feriados: e.target.value })}
-                  style={{ width: "100%", padding: "7px 10px", fontSize: 12.5, border: "1px solid #cbd5e1", borderRadius: 6 }}
-                >
-                  <option value="bloquear">Bloquear programación</option>
-                  <option value="advertir">Advertir al solicitante</option>
-                  <option value="ignorar">Permitir sin advertencia</option>
-                </select>
-              </div>
             </div>
           )}
         </div>

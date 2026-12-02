@@ -157,13 +157,20 @@ export async function obtenerProblema(idProblema: number, sesion: SesionProblema
   }
 
   const kedb = await llamarFuncion("fn_error_conocido_listar_problema", [idProblema]);
+  const causa = await llamarFuncionFila<{ id_causa_categoria: number | null; nombre: string | null }>("fn_problema_causa_categoria", [idProblema]);
 
-  return { ...row, errores_conocidos: kedb };
+  return {
+    ...row,
+    id_causa_categoria: causa?.id_causa_categoria ?? null,
+    causa_categoria_nombre: causa?.nombre ?? null,
+    errores_conocidos: kedb,
+  };
 }
 
 export interface ActualizacionProblema {
   id_estado?: unknown;
   causa_raiz?: unknown;
+  id_causa_categoria?: unknown;
   metodo_analisis?: unknown;
   solucion_temporal?: unknown;
   es_error_conocido?: unknown;
@@ -191,6 +198,7 @@ export async function actualizarProblema(
   const {
     id_estado,
     causa_raiz,
+    id_causa_categoria,
     metodo_analisis,
     solucion_temporal,
     es_error_conocido,
@@ -224,6 +232,10 @@ export async function actualizarProblema(
         throw new ErrorDominio("Para marcarlo como resuelto registra la solución definitiva (mínimo 10 caracteres).");
       }
     }
+    // Causa raíz identificada exige elegir su categoría (catálogo problema_causa_raiz_categoria)
+    if (estadoNum === 3 && !(Number(id_causa_categoria) > 0)) {
+      throw new ErrorDominio("Elige la categoría de la causa raíz.");
+    }
     // Error conocido exige el paso temporal documentado
     if (estadoNum === 4) {
       const wa = String(body.solucion_temporal ?? actual?.solucion_temporal ?? "").trim();
@@ -252,6 +264,9 @@ export async function actualizarProblema(
       dado(es_error_conocido), es_error_conocido, dado(solucion_definitiva), solucion_definitiva, dado(id_ci_afectado), id_ci_afectado,
       sesion.idUsuario, idProblema,
     ]);
+  if (id_causa_categoria !== undefined) {
+    await llamarProcedimiento("sp_problema_causa_categoria_asignar", [idProblema, Number(id_causa_categoria) > 0 ? Number(id_causa_categoria) : null, sesion.idUsuario]);
+  }
 
   // Publicación opcional en la Base de Datos de Errores Conocidos (KEDB)
   if (publicar_en_kedb && solucion_temporal) {

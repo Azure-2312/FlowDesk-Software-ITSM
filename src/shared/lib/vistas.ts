@@ -222,7 +222,6 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
       { codigo: "listas", etiqueta: "Listas y catálogos" },
       { codigo: "riesgo", etiqueta: "Cuestionario de riesgo" },
       { codigo: "autoridad", etiqueta: "Matriz de autoridad" },
-      { codigo: "calendario", etiqueta: "Ventanas y congelamientos" },
     ],
   },
 
@@ -248,7 +247,6 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     vistas: [
       { codigo: "campos", etiqueta: "Campos del formulario" },
       { codigo: "listas", etiqueta: "Listas auxiliares" },
-      { codigo: "umbral", etiqueta: "Umbral de recurrencia" },
     ],
   },
 

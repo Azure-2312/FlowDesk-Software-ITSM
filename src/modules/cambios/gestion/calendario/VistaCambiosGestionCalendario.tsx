@@ -51,9 +51,9 @@ export default function PaginaCalendarioCambios() {
     <div className="vista-contenedor">
       <div className="cabecera-pagina" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
         <div>
-          <h1 className="titulo-pagina">Calendario de Ventanas de Mantenimiento y Cambios (ITIL v4)</h1>
+          <h1 className="titulo-pagina">Calendario de cambios</h1>
           <p className="descripcion-pagina">
-            Programación de ventanas de intervención autorizadas, verificación de colisiones y congelamientos oficiales (Change Freeze).
+            Ventanas de ejecución de los cambios programados y cruces entre ellos.
           </p>
         </div>
         {puedeRfc && (<>
@@ -76,7 +76,7 @@ export default function PaginaCalendarioCambios() {
           lineHeight: 1.6,
         }}
       >
-        <strong>Gestión de Conflictos y Ventanas de Silencio:</strong> El sistema analiza en tiempo real las ventanas de inicio y fin para alertar sobre solapamientos en un mismo elemento de configuración (CI) o colisiones durante periodos de cierre de operaciones.
+        <strong>Cruces entre cambios:</strong> se marcan los cambios cuyas ventanas se solapan en un mismo elemento de configuración (CI) o que son de alto impacto. Feriados y periodos sin cambios los tiene en cuenta quien programa.
       </div>
 
       {cargando ? (

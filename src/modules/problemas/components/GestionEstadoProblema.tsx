@@ -8,7 +8,7 @@
 //     autorizar el riesgo residual (Problemas → Cierre de problemas mayores).
 // ============================================================================
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ACCIONES, CAPACIDADES } from "@/shared/lib/capacidades";
 import { useCapacidad, usePuede } from "@/shared/components/layout/PermisosProvider";
 
@@ -19,6 +19,7 @@ interface Props {
   cierreAutorizado: boolean;
   ultimaDevolucion: string | null;
   causaRaiz: string | null;
+  idCausaCategoria: number | null;
   solucion_temporal: string | null;
   solucionDefinitiva: string | null;
   onActualizado: () => void;
@@ -37,6 +38,14 @@ const PASOS: Record<number, Paso[]> = {
   5: [{ destino: 2, etiqueta: "Reabrir investigación" }],
 };
 
+interface CategoriaCausa {
+  id_causa_categoria: number;
+  nombre: string;
+  activo: boolean;
+  sugiere_rfc: boolean;
+  descripcion_ejemplo: string | null;
+}
+
 const campoEstilo = { display: "block", width: "100%", marginTop: 4, padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 8 } as const;
 
 export default function GestionEstadoProblema(props: Props) {
@@ -47,6 +56,18 @@ export default function GestionEstadoProblema(props: Props) {
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  // Categoría de la causa raíz (Problemas → Configuración → Listas): se elige al registrarla
+  const [categorias, setCategorias] = useState<CategoriaCausa[]>([]);
+  const [idCategoria, setIdCategoria] = useState<number | null>(props.idCausaCategoria);
+  const pideCategoria = paso?.campo === "causa_raiz";
+
+  useEffect(() => {
+    if (!pideCategoria || categorias.length > 0) return;
+    fetch("/api/problemas/configuracion/catalogos?catalogo=causas_raiz")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setCategorias((d?.causas_raiz || []).filter((c: CategoriaCausa) => c.activo !== false)))
+      .catch(() => {});
+  }, [pideCategoria, categorias.length]);
 
   if (!puedeAvanzar && !puedeCerrar) return null;
 
@@ -68,6 +89,7 @@ export default function GestionEstadoProblema(props: Props) {
     setOk(null);
     const cuerpo: Record<string, unknown> = { id_estado: destino };
     if (campo) cuerpo[campo] = texto.trim();
+    if (campo === "causa_raiz") cuerpo.id_causa_categoria = idCategoria;
     if (campo === "solucion_temporal") {
       cuerpo.es_error_conocido = true;
       cuerpo.publicar_en_kedb = true;
@@ -140,12 +162,30 @@ export default function GestionEstadoProblema(props: Props) {
 
       {paso?.campo && (
         <div style={{ marginTop: 12 }}>
+          {pideCategoria && (
+            <label style={{ display: "block", fontSize: 12, color: "#374151", marginBottom: 8 }}>
+              Categoría de la causa raíz
+              <select value={idCategoria ?? ""} onChange={(e) => setIdCategoria(e.target.value ? Number(e.target.value) : null)} style={campoEstilo}>
+                <option value="">Selecciona una categoría...</option>
+                {categorias.map((c) => <option key={c.id_causa_categoria} value={c.id_causa_categoria}>{c.nombre}</option>)}
+              </select>
+              {(() => {
+                const elegida = categorias.find((c) => c.id_causa_categoria === idCategoria);
+                if (!elegida) return null;
+                return (
+                  <span style={{ display: "block", marginTop: 4, color: "#6b7280" }}>
+                    {elegida.descripcion_ejemplo}{elegida.sugiere_rfc ? " Esta categoría suele corregirse con un cambio (RFC)." : ""}
+                  </span>
+                );
+              })()}
+            </label>
+          )}
           <label style={{ fontSize: 12, color: "#374151" }}>
             {paso.ayuda}
             <textarea rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} style={campoEstilo} />
           </label>
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-            <button className="boton-primario" disabled={procesando || texto.trim().length < 10} onClick={() => enviar(paso.destino, paso.campo)}>
+            <button className="boton-primario" disabled={procesando || texto.trim().length < 10 || (pideCategoria && !idCategoria)} onClick={() => enviar(paso.destino, paso.campo)}>
               Guardar
             </button>
             <button className="boton-secundario" disabled={procesando} onClick={() => setPaso(null)}>

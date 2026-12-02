@@ -151,9 +151,9 @@ export async function actualizarValorCatalogo(body: any) {
   throw new ErrorDominio("Catálogo no reconocido.");
 }
 
-// Origen y método de análisis se guardan en cada problema (llave foránea por
-// código): uno en uso no puede borrarse, solo desactivarse.
-async function exigirSinUso(catalogo: "origenes" | "metodos_analisis", id: string, nombre: string) {
+// Origen, método de análisis y categoría de causa raíz se guardan en cada
+// problema (llave foránea): uno en uso no puede borrarse, solo desactivarse.
+async function exigirSinUso(catalogo: "origenes" | "metodos_analisis" | "causas_raiz", id: string, nombre: string) {
   const uso = await llamarFuncionFila<{ en_uso: boolean }>("fn_problema_catalogo_en_uso", [catalogo, Number(id)]);
   if (uso?.en_uso) throw new ErrorDominio(`El ${nombre} está en uso por problemas registrados. Desactívelo en su lugar.`);
 }
@@ -182,6 +182,7 @@ export async function eliminarValorCatalogo(catalogo: string, id: string) {
   if (catalogo === "causas_raiz") {
     const item = await llamarFuncionFila<any>("fn_problema_causa_raiz_categoria_obtener", [id]);
     if (item?.es_sistema) throw new ErrorDominio("Causa protegida del sistema.");
+    await exigirSinUso("causas_raiz", id, "categoría de causa raíz");
     await llamarProcedimiento("sp_problema_causa_raiz_categoria_eliminar", [id]);
     return { ok: true, mensaje: "Causa raíz eliminada." };
   }

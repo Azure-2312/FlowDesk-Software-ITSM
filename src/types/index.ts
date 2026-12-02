@@ -529,6 +529,8 @@ export interface Problema {
   id_estado: number; // 1: Registrado, 2: En Investigacion, 3: Causa Raiz Identificada, 4: Error Conocido, 5: Resuelto, 6: Cerrado
   estado_nombre?: string;
   causa_raiz?: string | null;
+  id_causa_categoria?: number | null;
+  causa_categoria_nombre?: string | null;
   metodo_analisis: string; // código de problema_metodo_analisis
   solucion_temporal?: string | null;
   es_error_conocido: boolean;

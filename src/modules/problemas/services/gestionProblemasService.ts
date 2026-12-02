@@ -52,48 +52,6 @@ function agruparPor(incidentes: IncidenteAgrupable[], dimension: string) {
   return [...map.values()].sort((a, b) => b.total - a.total);
 }
 
-async function detectarCandidatos() {
-  const reglas = await llamarFuncion<any>("fn_problema_regla_umbral_listar_detectar_candidatos");
-  const maxDias = reglas.reduce(
-    (m, r) => Math.max(m, Math.ceil((r.ventana_horas ?? 720) / 24)),
-    30
-  );
-  // Los incidentes ya vinculados a un problema no vuelven a proponerse.
-  const incidentes = await cargarIncidentes(maxDias, true);
-
-  const resultado: any[] = [];
-  const vistos = new Set<string>();
-  for (const regla of reglas) {
-    const dimension = regla.agrupar_por || "servicio";
-    // Ventana en horas y prioridad mínima (P1 = nivel 1 … P4 = nivel 4).
-    const corte = Date.now() - Number(regla.ventana_horas ?? 720) * 3600000;
-    const nivelMinimo = Number(String(regla.prioridad_minima ?? "P4").replace(/\D/g, "")) || 4;
-    const filtrados = incidentes.filter(
-      (i) =>
-        (!i.fecha || new Date(i.fecha).getTime() >= corte) &&
-        (i.prioridad_nivel == null || i.prioridad_nivel <= nivelMinimo)
-    );
-    for (const grupo of agruparPor(filtrados, dimension)) {
-      // Incidentes sin el dato (sin servicio, CI…) no forman un patrón común.
-      if (grupo.valor === "Sin clasificar") continue;
-      if (grupo.total >= (regla.umbral_incidentes ?? 3)) {
-        const clave = `${dimension}:${grupo.valor}`;
-        if (vistos.has(clave)) continue;
-        vistos.add(clave);
-        resultado.push({
-          id_regla: regla.id_regla,
-          regla: regla.nombre,
-          dimension,
-          valor: grupo.valor,
-          total: grupo.total,
-          tickets: grupo.tickets,
-        });
-      }
-    }
-  }
-  return resultado.sort((a, b) => b.total - a.total);
-}
-
 /* ------------------------------------------------------------------ Panel */
 
 export async function obtenerPanelProblemas() {
@@ -107,53 +65,15 @@ export async function obtenerPanelProblemas() {
 
   const sinAsignar = await llamarFuncion<any>("fn_problema_panel_sin_asignar");
 
-  const candidatos = await detectarCandidatos();
-
   return {
     kpis: {
       ...kpis,
       mayores_activos: mayores?.activos ?? 0,
-      candidatos: candidatos.length,
     },
     kedb,
     proximos,
     sin_asignar: sinAsignar,
-    candidatos: candidatos.slice(0, 5),
   };
-}
-
-/* ------------------------------------------- Identificación proactiva (HAM) */
-
-export async function listarCandidatos() {
-  const reglas = await llamarFuncion<any>("fn_problema_regla_umbral_listar_candidatos");
-  const candidatos = await detectarCandidatos();
-  const problemasExistentes = await llamarFuncion<any>("fn_problema_listar_candidatos");
-  const prioridades = await llamarFuncion<any>("fn_prioridad_ticket_listar_asignacion");
-  return { reglas, candidatos, problemas_existentes: problemasExistentes, prioridades };
-}
-
-export async function convertirCandidato(idUsuario: number, body: any) {
-  const titulo = String(body?.titulo ?? "").trim();
-  if (!titulo) throw new ErrorDominio("El título es obligatorio.");
-  const ids: number[] = Array.isArray(body?.ids_tickets)
-    ? body.ids_tickets.map((x: unknown) => Number(x)).filter((n: number) => Number.isFinite(n) && n > 0)
-    : [];
-
-  const nuevo = await llamarProcedimientoFila<any>("sp_problema_crear_convertir_candidato", [
-      titulo,
-      String(body?.descripcion ?? "").trim() ||
-        `Candidato detectado por recurrencia de ${ids.length} incidente(s).`,
-      numOrNull(body?.id_impacto),
-      numOrNull(body?.id_urgencia),
-      numOrNull(body?.id_prioridad),
-      idUsuario,
-    ], 2);
-
-  for (const idTicket of ids) {
-    await llamarProcedimiento("sp_ticket_incidente_actualizar", [nuevo.id_problema, idTicket]);
-    await llamarProcedimiento("sp_problema_incidente_crear", [nuevo.id_problema, idTicket]);
-  }
-  return { ok: true, id_problema: nuevo.id_problema, codigo_problema: nuevo.codigo_problema };
 }
 
 export async function listarRecurrentes(dimension = "servicio") {

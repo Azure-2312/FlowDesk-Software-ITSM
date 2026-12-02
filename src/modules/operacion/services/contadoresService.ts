@@ -19,7 +19,6 @@ export async function obtenerContadoresTecnico(idUsuario: number): Promise<Conta
   const totalSlaRiesgo = vencidosAsignados;
   const totalTareas = 0; // Tareas unificadas
   const totalProblemas = c?.problemas ?? 0;
-  const totalCandidatos = c?.candidatos_problema ?? 0;
   const totalCambiosImp = c?.cambios_implementar ?? 0;
   const cambiosEnEjecucion = c?.cambios_en_ejecucion ?? 0;
   const totalMisCambios = c?.mis_cambios ?? 0;
@@ -49,10 +48,6 @@ export async function obtenerContadoresTecnico(idUsuario: number): Promise<Conta
     mis_problemas: {
       total: totalProblemas,
       color: "gris",
-    },
-    candidatos_problema: {
-      total: totalCandidatos,
-      color: "ambar",
     },
     cambios_implementar: {
       total: totalCambiosImp,

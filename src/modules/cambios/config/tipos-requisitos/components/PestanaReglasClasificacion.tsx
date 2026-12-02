@@ -16,7 +16,6 @@ interface ReglaClasificacion {
     fuera_anticipacion_minima?: boolean;
     entorno?: string;
     fuera_de_ventana?: boolean;
-    dentro_congelamiento?: boolean;
   };
   accion: "reclasificar_tipo" | "sugerir_tipo" | "agregar_etapa_aprobacion" | "bloquear_con_mensaje" | "advertir_con_mensaje" | "etiquetar_y_notificar";
   tipo_destino?: string;
