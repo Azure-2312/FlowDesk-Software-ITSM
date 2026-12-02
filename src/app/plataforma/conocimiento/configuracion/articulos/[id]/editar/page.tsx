@@ -105,7 +105,7 @@ export default function PaginaEditarArticuloConocimiento() {
 
       setMensajeExito("Artículo actualizado exitosamente. Se ha generado una nueva versión en la trazabilidad.");
       setTimeout(() => {
-        router.push("/plataforma/conocimiento/configuracion/articulos");
+        router.push("/plataforma/conocimiento/configuracion?vista=articulos");
       }, 1500);
     } catch (err: any) {
       setError(err.message || "Ocurrió un error inesperado al guardar los cambios.");
@@ -129,11 +129,7 @@ export default function PaginaEditarArticuloConocimiento() {
       {/* Navegación y Encabezado */}
       <div>
         <nav className="flex items-center gap-2 text-xs text-slate-500 mb-2">
-          <Link href="/plataforma/admin" className="hover:text-blue-600 transition-colors">
-            Administración
-          </Link>
-          <span>/</span>
-          <Link href="/plataforma/conocimiento/configuracion/articulos" className="hover:text-blue-600 transition-colors">
+          <Link href="/plataforma/conocimiento/configuracion?vista=articulos" className="hover:text-blue-600 transition-colors">
             Base de Conocimiento
           </Link>
           <span>/</span>
@@ -157,7 +153,7 @@ export default function PaginaEditarArticuloConocimiento() {
               Ver Historial
             </Link>
             <Link
-              href="/plataforma/conocimiento/configuracion/articulos"
+              href="/plataforma/conocimiento/configuracion?vista=articulos"
               className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
             >
               Volver a la Lista
@@ -309,7 +305,7 @@ export default function PaginaEditarArticuloConocimiento() {
 
         <div className="flex items-center justify-end gap-3 pt-2">
           <Link
-            href="/plataforma/conocimiento/configuracion/articulos"
+            href="/plataforma/conocimiento/configuracion?vista=articulos"
             className="px-4 py-2 text-sm text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
           >
             Cancelar

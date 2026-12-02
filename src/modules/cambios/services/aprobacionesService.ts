@@ -1,5 +1,4 @@
 import { llamarFuncion, llamarFuncionFila } from "@/shared/lib/db";
-import { registrarVotoCab } from "./votacionCabService";
 import { UMBRAL_MONTO_APROBACION as UMBRAL_MONTO } from "@/shared/lib/parametros";
 
 export async function obtenerPanelAprobador(idUsuario: number) {
@@ -26,11 +25,6 @@ export async function obtenerPanelAprobador(idUsuario: number) {
 
 export async function listarCambiosPendientes(idUsuario: number) {
   return llamarFuncion("fn_cambio_listar_cambios_pendientes", [idUsuario]);
-}
-
-/** Voto del Aprobador CAB desde su bandeja: misma regla de quórum que el detalle. */
-export async function resolverCambio(idUsuario: number, idCambio: number, decision: string, comentario?: string) {
-  return registrarVotoCab(idUsuario, idCambio, decision, comentario);
 }
 
 export async function listarHistorialDecisiones(idUsuario: number) {

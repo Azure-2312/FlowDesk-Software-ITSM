@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { Cambio, SesionUsuario } from "@/types";
-import { PresentadorRfcAprobador, type DecisionRfc } from "@/modules/tickets/ui";
+import PresentadorRfcAprobador, { type DecisionRfc } from "@/modules/tickets/presentadores/PresentadorRfcAprobador";
 import { CAPACIDADES, PERFILES } from "@/shared/lib/capacidades";
 import { useCapacidad } from "@/shared/components/layout/PermisosProvider";
 
@@ -14,7 +14,6 @@ export default function PaginaDetalleTicketRFC() {
   const convocaCab = useCapacidad(CAPACIDADES.CAMBIOS_GESTIONAR);
   const veCab = votaCab || convocaCab;
   const params = useParams();
-  const router = useRouter();
   const id = params?.id as string;
 
   const [cambio, setCambio] = useState<Cambio | null>(null);

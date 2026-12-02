@@ -1,6 +1,8 @@
 import { llamarFuncion, llamarFuncionFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
-import { resolverAprobacionNegocio as resolverAprobacionNegocioDominio } from "@/modules/cambios";
+import {
+  resolverAprobacionNegocio as resolverAprobacionNegocioDominio,
+} from "@/modules/cambios/services/aprobacionNegocioService";
 
 /**
  * Servicio del portal del Gestor de Área (perfil 5).

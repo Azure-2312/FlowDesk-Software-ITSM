@@ -5,7 +5,7 @@ import {
   crearTokenPreSesion,
   crearTokenSesion,
   MAX_INTENTOS_FALLIDOS,
-} from "./authService";
+} from "@/shared/lib/auth";
 import { sanitizarCorreo, sanitizarTexto, verificarCaptcha } from "@/shared/lib/security";
 import { validarCorreo } from "@/shared/lib/validaciones";
 import { SesionUsuario } from "@/types";

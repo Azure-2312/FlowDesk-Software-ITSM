@@ -1,5 +1,5 @@
 import { llamarFuncion } from "@/shared/lib/db";
-import { crearTokenSesion } from "./authService";
+import { crearTokenSesion } from "@/shared/lib/auth";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { SesionUsuario } from "@/types";
 

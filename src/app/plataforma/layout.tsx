@@ -8,7 +8,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { verificarTokenSesion, COOKIE_SESION } from "@/modules/seguridad";
+import { verificarTokenSesion, COOKIE_SESION } from "@/shared/lib/auth";
 import { obtenerMenuDelUsuario } from "@/shared/lib/menu";
 import MenuLateral from "@/shared/components/layout/MenuLateral";
 import BarraLateral from "@/shared/components/layout/BarraLateral";

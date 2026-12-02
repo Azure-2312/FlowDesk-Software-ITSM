@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { CAPACIDADES } from "@/shared/lib/capacidades";
 import { ErrorDominio, respuestaError } from "@/shared/lib/errores";
 import { sesionConCapacidad } from "@/shared/lib/api-auth";
-import { listarCambiosPendientes, resolverCambio } from "@/modules/cambios";
+import { listarCambiosPendientes } from "@/modules/cambios/services/aprobacionesService";
+import { registrarVotoCab } from "@/modules/cambios/services/votacionCabService";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     if (!body.id_cambio) throw new ErrorDominio("Falta el identificador del cambio.");
     return NextResponse.json(
-      await resolverCambio(sesion.id_usuario, Number(body.id_cambio), body.decision, body.comentario)
+      await registrarVotoCab(sesion.id_usuario, Number(body.id_cambio), body.decision, body.comentario)
     );
   } catch (err) {
     if (!(err instanceof ErrorDominio)) console.error("Error al registrar la decisión del cambio:", err);

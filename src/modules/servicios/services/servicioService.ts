@@ -26,10 +26,6 @@ export async function obtenerServicio(idServicio: number) {
   };
 }
 
-export async function listarPasosFlujo(idServicio: number) {
-  return llamarFuncion<ServicioFlujoPaso>("fn_servicio_pasos", [idServicio]);
-}
-
 export interface PasoFlujoEntrada {
   codigo_paso?: string;
   nombre_paso?: string;

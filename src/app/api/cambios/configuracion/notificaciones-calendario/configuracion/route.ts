@@ -1,3 +1,3 @@
 export const dynamic = "force-dynamic";
 
-export { GET, POST, PUT, DELETE } from "@/modules/cambios/api/notificacionesCalendarioConfiguracionController";
+export { GET, PUT } from "@/modules/cambios/api/notificacionesCalendarioConfiguracionController";

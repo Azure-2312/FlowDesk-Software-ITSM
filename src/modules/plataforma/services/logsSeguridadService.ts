@@ -1,5 +1,5 @@
 import { llamarFuncion } from "@/shared/lib/db";
-import type { LogAccesoItem } from "@/modules/seguridad";
+import type { LogAccesoItem } from "@/modules/seguridad/logsTypes";
 
 export interface FiltrosLogsSeguridad {
   buscar?: string | null;

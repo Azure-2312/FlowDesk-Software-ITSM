@@ -1,1 +1,1 @@
-export { GET, POST } from "@/modules/activos/api/tiposController";
+export { GET } from "@/modules/activos/api/tiposController";

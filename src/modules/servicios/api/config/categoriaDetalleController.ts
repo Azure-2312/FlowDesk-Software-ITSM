@@ -5,36 +5,9 @@ import { verificarTokenSesion, COOKIE_SESION } from "@/shared/lib/auth";
 import { CAPACIDADES, sesionTieneCapacidad } from "@/shared/lib/capacidades";
 import { ErrorDominio, respuestaError } from "@/shared/lib/errores";
 import {
-  obtenerCategoriaDetalle,
   actualizarCategoria,
   eliminarCategoria,
 } from "@/modules/servicios/services/categoriaDetalleService";
-
-export async function GET(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  const token = req.cookies.get(COOKIE_SESION)?.value;
-  const sesion = token ? verificarTokenSesion(token) : null;
-
-  if (!sesion) {
-    return NextResponse.json({ error: "No autenticado" }, { status: 401 });
-  }
-
-  const idCategoria = Number(params.id);
-  if (!idCategoria || isNaN(idCategoria)) {
-    return NextResponse.json({ error: "Identificador de categoría inválido." }, { status: 400 });
-  }
-
-  try {
-    const data = await obtenerCategoriaDetalle(idCategoria);
-    return NextResponse.json(data);
-  } catch (err) {
-    if (!(err instanceof ErrorDominio)) console.error("Error al obtener categoría:", err);
-    const { error, status } = respuestaError(err, "Error al consultar la categoría.");
-    return NextResponse.json({ error }, { status });
-  }
-}
 
 export async function PATCH(
   req: NextRequest,

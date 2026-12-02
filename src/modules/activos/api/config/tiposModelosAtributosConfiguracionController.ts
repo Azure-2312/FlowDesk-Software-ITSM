@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { ErrorDominio, respuestaError } from "@/shared/lib/errores";
 import { getUsuarioSesionConfig } from "@/shared/lib/configuracionModulo";
 import {
-  descartarBorradorTiposModelosAtributos,
   obtenerConfiguracionTiposModelosAtributos,
   procesarAccionTiposModelosAtributos,
   publicarConfiguracionTiposModelosAtributos,
@@ -61,21 +60,3 @@ export async function PUT(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
-  // Solo el perfil dueño de esta configuración (y el Administrador) escribe
-  const negado = exigirPerfil([9]);
-  if (negado) return negado;
-  try {
-    const usuario = await getUsuarioSesionConfig(req);
-    const { searchParams } = new URL(req.url);
-    const pestana = searchParams.get("pestana") || "";
-    const userId = usuario?.id_usuario || 1;
-
-    const data = await descartarBorradorTiposModelosAtributos(userId, pestana);
-    return NextResponse.json(data);
-  } catch (error: any) {
-    if (!(error instanceof ErrorDominio)) console.error("Error en DELETE /api/activos/configuracion/tipos-modelos-atributos/configuracion:", error);
-    const { error: mensaje, status } = respuestaError(error, error?.message || "Error al descartar borrador");
-    return NextResponse.json({ error: mensaje }, { status });
-  }
-}

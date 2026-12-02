@@ -8,7 +8,7 @@
 import { exigirVistaPagina } from "@/shared/lib/vistas";
 import PestanasVista from "@/shared/components/ui/PestanasVista";
 import VistaConfiguracionFormularioMesa from "@/modules/tickets/config/VistaConfiguracionFormularioMesa";
-import VistaTicketsVistas from "@/modules/tickets/config/vistas/VistaTicketsVistas";
+import ConfiguracionVistasTickets from "@/modules/tickets/config/vistas/ConfiguracionVistasTickets";
 
 interface Props {
   searchParams?: {
@@ -39,7 +39,7 @@ export default async function PaginaIncidentesConfiguracion({ searchParams }: Pr
           <VistaConfiguracionFormularioMesa tipo="incidente" />
         )}
         {vistaActiva === "reglas" && (
-          <VistaTicketsVistas
+          <ConfiguracionVistasTickets
             seccionInicial="estados"
             tipoFijo="incidente"
             ocultarTabsSuperiores={true}

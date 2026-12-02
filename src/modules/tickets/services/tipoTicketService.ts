@@ -12,7 +12,7 @@ export async function obtenerIdTipoTicketPorCodigo(codigo: string): Promise<numb
 
 /**
  * Comprueba que un ticket existe y pertenece al tipo de ticket indicado.
- * Se usa para que las rutas del modulo solo expongan incidentes.
+ * Lo usan las rutas de incidentes y de solicitudes para exponer solo su tipo.
  */
 export async function validarTipoTicket(
   idTicket: string | number,

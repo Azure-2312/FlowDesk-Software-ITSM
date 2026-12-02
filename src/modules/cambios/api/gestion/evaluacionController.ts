@@ -7,7 +7,7 @@ import {
   listarEvaluadores,
   asignarEvaluador,
   enviarAAutorizacion,
-} from "@/modules/cambios";
+} from "@/modules/cambios/services/cambiosGestionService";
 
 export const dynamic = "force-dynamic";
 

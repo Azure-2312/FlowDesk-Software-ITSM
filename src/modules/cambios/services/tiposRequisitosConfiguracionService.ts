@@ -566,15 +566,3 @@ export async function publicarConfiguracionTiposRequisitos(idUsuario: number, bo
   };
 }
 
-export async function descartarBorradorTiposRequisitos(idUsuario: number, pestana: string) {
-  if (!pestana) {
-    throw new ErrorDominio("Pestaña requerida");
-  }
-
-  await llamarProcedimiento("sp_version_descartar_borrador", ["gestion_de_cambios", "1.3.3.2", pestana]);
-
-  const recursoLock = `cambios:1.3.3.2:${pestana}`;
-  await llamarProcedimiento("sp_edicion_liberar_propia", [recursoLock, idUsuario]);
-
-  return { ok: true, mensaje: "Borrador descartado correctamente" };
-}

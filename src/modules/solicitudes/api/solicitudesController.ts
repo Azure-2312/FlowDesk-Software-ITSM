@@ -1,8 +1,8 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { ticketsGet as listarTickets, ticketsPost as registrarTicket } from "@/modules/tickets";
-import { obtenerIdTipoTicketPorCodigo } from "@/modules/solicitudes/solicitudesService";
+import { GET as listarTickets, POST as registrarTicket } from "@/modules/tickets/api/ticketsController";
+import { obtenerIdTipoTicketPorCodigo } from "@/modules/tickets/services/tipoTicketService";
 
 export async function GET(req: NextRequest) {
   const idTipo = await obtenerIdTipoTicketPorCodigo("SOLICITUD");

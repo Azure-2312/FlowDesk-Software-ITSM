@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { COOKIE_SESION, verificarTokenSesion } from "@/shared/lib/auth";
-import { ticketComentariosPost as comentarTicket } from "@/modules/tickets";
-import { validarTipoTicket } from "@/modules/incidentes/incidentesService";
+import { POST as comentarTicket } from "@/modules/tickets/api/ticketComentariosController";
+import { validarTipoTicket } from "@/modules/tickets/services/tipoTicketService";
 
 type Contexto = { params: { id: string } };
 export async function POST(req: NextRequest, context: Contexto) {

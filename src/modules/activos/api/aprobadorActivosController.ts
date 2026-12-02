@@ -6,7 +6,7 @@ import {
   listarBajasPorMonto,
   listarRenovaciones,
   resolverRenovacion,
-} from "@/modules/activos";
+} from "@/modules/activos/services/aprobacionesMontoService";
 import { listarHistorialRenovaciones } from "@/modules/activos/services/aprobacionesMontoService";
 import { accionPermitida } from "@/shared/lib/api-auth";
 import { decidirBaja } from "@/modules/activos/services/supervisionBajasService";

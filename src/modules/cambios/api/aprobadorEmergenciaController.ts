@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { CAPACIDADES } from "@/shared/lib/capacidades";
 import { ErrorDominio, respuestaError } from "@/shared/lib/errores";
 import { sesionConCapacidad } from "@/shared/lib/api-auth";
-import { listarEmergencias, resolverEmergencia } from "@/modules/cambios";
+import { listarEmergencias, resolverEmergencia } from "@/modules/cambios/services/ecabService";
 
 export const dynamic = "force-dynamic";
 

@@ -1,10 +1,8 @@
 import { exigirVistaPagina } from "@/shared/lib/vistas";
 import PestanasVista from "@/shared/components/ui/PestanasVista";
-import {
-  VistaReportesOperativos,
-  VistaReportesArea,
-  VistaInformeSupervision,
-} from "@/modules/reportes/ui";
+import VistaReportesOperativos from "@/modules/reportes/views/VistaReportesOperativos";
+import VistaReportesArea from "@/modules/reportes/views/VistaReportesArea";
+import VistaInformeSupervision from "@/modules/reportes/views/VistaInformeSupervision";
 
 interface PageProps {
   searchParams?: Promise<{ vista?: string }> | { vista?: string };

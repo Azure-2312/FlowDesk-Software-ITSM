@@ -12,7 +12,6 @@ import { exigirMenuPagina } from "@/shared/lib/page-auth";
 export interface DefinicionVista {
   codigo: string;
   etiqueta: string;
-  idsLegados?: number[];
 }
 
 export interface PantallaConVistas {
@@ -34,16 +33,16 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Inicio",
     vistaPorDefecto: "solicitante",
     vistas: [
-      { codigo: "solicitante", etiqueta: "Solicitante", idsLegados: [21022] },
-      { codigo: "tecnico", etiqueta: "Técnico", idsLegados: [21017] },
-      { codigo: "supervisor", etiqueta: "Supervisor", idsLegados: [21014] },
-      { codigo: "aprobador", etiqueta: "Aprobador", idsLegados: [21015] },
-      { codigo: "area", etiqueta: "Área", idsLegados: [21016] },
-      { codigo: "gestion-activos", etiqueta: "Gestión de Activos", idsLegados: [21007] },
-      { codigo: "gestion-cambios", etiqueta: "Gestión de Cambios", idsLegados: [21012] },
-      { codigo: "gestion-problemas", etiqueta: "Gestión de Problemas", idsLegados: [21013] },
-      { codigo: "auditor", etiqueta: "Auditor", idsLegados: [21011] },
-      { codigo: "administrador", etiqueta: "Administrador", idsLegados: [21021] },
+      { codigo: "solicitante", etiqueta: "Solicitante" },
+      { codigo: "tecnico", etiqueta: "Técnico" },
+      { codigo: "supervisor", etiqueta: "Supervisor" },
+      { codigo: "aprobador", etiqueta: "Aprobador" },
+      { codigo: "area", etiqueta: "Área" },
+      { codigo: "gestion-activos", etiqueta: "Gestión de Activos" },
+      { codigo: "gestion-cambios", etiqueta: "Gestión de Cambios" },
+      { codigo: "gestion-problemas", etiqueta: "Gestión de Problemas" },
+      { codigo: "auditor", etiqueta: "Auditor" },
+      { codigo: "administrador", etiqueta: "Administrador" },
     ],
   },
 
@@ -54,12 +53,12 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Bandeja de incidentes",
     vistaPorDefecto: "bandeja",
     vistas: [
-      { codigo: "bandeja", etiqueta: "Sin asignar", idsLegados: [21233] },
-      { codigo: "en_atencion", etiqueta: "En atención", idsLegados: [21233] },
-      { codigo: "asignados", etiqueta: "Asignados a mí", idsLegados: [21232] },
-      { codigo: "departamento", etiqueta: "De mi departamento", idsLegados: [21235] },
-      { codigo: "resueltos", etiqueta: "Resueltos", idsLegados: [21234] },
-      { codigo: "todos", etiqueta: "Todos", idsLegados: [21230, 21258] },
+      { codigo: "bandeja", etiqueta: "Sin asignar" },
+      { codigo: "en_atencion", etiqueta: "En atención" },
+      { codigo: "asignados", etiqueta: "Asignados a mí" },
+      { codigo: "departamento", etiqueta: "De mi departamento" },
+      { codigo: "resueltos", etiqueta: "Resueltos" },
+      { codigo: "todos", etiqueta: "Todos" },
     ],
   },
 
@@ -70,12 +69,12 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Bandeja de solicitudes",
     vistaPorDefecto: "bandeja",
     vistas: [
-      { codigo: "bandeja", etiqueta: "Sin asignar", idsLegados: [21244] },
-      { codigo: "en_atencion", etiqueta: "En atención", idsLegados: [21244] },
-      { codigo: "asignados", etiqueta: "Asignadas a mí", idsLegados: [21243] },
-      { codigo: "departamento", etiqueta: "De mi departamento", idsLegados: [21246] },
-      { codigo: "resueltos", etiqueta: "Resueltas", idsLegados: [21245] },
-      { codigo: "todos", etiqueta: "Todas", idsLegados: [21241, 21258] },
+      { codigo: "bandeja", etiqueta: "Sin asignar" },
+      { codigo: "en_atencion", etiqueta: "En atención" },
+      { codigo: "asignados", etiqueta: "Asignadas a mí" },
+      { codigo: "departamento", etiqueta: "De mi departamento" },
+      { codigo: "resueltos", etiqueta: "Resueltas" },
+      { codigo: "todos", etiqueta: "Todas" },
     ],
   },
 
@@ -86,8 +85,8 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Centro de aprobaciones",
     vistaPorDefecto: "pendientes",
     vistas: [
-      { codigo: "pendientes", etiqueta: "Pendientes", idsLegados: [21273] },
-      { codigo: "historial", etiqueta: "Historial", idsLegados: [21273] },
+      { codigo: "pendientes", etiqueta: "Pendientes" },
+      { codigo: "historial", etiqueta: "Historial" },
     ],
   },
 
@@ -98,9 +97,9 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Incidentes mayores",
     vistaPorDefecto: "listado",
     vistas: [
-      { codigo: "listado", etiqueta: "Bandeja de incidentes", idsLegados: [21238] },
-      { codigo: "declarar", etiqueta: "Declarar incidente", idsLegados: [21238] },
-      { codigo: "sala-crisis", etiqueta: "Sala de crisis", idsLegados: [21239] },
+      { codigo: "listado", etiqueta: "Bandeja de incidentes" },
+      { codigo: "declarar", etiqueta: "Declarar incidente" },
+      { codigo: "sala-crisis", etiqueta: "Sala de crisis" },
     ],
   },
 
@@ -111,8 +110,8 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Configuración de incidentes",
     vistaPorDefecto: "campos",
     vistas: [
-      { codigo: "campos", etiqueta: "Campos del formulario", idsLegados: [21240] },
-      { codigo: "reglas", etiqueta: "Reglas operativas y parámetros", idsLegados: [21187] },
+      { codigo: "campos", etiqueta: "Campos del formulario" },
+      { codigo: "reglas", etiqueta: "Reglas operativas y parámetros" },
     ],
   },
 
@@ -123,8 +122,8 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Configuración de solicitudes",
     vistaPorDefecto: "campos",
     vistas: [
-      { codigo: "campos", etiqueta: "Campos del formulario", idsLegados: [21250] },
-      { codigo: "reglas", etiqueta: "Reglas operativas y parámetros", idsLegados: [21186] },
+      { codigo: "campos", etiqueta: "Campos del formulario" },
+      { codigo: "reglas", etiqueta: "Reglas operativas y parámetros" },
     ],
   },
 
@@ -135,12 +134,12 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Monitor de SLA",
     vistaPorDefecto: "mi-cola",
     vistas: [
-      { codigo: "mi-cola", etiqueta: "Mi cola", idsLegados: [21048] },
-      { codigo: "objetivos", etiqueta: "Objetivos de SLA", idsLegados: [21047] },
-      { codigo: "riesgo", etiqueta: "En riesgo", idsLegados: [21045] },
-      { codigo: "incumplimientos", etiqueta: "Incumplimientos", idsLegados: [21046] },
-      { codigo: "grupo", etiqueta: "Grupo", idsLegados: [21049] },
-      { codigo: "problemas", etiqueta: "Problemas", idsLegados: [21101] },
+      { codigo: "mi-cola", etiqueta: "Mi cola" },
+      { codigo: "objetivos", etiqueta: "Objetivos de SLA" },
+      { codigo: "riesgo", etiqueta: "En riesgo" },
+      { codigo: "incumplimientos", etiqueta: "Incumplimientos" },
+      { codigo: "grupo", etiqueta: "Grupo" },
+      { codigo: "problemas", etiqueta: "Problemas" },
     ],
   },
 
@@ -151,12 +150,12 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Mis cambios",
     vistaPorDefecto: "en-tramite",
     vistas: [
-      { codigo: "en-tramite", etiqueta: "En trámite", idsLegados: [21068] },
-      { codigo: "por-implementar", etiqueta: "Por implementar", idsLegados: [21064] },
-      { codigo: "afectan-area", etiqueta: "Afectan mi área", idsLegados: [21063] },
-      { codigo: "afectan-equipo", etiqueta: "Afectan mi equipo", idsLegados: [21065] },
-      { codigo: "afectan-servicios", etiqueta: "Afectan mis servicios", idsLegados: [21066] },
-      { codigo: "historial", etiqueta: "Historial", idsLegados: [21067] },
+      { codigo: "en-tramite", etiqueta: "En trámite" },
+      { codigo: "por-implementar", etiqueta: "Por implementar" },
+      { codigo: "afectan-area", etiqueta: "Afectan mi área" },
+      { codigo: "afectan-equipo", etiqueta: "Afectan mi equipo" },
+      { codigo: "afectan-servicios", etiqueta: "Afectan mis servicios" },
+      { codigo: "historial", etiqueta: "Historial" },
     ],
   },
 
@@ -167,8 +166,8 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Calendario de cambios",
     vistaPorDefecto: "calendario",
     vistas: [
-      { codigo: "calendario", etiqueta: "Calendario", idsLegados: [21071, 21062] },
-      { codigo: "programacion", etiqueta: "Programación", idsLegados: [21069, 21076] },
+      { codigo: "calendario", etiqueta: "Calendario" },
+      { codigo: "programacion", etiqueta: "Programación" },
     ],
   },
 
@@ -179,10 +178,10 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Gestión de cambios",
     vistaPorDefecto: "por-evaluar",
     vistas: [
-      { codigo: "por-evaluar", etiqueta: "Por evaluar", idsLegados: [21073] },
-      { codigo: "aprobacion", etiqueta: "En aprobación", idsLegados: [21079] },
-      { codigo: "ejecucion", etiqueta: "En ejecución", idsLegados: [21078] },
-      { codigo: "historial", etiqueta: "Historial", idsLegados: [21080] },
+      { codigo: "por-evaluar", etiqueta: "Por evaluar" },
+      { codigo: "aprobacion", etiqueta: "En aprobación" },
+      { codigo: "ejecucion", etiqueta: "En ejecución" },
+      { codigo: "historial", etiqueta: "Historial" },
     ],
   },
 
@@ -193,10 +192,10 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "CAB y ECAB",
     vistaPorDefecto: "agenda",
     vistas: [
-      { codigo: "agenda", etiqueta: "Agenda y actas", idsLegados: [21082, 21084] },
-      { codigo: "emergencia", etiqueta: "Comité de emergencia (ECAB)", idsLegados: [21083] },
-      { codigo: "dictamen", etiqueta: "Dictamen colegiado", idsLegados: [21085] },
-      { codigo: "miembros", etiqueta: "Miembros y quórum", idsLegados: [21193] },
+      { codigo: "agenda", etiqueta: "Agenda y actas" },
+      { codigo: "emergencia", etiqueta: "Comité de emergencia (ECAB)" },
+      { codigo: "dictamen", etiqueta: "Dictamen colegiado" },
+      { codigo: "miembros", etiqueta: "Miembros y quórum" },
     ],
   },
 
@@ -207,8 +206,8 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Centro de aprobaciones",
     vistaPorDefecto: "pendientes",
     vistas: [
-      { codigo: "pendientes", etiqueta: "Pendientes", idsLegados: [21274] },
-      { codigo: "historial", etiqueta: "Historial", idsLegados: [21274] },
+      { codigo: "pendientes", etiqueta: "Pendientes" },
+      { codigo: "historial", etiqueta: "Historial" },
     ],
   },
 
@@ -219,11 +218,11 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Configuración de cambios",
     vistaPorDefecto: "campos",
     vistas: [
-      { codigo: "campos", etiqueta: "Campos del formulario", idsLegados: [21191] },
-      { codigo: "listas", etiqueta: "Listas y catálogos", idsLegados: [21191] },
-      { codigo: "riesgo", etiqueta: "Cuestionario de riesgo", idsLegados: [21191] },
-      { codigo: "autoridad", etiqueta: "Matriz de autoridad", idsLegados: [21196] },
-      { codigo: "calendario", etiqueta: "Ventanas y congelamientos", idsLegados: [21192, 21195, 21197] },
+      { codigo: "campos", etiqueta: "Campos del formulario" },
+      { codigo: "listas", etiqueta: "Listas y catálogos" },
+      { codigo: "riesgo", etiqueta: "Cuestionario de riesgo" },
+      { codigo: "autoridad", etiqueta: "Matriz de autoridad" },
+      { codigo: "calendario", etiqueta: "Ventanas y congelamientos" },
     ],
   },
 
@@ -236,7 +235,7 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Candidatos a problema",
     vistaPorDefecto: "propuestos",
     vistas: [
-      { codigo: "propuestos", etiqueta: "Candidatos a problema", idsLegados: [21095, 21096] },
+      { codigo: "propuestos", etiqueta: "Candidatos a problema" },
     ],
   },
 
@@ -247,9 +246,9 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Configuración de problemas",
     vistaPorDefecto: "campos",
     vistas: [
-      { codigo: "campos", etiqueta: "Campos del formulario", idsLegados: [21199] },
-      { codigo: "listas", etiqueta: "Listas auxiliares", idsLegados: [21199] },
-      { codigo: "umbral", etiqueta: "Umbral de recurrencia", idsLegados: [21199] },
+      { codigo: "campos", etiqueta: "Campos del formulario" },
+      { codigo: "listas", etiqueta: "Listas auxiliares" },
+      { codigo: "umbral", etiqueta: "Umbral de recurrencia" },
     ],
   },
 
@@ -260,11 +259,11 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Inventario de activos",
     vistaPorDefecto: "todos",
     vistas: [
-      { codigo: "operativo", etiqueta: "Inventario operativo", idsLegados: [21117] },
-      { codigo: "asignaciones", etiqueta: "Asignaciones y custodia", idsLegados: [21118] },
-      { codigo: "todos", etiqueta: "Todos", idsLegados: [21114] },
-      { codigo: "mi-area", etiqueta: "Activos de mi área", idsLegados: [21111] },
-      { codigo: "importar", etiqueta: "Importación masiva", idsLegados: [21113] },
+      { codigo: "operativo", etiqueta: "Inventario operativo" },
+      { codigo: "asignaciones", etiqueta: "Asignaciones y custodia" },
+      { codigo: "todos", etiqueta: "Todos" },
+      { codigo: "mi-area", etiqueta: "Activos de mi área" },
+      { codigo: "importar", etiqueta: "Importación masiva" },
     ],
   },
 
@@ -275,8 +274,8 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Mantenimiento y garantías",
     vistaPorDefecto: "garantias",
     vistas: [
-      { codigo: "garantias", etiqueta: "Garantías", idsLegados: [21126] },
-      { codigo: "reparaciones", etiqueta: "Reparaciones", idsLegados: [21127] },
+      { codigo: "garantias", etiqueta: "Garantías" },
+      { codigo: "reparaciones", etiqueta: "Reparaciones" },
     ],
   },
 
@@ -287,9 +286,9 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Licencias de software",
     vistaPorDefecto: "licencias",
     vistas: [
-      { codigo: "licencias", etiqueta: "Licencias", idsLegados: [21132] },
-      { codigo: "consulta", etiqueta: "Consulta", idsLegados: [21130] },
-      { codigo: "catalogo-software", etiqueta: "Catálogo de software", idsLegados: [21129] },
+      { codigo: "licencias", etiqueta: "Licencias" },
+      { codigo: "consulta", etiqueta: "Consulta" },
+      { codigo: "catalogo-software", etiqueta: "Catálogo de software" },
     ],
   },
 
@@ -300,10 +299,10 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Contratos y proveedores",
     vistaPorDefecto: "contratos",
     vistas: [
-      { codigo: "contratos", etiqueta: "Contratos", idsLegados: [21144] },
-      { codigo: "mi-area", etiqueta: "De mi departamento", idsLegados: [21145] },
-      { codigo: "renovaciones", etiqueta: "Renovaciones", idsLegados: [21147] },
-      { codigo: "proveedores", etiqueta: "Proveedores", idsLegados: [21146] },
+      { codigo: "contratos", etiqueta: "Contratos" },
+      { codigo: "mi-area", etiqueta: "De mi departamento" },
+      { codigo: "renovaciones", etiqueta: "Renovaciones" },
+      { codigo: "proveedores", etiqueta: "Proveedores" },
     ],
   },
 
@@ -316,9 +315,9 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Comprobantes electrónicos",
     vistaPorDefecto: "registro",
     vistas: [
-      { codigo: "registro", etiqueta: "Registro y emisión", idsLegados: [21276] },
-      { codigo: "conformidad", etiqueta: "Conformidad de mi área", idsLegados: [21276] },
-      { codigo: "consulta", etiqueta: "Consulta y trazabilidad", idsLegados: [21276] },
+      { codigo: "registro", etiqueta: "Registro y emisión" },
+      { codigo: "conformidad", etiqueta: "Conformidad de mi área" },
+      { codigo: "consulta", etiqueta: "Consulta y trazabilidad" },
     ],
   },
 
@@ -329,8 +328,8 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Bajas de activos",
     vistaPorDefecto: "gestion",
     vistas: [
-      { codigo: "gestion", etiqueta: "Gestión", idsLegados: [21123] },
-      { codigo: "consulta", etiqueta: "Consulta", idsLegados: [21122] },
+      { codigo: "gestion", etiqueta: "Gestión" },
+      { codigo: "consulta", etiqueta: "Consulta" },
     ],
   },
 
@@ -341,8 +340,8 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Centro de aprobaciones",
     vistaPorDefecto: "pendientes",
     vistas: [
-      { codigo: "pendientes", etiqueta: "Bajas pendientes", idsLegados: [21275] },
-      { codigo: "historial", etiqueta: "Historial de bajas", idsLegados: [21275] },
+      { codigo: "pendientes", etiqueta: "Bajas pendientes" },
+      { codigo: "historial", etiqueta: "Historial de bajas" },
       // Solo el Aprobador (y el Administrador): renovaciones de licencias que superan el umbral
       { codigo: "renovaciones", etiqueta: "Renovaciones de licencias" },
     ],
@@ -355,11 +354,11 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Configuración de activos",
     vistaPorDefecto: "tipos-atributos",
     vistas: [
-      { codigo: "tipos-atributos", etiqueta: "Tipos y atributos", idsLegados: [21154] },
-      { codigo: "fabricantes-modelos", etiqueta: "Fabricantes y modelos", idsLegados: [21150] },
-      { codigo: "ubicaciones", etiqueta: "Ubicaciones", idsLegados: [21155] },
-      { codigo: "listas", etiqueta: "Listas auxiliares", idsLegados: [21152] },
-      { codigo: "facturacion", etiqueta: "Facturación electrónica (SUNAT)", idsLegados: [21154] },
+      { codigo: "tipos-atributos", etiqueta: "Tipos y atributos" },
+      { codigo: "fabricantes-modelos", etiqueta: "Fabricantes y modelos" },
+      { codigo: "ubicaciones", etiqueta: "Ubicaciones" },
+      { codigo: "listas", etiqueta: "Listas auxiliares" },
+      { codigo: "facturacion", etiqueta: "Facturación electrónica (SUNAT)" },
     ],
   },
 
@@ -370,8 +369,8 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Configuración de CMDB",
     vistaPorDefecto: "clases",
     vistas: [
-      { codigo: "clases", etiqueta: "Clases de CI", idsLegados: [21141] },
-      { codigo: "relaciones", etiqueta: "Tipos de relación", idsLegados: [21153] },
+      { codigo: "clases", etiqueta: "Clases de CI" },
+      { codigo: "relaciones", etiqueta: "Tipos de relación" },
     ],
   },
 
@@ -382,8 +381,8 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Revisión y publicación",
     vistaPorDefecto: "pendientes",
     vistas: [
-      { codigo: "pendientes", etiqueta: "Revisiones pendientes", idsLegados: [21162] },
-      { codigo: "publicacion", etiqueta: "Publicación", idsLegados: [21161] },
+      { codigo: "pendientes", etiqueta: "Revisiones pendientes" },
+      { codigo: "publicacion", etiqueta: "Publicación" },
     ],
   },
 
@@ -394,8 +393,8 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Configuración de conocimiento",
     vistaPorDefecto: "articulos",
     vistas: [
-      { codigo: "articulos", etiqueta: "Inventario maestro", idsLegados: [21202] },
-      { codigo: "politicas", etiqueta: "Políticas y categorías", idsLegados: [21202] },
+      { codigo: "articulos", etiqueta: "Inventario maestro" },
+      { codigo: "politicas", etiqueta: "Políticas y categorías" },
     ],
   },
 
@@ -406,11 +405,11 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Catálogo de servicios",
     vistaPorDefecto: "explorar",
     vistas: [
-      { codigo: "explorar", etiqueta: "Explorar catálogo", idsLegados: [21164, 21237, 21248] },
-      { codigo: "administrar-incidentes", etiqueta: "Servicios de incidentes", idsLegados: [21168] },
-      { codigo: "administrar-solicitudes", etiqueta: "Servicios de solicitudes", idsLegados: [21169] },
-      { codigo: "crear", etiqueta: "Crear servicio", idsLegados: [21166] },
-      { codigo: "categorias", etiqueta: "Categorías", idsLegados: [21165] },
+      { codigo: "explorar", etiqueta: "Explorar catálogo" },
+      { codigo: "administrar-incidentes", etiqueta: "Servicios de incidentes" },
+      { codigo: "administrar-solicitudes", etiqueta: "Servicios de solicitudes" },
+      { codigo: "crear", etiqueta: "Crear servicio" },
+      { codigo: "categorias", etiqueta: "Categorías" },
     ],
   },
 
@@ -421,8 +420,8 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Objetivos SLA y matriz de prioridad",
     vistaPorDefecto: "tiempos",
     vistas: [
-      { codigo: "tiempos", etiqueta: "Objetivos de tiempo", idsLegados: [21167] },
-      { codigo: "matriz", etiqueta: "Matriz de prioridad", idsLegados: [21167] },
+      { codigo: "tiempos", etiqueta: "Objetivos de tiempo" },
+      { codigo: "matriz", etiqueta: "Matriz de prioridad" },
     ],
   },
 
@@ -433,9 +432,9 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Indicadores operativos y SLA",
     vistaPorDefecto: "operativo",
     vistas: [
-      { codigo: "operativo", etiqueta: "Operativos institucionales", idsLegados: [21175] },
-      { codigo: "area", etiqueta: "Reportes del área", idsLegados: [21182] },
-      { codigo: "supervision", etiqueta: "Informe de Supervisión TI", idsLegados: [21175] },
+      { codigo: "operativo", etiqueta: "Operativos institucionales" },
+      { codigo: "area", etiqueta: "Reportes del área" },
+      { codigo: "supervision", etiqueta: "Informe de Supervisión TI" },
     ],
   },
 
@@ -446,8 +445,8 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Reportes de cambios y problemas",
     vistaPorDefecto: "cambios",
     vistas: [
-      { codigo: "cambios", etiqueta: "Cambios", idsLegados: [21179] },
-      { codigo: "problemas", etiqueta: "Problemas", idsLegados: [21181] },
+      { codigo: "cambios", etiqueta: "Cambios" },
+      { codigo: "problemas", etiqueta: "Problemas" },
     ],
   },
 
@@ -458,9 +457,9 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Grupos y técnicos de TI",
     vistaPorDefecto: "grupos",
     vistas: [
-      { codigo: "grupos", etiqueta: "Grupos resolutores", idsLegados: [21205] },
-      { codigo: "tecnicos", etiqueta: "Técnicos y niveles", idsLegados: [21207] },
-      { codigo: "supervisores", etiqueta: "Supervisores", idsLegados: [21206] },
+      { codigo: "grupos", etiqueta: "Grupos resolutores" },
+      { codigo: "tecnicos", etiqueta: "Técnicos y niveles" },
+      { codigo: "supervisores", etiqueta: "Supervisores" },
     ],
   },
 
@@ -471,8 +470,8 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Auditoría y accesos",
     vistaPorDefecto: "configuracion",
     vistas: [
-      { codigo: "configuracion", etiqueta: "Auditoría de configuración", idsLegados: [21220] },
-      { codigo: "accesos", etiqueta: "Registros de accesos", idsLegados: [21221] },
+      { codigo: "configuracion", etiqueta: "Auditoría de configuración" },
+      { codigo: "accesos", etiqueta: "Registros de accesos" },
     ],
   },
 
@@ -483,9 +482,9 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     nombre: "Integraciones API",
     vistaPorDefecto: "credenciales",
     vistas: [
-      { codigo: "credenciales", etiqueta: "Credenciales de acceso", idsLegados: [21277] },
-      { codigo: "bitacora", etiqueta: "Bitácora de la API", idsLegados: [21277] },
-      { codigo: "externos", etiqueta: "Clientes de empresa externa", idsLegados: [21277] },
+      { codigo: "credenciales", etiqueta: "Credenciales de acceso" },
+      { codigo: "bitacora", etiqueta: "Bitácora de la API" },
+      { codigo: "externos", etiqueta: "Clientes de empresa externa" },
     ],
   },
 };

@@ -3,7 +3,7 @@ import PestanasVista from "@/shared/components/ui/PestanasVista";
 import VistaContratos from "@/modules/activos/views/VistaContratos";
 import VistaContratosArea from "@/modules/activos/views/VistaContratosArea";
 import VistaRenovaciones from "@/modules/activos/views/VistaRenovaciones";
-import VistaProveedores from "@/modules/proveedores/views/VistaProveedores";
+import ProveedoresWorkspace from "@/modules/proveedores/components/ProveedoresWorkspace";
 import { CAPACIDADES, tieneCapacidad } from "@/shared/lib/capacidades";
 
 interface PageProps {
@@ -30,7 +30,7 @@ export default async function PaginaContratos({ searchParams }: PageProps) {
       {vistaActiva === "mi-area" && <VistaContratosArea />}
       {vistaActiva === "renovaciones" && <VistaRenovaciones />}
       {vistaActiva === "proveedores" && (
-        <VistaProveedores
+        <ProveedoresWorkspace
           puedeEditar={tieneCapacidad(idPerfil, CAPACIDADES.PROVEEDORES_GESTIONAR)}
         />
       )}

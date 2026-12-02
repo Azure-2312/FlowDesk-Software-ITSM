@@ -1,1 +1,1 @@
-export { GET, POST, PATCH } from "@/modules/activos/api/licenciasController";
+export { GET } from "@/modules/activos/api/licenciasController";

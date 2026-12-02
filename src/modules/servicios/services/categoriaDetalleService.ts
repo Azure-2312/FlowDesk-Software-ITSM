@@ -1,19 +1,7 @@
-import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
+import { llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { validarTexto, validarNumeroPositivo, validarSlaTiempos } from "@/shared/lib/validaciones";
 import type { ContextoAuditoriaCategoria } from "@/modules/servicios/services/categoriaService";
-
-export async function obtenerCategoriaDetalle(idCategoria: number) {
-  const categoria = await llamarFuncionFila("fn_categoria_detalle", [idCategoria]);
-
-  if (!categoria) {
-    throw new ErrorDominio("Categoría no encontrada.", 404);
-  }
-
-  const servicios = await llamarFuncion("fn_categoria_servicios", [idCategoria]);
-
-  return { categoria, servicios };
-}
 
 export async function actualizarCategoria(
   idCategoria: number,

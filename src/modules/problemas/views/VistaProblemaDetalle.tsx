@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Ticket, SesionUsuario, Problema, ErrorConocido } from "@/types";
-import { PresentadorProblema } from "@/modules/tickets/ui";
+import PresentadorProblema from "@/modules/tickets/presentadores/PresentadorProblema";
 import VistaAnalisisProblemas from "./VistaAnalisisProblemas";
 import GestionEstadoProblema from "@/modules/problemas/components/GestionEstadoProblema";
 

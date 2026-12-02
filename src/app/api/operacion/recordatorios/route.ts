@@ -1,1 +1,1 @@
-export { GET, POST, PATCH } from "@/modules/operacion/api/recordatoriosController";
+export { GET } from "@/modules/operacion/api/recordatoriosController";

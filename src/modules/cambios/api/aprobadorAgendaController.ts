@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { CAPACIDADES } from "@/shared/lib/capacidades";
 import { ErrorDominio, respuestaError } from "@/shared/lib/errores";
 import { perfilPermitido, sesionConCapacidad } from "@/shared/lib/api-auth";
-import { listarReuniones, listarCambiosParaAgenda, crearReunion, actualizarReunion } from "@/modules/cambios";
+import {
+  listarReuniones,
+  listarCambiosParaAgenda,
+  crearReunion,
+  actualizarReunion,
+} from "@/modules/cambios/services/cabGestionService";
 
 export const dynamic = "force-dynamic";
 

@@ -3,7 +3,7 @@ import { CAPACIDADES } from "@/shared/lib/capacidades";
 import { ErrorDominio, respuestaError } from "@/shared/lib/errores";
 import { perfilPermitido, sesionConCapacidad } from "@/shared/lib/api-auth";
 import { listarAprobacionesTecnicas } from "@/modules/servicios/services/supervisionService";
-import { resolverAprobacionTecnica } from "@/modules/cambios";
+import { resolverAprobacionTecnica } from "@/modules/cambios/services/supervisionCambiosService";
 
 export const dynamic = "force-dynamic";
 

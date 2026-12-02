@@ -1,28 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ticketDetalleGet as obtenerTicket, ticketDetallePatch as actualizarTicket } from "@/modules/tickets";
-import { obtenerIdTipoTicketPorCodigo } from "@/modules/incidentes/incidentesService";
+import { GET as obtenerTicket, PATCH as actualizarTicket } from "@/modules/tickets/api/ticketDetalleController";
+import { obtenerIdTipoTicketPorCodigo } from "@/modules/tickets/services/tipoTicketService";
 
 type Contexto = { params: { id: string } };
 
-async function validarTipo(req: NextRequest, context: Contexto) {
-  const respuesta = await obtenerTicket(req, context);
-  if (!respuesta.ok) return { respuesta };
-  const data = await respuesta.clone().json();
+/** Lee el detalle (con los permisos del ticket) y comprueba que sea del tipo INCIDENTE. */
+async function leerDelTipo(req: NextRequest, context: Contexto): Promise<{ detalle: Response; valido: boolean }> {
+  const detalle = await obtenerTicket(req, context);
+  if (!detalle.ok) return { detalle, valido: false };
+  const data = await detalle.clone().json();
   const tipo = await obtenerIdTipoTicketPorCodigo("INCIDENTE");
   if (!tipo || Number(data.ticket?.id_tipo_ticket) !== Number(tipo)) {
-    return { respuesta: NextResponse.json({ error: "Incidente no encontrado." }, { status: 404 }) };
+    return { detalle: NextResponse.json({ error: "Incidente no encontrado." }, { status: 404 }), valido: false };
   }
-  return { respuesta: null };
+  return { detalle, valido: true };
 }
 
 export async function GET(req: NextRequest, context: Contexto) {
-  const validacion = await validarTipo(req, context);
-  if (validacion.respuesta) return validacion.respuesta;
-  return obtenerTicket(req, context);
+  return (await leerDelTipo(req, context)).detalle;
 }
 
 export async function PATCH(req: NextRequest, context: Contexto) {
-  const validacion = await validarTipo(req, context);
-  if (validacion.respuesta) return validacion.respuesta;
+  const { detalle, valido } = await leerDelTipo(req, context);
+  if (!valido) return detalle;
   return actualizarTicket(req, context);
 }

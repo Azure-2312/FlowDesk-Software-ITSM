@@ -1,5 +1,5 @@
 import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
-import { compararClave, hashearClave, validarFortalezaClave } from "./authService";
+import { compararClave, hashearClave, validarFortalezaClave } from "@/shared/lib/auth";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { Usuario, Perfil, SesionUsuario } from "@/types";
 

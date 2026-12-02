@@ -638,15 +638,3 @@ export async function publicarConfiguracionTiposModelosAtributos(idUsuario: numb
   };
 }
 
-export async function descartarBorradorTiposModelosAtributos(idUsuario: number, pestana: string) {
-  if (!pestana) {
-    throw new ErrorDominio("Pestaña requerida");
-  }
-
-  await llamarProcedimiento("sp_version_descartar_borrador", ["activos_y_cmdb", "1.5.1", pestana]);
-
-  const recursoLock = `activos:1.5.1:${pestana}`;
-  await llamarProcedimiento("sp_edicion_liberar_propia", [recursoLock, idUsuario]);
-
-  return { ok: true, mensaje: "Borrador descartado correctamente" };
-}

@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { CAPACIDADES } from "@/shared/lib/capacidades";
 import { ErrorDominio, respuestaError } from "@/shared/lib/errores";
 import { sesionConCapacidad } from "@/shared/lib/api-auth";
-import { listarProgramacion, programarCambio } from "@/modules/cambios";
-import { validarProgramacion } from "@/modules/cambios";
+import { listarProgramacion, programarCambio } from "@/modules/cambios/services/cambiosGestionService";
+import { validarProgramacion } from "@/modules/cambios/services/conflictosService";
 
 export const dynamic = "force-dynamic";
 

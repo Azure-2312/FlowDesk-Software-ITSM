@@ -472,66 +472,6 @@ export async function obtenerConfiguracionCmdbRelaciones(idUsuario: number | und
     };
 }
 
-export async function procesarAccionCmdbRelaciones(idUsuario: number, body: any) {
-  const { pestana, instantanea, accion, motivo } = body;
-
-  if (!pestana) {
-    throw new ErrorDominio("Pestaña no especificada");
-  }
-
-  if (accion === "restaurar_fabrica") {
-    const valoresFabrica = VALORES_FABRICA_154[pestana];
-    if (!valoresFabrica) {
-      throw new ErrorDominio("No existen valores de fábrica para esta pestaña");
-    }
-
-    await llamarProcedimiento("sp_version_descartar_borrador", ["activos_y_cmdb", "1.5.4", pestana]);
-
-    await llamarProcedimientoFila("sp_version_registrar", [
-      "activos_y_cmdb",
-      "1.5.4",
-      pestana,
-      1,
-      false,
-      true,
-      JSON.stringify(valoresFabrica),
-      null,
-      "Restauración a valores de fábrica",
-      null,
-      idUsuario,
-    ], 3);
-
-    return { ok: true, mensaje: "Valores de fábrica restablecidos en el borrador" };
-  }
-
-  // Guardar borrador
-  await llamarProcedimiento("sp_version_descartar_borrador", ["activos_y_cmdb", "1.5.4", pestana]);
-
-  const resBorrador = await llamarProcedimientoFila("sp_version_registrar", [
-    "activos_y_cmdb",
-    "1.5.4",
-    pestana,
-    1,
-    false,
-    true,
-    JSON.stringify(instantanea),
-    null,
-    motivo || "Borrador de configuración CMDB guardado",
-    null,
-    idUsuario,
-  ], 3);
-
-  // Actualizar bloqueo por 15 minutos
-  const recursoLock = `activos:1.5.4:${pestana}`;
-  await llamarProcedimiento("sp_edicion_tomar", [recursoLock, idUsuario]);
-
-  return {
-    ok: true,
-    mensaje: "Borrador de CMDB guardado exitosamente",
-    id_version: resBorrador.id_version
-  };
-}
-
 export async function publicarConfiguracionCmdbRelaciones(idUsuario: number, body: any) {
   const { pestana, instantanea, motivo, diferencias } = body;
 
@@ -582,15 +522,3 @@ export async function publicarConfiguracionCmdbRelaciones(idUsuario: number, bod
   };
 }
 
-export async function descartarBorradorCmdbRelaciones(idUsuario: number, pestana: string) {
-  if (!pestana) {
-    throw new ErrorDominio("Pestaña no especificada");
-  }
-
-  await llamarProcedimiento("sp_version_descartar_borrador", ["activos_y_cmdb", "1.5.4", pestana]);
-
-  const recursoLock = `activos:1.5.4:${pestana}`;
-  await llamarProcedimiento("sp_edicion_liberar_propia", [recursoLock, idUsuario]);
-
-  return { ok: true, mensaje: "Borrador de CMDB descartado exitosamente" };
-}

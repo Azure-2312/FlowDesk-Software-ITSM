@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { CAPACIDADES } from "@/shared/lib/capacidades";
 import { ErrorDominio, respuestaError } from "@/shared/lib/errores";
 import { sesionConCapacidad } from "@/shared/lib/api-auth";
-import { obtenerPanelAprobador } from "@/modules/cambios";
+import { obtenerPanelAprobador } from "@/modules/cambios/services/aprobacionesService";
 
 export const dynamic = "force-dynamic";
 
