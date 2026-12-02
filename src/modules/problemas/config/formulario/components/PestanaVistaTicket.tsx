@@ -41,7 +41,6 @@ export const PestanaVistaTicket: React.FC<PestanaVistaTicketProps> = ({
   const [listaCabecera, setListaCabecera] = useState<ElementoCabecera[]>(cabecera);
   const [listaPestanas, setListaPestanas] = useState<PestanaTicketConfig[]>(pestanas);
   const [modalCamposPestana, setModalCamposPestana] = useState<string | null>(null);
-  const [guardando, setGuardando] = useState(false);
   const [mensajeExito, setMensajeExito] = useState("");
 
   // Se resincroniza cuando el padre termina de cargar (o recarga) la configuración,

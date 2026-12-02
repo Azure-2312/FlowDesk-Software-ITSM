@@ -10,7 +10,7 @@ interface PestanaConflictosCapacidadProps {
   usuarios: any[];
 }
 
-export function PestanaConflictosCapacidad({ config, onChange, servicios, ciList, usuarios }: PestanaConflictosCapacidadProps) {
+export function PestanaConflictosCapacidad({ config, onChange }: PestanaConflictosCapacidadProps) {
   const reglas: any[] = config.reglas || [];
 
   const actualizarRegla = (codigo: string, campo: string, valor: any) => {

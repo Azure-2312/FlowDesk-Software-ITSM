@@ -74,7 +74,6 @@ export const PestanaPrioridad: React.FC<PestanaPrioridadProps> = ({
     tooltips_urgencia: { ...TOOLTIPS_DEFECTO.tooltips_urgencia, ...(config?.tooltips_urgencia || {}) },
   });
   const [celdasLocal, setCeldasLocal] = useState<any[]>(celdasProblemas || []);
-  const [guardando, setGuardando] = useState(false);
 
   // Solo se avisa al padre cuando el USUARIO cambia algo. Si también se avisara al
   // resincronizar desde las props, padre e hijo se actualizarían mutuamente sin fin
@@ -115,10 +114,6 @@ export const PestanaPrioridad: React.FC<PestanaPrioridadProps> = ({
     return { backgroundColor: c.bg, color: c.text };
   };
 
-  const etiquetaPrioridad = (idPrioridad: number) => {
-    const prioridad = obtenerPrioridad(idPrioridad);
-    return prioridad ? `${prioridad.codigo} - ${prioridad.nombre}` : `P${idPrioridad}`;
-  };
 
   const actualizarCelda = (nivelImpacto: number, nivelUrgencia: number, idPrioridad: number) => {
     editadoPorUsuario.current = true;

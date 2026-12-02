@@ -105,7 +105,6 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
   const esTecnico = idPerfilActivo === 2;
   const esSolicitante = idPerfilActivo === 3;
   const esSupervisor = idPerfilActivo === 4;
-  const esGestorArea = idPerfilActivo === 5;
   const esSupervisorOAdmin = esSupervisor || esAdmin;
 
   if (esSupervisor) {
@@ -157,7 +156,6 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
     if (decision === "RECHAZADO" && (!body.comentario_aprobacion || body.comentario_aprobacion.trim().length < 5)) {
       throw new ErrorDominio("Indica el motivo del rechazo (mínimo 5 caracteres).");
     }
-    const comentarioAprob = body.comentario_aprobacion?.trim() || `Decisión de aprobación: ${decision}`;
 
     // Delegar compuerta de aprobación al Stored Procedure: sp_resolver_aprobacion_ticket
     // Registra ticket_aprobacion, actualiza ticket_solicitud, transiciona ticket y bitácora en una llamada atómica.

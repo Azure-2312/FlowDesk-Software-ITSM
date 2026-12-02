@@ -205,7 +205,7 @@ export async function crearMantenimiento(idUsuario: number, body: any) {
   return { mensaje: "Mantenimiento programado.", mantenimiento: fila };
 }
 
-export async function actualizarMantenimiento(idUsuario: number, body: any) {
+export async function actualizarMantenimiento(body: any) {
   const idMantenimiento = Number(body.id_mantenimiento);
   if (!idMantenimiento) throw new ErrorDominio("Falta el identificador del mantenimiento.");
   const estado = body.estado ? String(body.estado).toUpperCase() : null;
@@ -226,7 +226,7 @@ export async function listarBajas() {
   return llamarFuncion("fn_solicitud_baja_activo_listar_bajas");
 }
 
-export async function registrarDisposicion(idUsuario: number, body: any) {
+export async function registrarDisposicion(body: any) {
   const idSolicitud = Number(body.id_solicitud);
   if (!idSolicitud) throw new ErrorDominio("Falta el identificador de la solicitud.");
   const destino = String(body.destino_final || "").toUpperCase();

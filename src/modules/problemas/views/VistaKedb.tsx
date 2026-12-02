@@ -2,8 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { TablaDobleScroll } from "@/shared/components/ui/TablaDobleScroll";
 import Pestanas from "@/shared/components/ui/Pestanas";
 
 interface ErrorConocidoItem {
@@ -23,7 +21,6 @@ interface ErrorConocidoItem {
 }
 
 export default function VistaKedb() {
-  const router = useRouter();
   const [pestanaActiva, setPestanaActiva] = useState<"plantillas" | "registrar" | "aprobar">("plantillas");
   const [items, setItems] = useState<ErrorConocidoItem[]>([]);
   const [propuestas, setPropuestas] = useState<any[]>([]);

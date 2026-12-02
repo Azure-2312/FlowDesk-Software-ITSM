@@ -173,65 +173,7 @@ function ContenidoConfiguracionVistasTickets({
     }));
   }
 
-  async function guardarCambiosVistas() {
-    setGuardando(true);
-    setError(null);
-    setMensajeExito(null);
-    try {
-      const res = await fetch("/api/operacion/configuracion", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clave: "vistas_ticket_perfil",
-          valor: vistas,
-          descripcion: "Políticas de visibilidad y acceso a tipos de ticket y secciones por perfil y usuario",
-        }),
-      });
 
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "No se pudo guardar la configuración.");
-        return;
-      }
-
-      setMensajeExito("Políticas de vistas actualizadas y registradas en auditoría exitosamente.");
-      setTimeout(() => setMensajeExito(null), 4000);
-    } catch {
-      setError("Error de conexión al guardar cambios.");
-    } finally {
-      setGuardando(false);
-    }
-  }
-
-  async function guardarCambiosFlujoEstados() {
-    setGuardando(true);
-    setError(null);
-    setMensajeExito(null);
-    try {
-      const res = await fetch("/api/operacion/configuracion", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clave: "flujo_estados_acciones",
-          valor: flujoEstados,
-          descripcion: "Parámetros y compuertas de la máquina de estados y ciclo de vida de tickets",
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "No se pudo guardar la configuración de estados.");
-        return;
-      }
-
-      setMensajeExito("Reglas del flujo de estados y acciones actualizadas con éxito.");
-      setTimeout(() => setMensajeExito(null), 4000);
-    } catch {
-      setError("Error de conexión al guardar reglas del flujo.");
-    } finally {
-      setGuardando(false);
-    }
-  }
 
   async function guardarConfiguracionTotal() {
     setGuardando(true);

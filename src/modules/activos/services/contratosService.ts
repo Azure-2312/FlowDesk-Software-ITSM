@@ -39,7 +39,7 @@ export async function crearContrato(idUsuario: number, body: any) {
   return { mensaje: "Contrato registrado.", contrato: fila };
 }
 
-export async function actualizarContrato(idUsuario: number, body: any) {
+export async function actualizarContrato(body: any) {
   const idContrato = Number(body.id_contrato);
   if (!idContrato) throw new ErrorDominio("Falta el identificador del contrato.");
   const estado = body.estado ? String(body.estado).toUpperCase() : null;
@@ -83,7 +83,7 @@ export async function crearRenovacion(idUsuario: number, body: any) {
   return { mensaje: "Solicitud de renovación registrada.", renovacion: fila };
 }
 
-export async function resolverRenovacion(idUsuario: number, body: any) {
+export async function resolverRenovacion(body: any) {
   const idRenovacion = Number(body.id_renovacion);
   if (!idRenovacion) throw new ErrorDominio("Falta el identificador de la renovación.");
   const estado = String(body.estado || "").toUpperCase();

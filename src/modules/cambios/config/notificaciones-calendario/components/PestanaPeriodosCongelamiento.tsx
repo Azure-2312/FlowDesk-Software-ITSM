@@ -12,7 +12,7 @@ interface PestanaPeriodosCongelamientoProps {
   departamentos: any[];
 }
 
-export function PestanaPeriodosCongelamiento({ config, onChange, servicios, ciList, departamentos }: PestanaPeriodosCongelamientoProps) {
+export function PestanaPeriodosCongelamiento({ config, onChange }: PestanaPeriodosCongelamientoProps) {
   const [periodoEditando, setPeriodoEditando] = useState<any | null>(null);
   const [esNuevo, setEsNuevo] = useState(false);
   const [modalCsvAbierto, setModalCsvAbierto] = useState(false);

@@ -86,15 +86,8 @@ export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: Vist
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
 
   // Estados de control de versiones y autoría
-  const [versionPublicada, setVersionPublicada] = useState<number>(1);
-  const [fechaPublicada, setFechaPublicada] = useState<string>("");
-  const [autorPublicada, setAutorPublicada] = useState<string>("");
-  const [hayBorrador, setHayBorrador] = useState<boolean>(false);
   const [guardando, setGuardando] = useState<boolean>(false);
-  const [publicando, setPublicando] = useState<boolean>(false);
   const [bloqueadoPorOtro, setBloqueadoPorOtro] = useState<string | undefined>(undefined);
-  const [puedePublicar, setPuedePublicar] = useState<boolean>(true);
-  const [puedeEditar, setPuedeEditar] = useState<boolean>(true);
 
   // Datos específicos de pestañas y tracking de modificaciones
   const [configSnapshot, setConfigSnapshot] = useState<any>({});
@@ -103,12 +96,6 @@ export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: Vist
   const [camposPersonalizados, setCamposPersonalizados] = useState<any[]>([]);
   const [limiteCampos, setLimiteCampos] = useState<number>(30);
 
-  // Modales
-  const [modalPublicarAbierto, setModalPublicarAbierto] = useState<boolean>(false);
-  const [modalHistorialAbierto, setModalHistorialAbierto] = useState<boolean>(false);
-  const [modalRestaurarAbierto, setModalRestaurarAbierto] = useState<boolean>(false);
-  const [versionesHistorial, setVersionesHistorial] = useState<any[]>([]);
-  const [rfcsAbiertasAfectadas, setRfcsAbiertasAfectadas] = useState<number>(0);
 
   // --------------------------------------------------------------------------
   // 3. CONSULTA A LA API REST: Carga de configuración de borrador o publicada
@@ -127,10 +114,6 @@ export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: Vist
       const dataCP = await resCP.json();
 
       if (dataConfig.ok) {
-        setVersionPublicada(dataConfig.version_publicada || 1);
-        setFechaPublicada(dataConfig.fecha_publicacion || "");
-        setAutorPublicada(dataConfig.autor_publicacion || "");
-        setHayBorrador(dataConfig.tiene_borrador);
         const snap = dataConfig.configuracion || {};
         setConfigSnapshot(snap);
         setSnapshotsPorTab((prev) => ({
@@ -167,7 +150,6 @@ export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: Vist
     setConfigSnapshot(nuevaConfig);
     setSnapshotsPorTab((prev) => ({ ...prev, [pestanaId]: nuevaConfig }));
     setTabsModificadas((prev) => new Set(prev).add(pestanaId));
-    setHayBorrador(true);
   };
 
   // --------------------------------------------------------------------------
@@ -198,7 +180,6 @@ export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: Vist
       }
 
       setTabsModificadas(new Set());
-      setHayBorrador(true);
       alert("Configuración de cambios guardada exitosamente.");
     } catch (err: any) {
       console.error("Error al guardar borrador:", err);
@@ -208,163 +189,12 @@ export default function ConfiguracionFormularioCambiosPage({ pestanaFija }: Vist
     }
   };
 
-  // Abrir modal de publicación
-  const handleAbrirPublicar = async () => {
-    try {
-      const resCount = await fetch("/api/cambios");
-      const rfcs = await resCount.json();
-      const abiertas = Array.isArray(rfcs)
-        ? rfcs.filter((r) => ![6, 7, 8].includes(r.id_estado)).length
-        : 0;
-      setRfcsAbiertasAfectadas(abiertas);
-      setModalPublicarAbierto(true);
-    } catch (err) {
-      setRfcsAbiertasAfectadas(0);
-      setModalPublicarAbierto(true);
-    }
-  };
 
-  // Confirmar publicación
-  const handleConfirmarPublicacion = async (motivo: string) => {
-    try {
-      setPublicando(true);
-      const res = await fetch("/api/cambios/configuracion/formulario/configuracion", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          pantalla: "1.3.3.1",
-          pestana: tabActiva,
-          instantanea: configSnapshot,
-          motivo,
-          diferencias: { tipo: "modificacion_general", pestana: tabActiva },
-        }),
-      });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Error al publicar la configuración.");
-      }
 
-      alert(data.mensaje || "Versión publicada exitosamente.");
-      setHayBorrador(false);
-      cargarDatos();
-    } finally {
-      setPublicando(false);
-    }
-  };
 
-  // Descartar borrador
-  const handleDescartarBorrador = async () => {
-    if (!confirm("Se perderán todos los cambios del borrador sin publicar. ¿Desea continuar?")) return;
-    try {
-      const res = await fetch(`/api/cambios/configuracion/formulario/configuracion?pantalla=1.3.3.1&pestana=${tabActiva}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        setHayBorrador(false);
-        cargarDatos();
-      }
-    } catch (err) {
-      console.error("Error al descartar:", err);
-    }
-  };
 
-  // Restaurar fábrica
-  const handleRestaurarFabrica = async () => {
-    try {
-      const res = await fetch("/api/cambios/configuracion/formulario/configuracion", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          pantalla: "1.3.3.1",
-          pestana: tabActiva,
-          accion: "restaurar_fabrica",
-        }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setHayBorrador(true);
-        if (data.instantanea) setConfigSnapshot(data.instantanea);
-        cargarDatos();
-      }
-    } catch (err) {
-      console.error("Error al restaurar fábrica:", err);
-    }
-  };
 
-  // Ver historial de versiones
-  const handleVerHistorial = async () => {
-    try {
-      const res = await fetch(`/api/cambios/configuracion/formulario/configuracion?pantalla=1.3.3.1&pestana=${tabActiva}`);
-      const data = await res.json();
-      if (data.ok) {
-        setVersionesHistorial([
-          {
-            id_version: 1,
-            numero_version: data.version_publicada || 1,
-            fecha_creacion: data.fecha_publicacion || new Date().toISOString(),
-            autor_nombre: data.autor_publicacion || "Sistema ITSM",
-            motivo: "Versión de fábrica inicial ITIL v4",
-            instantanea: data.configuracion,
-          },
-        ]);
-        setModalHistorialAbierto(true);
-      }
-    } catch (err) {
-      console.error("Error al consultar historial:", err);
-    }
-  };
-
-  // Exportar configuración a JSON
-  const handleExportar = () => {
-    const jsonStr = JSON.stringify(
-      {
-        modulo: "gestion_de_cambios",
-        pantalla: "1.3.3.1",
-        pestana: tabActiva,
-        version: versionPublicada,
-        fecha: new Date().toISOString(),
-        configuracion: configSnapshot,
-      },
-      null,
-      2
-    );
-    const blob = new Blob([jsonStr], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `config_cambios_${tabActiva}_v${versionPublicada}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  // Importar configuración desde JSON
-  const handleImportar = () => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".json";
-    input.onchange = (e: any) => {
-      const file = e.target?.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (re) => {
-        try {
-          const parsed = JSON.parse(re.target?.result as string);
-          if (parsed.configuracion) {
-            setConfigSnapshot(parsed.configuracion);
-            setHayBorrador(true);
-            alert("Configuración cargada en borrador. Revise y publique cuando esté listo.");
-          } else {
-            alert("El archivo JSON no tiene un formato válido de configuración.");
-          }
-        } catch (err) {
-          alert("Error al leer el archivo JSON.");
-        }
-      };
-      reader.readAsText(file);
-    };
-    input.click();
-  };
 
   const pestanaActualInfo = PESTANAS_INFO[tabActiva];
 

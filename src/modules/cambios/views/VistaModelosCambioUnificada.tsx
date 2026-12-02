@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Pestanas from "@/shared/components/ui/Pestanas";
-import { useRouter } from "next/navigation";
 import { ACCIONES } from "@/shared/lib/capacidades";
 import { usePuede } from "@/shared/components/layout/PermisosProvider";
 
@@ -39,7 +38,6 @@ export default function VistaModelosCambioUnificada() {
   const puedeProponer = usePuede(ACCIONES.CAMBIO_MODELO_PROPONER);
   const puedeAprobar = usePuede(ACCIONES.CAMBIO_MODELO_APROBAR);
   const puedeRfc = usePuede(ACCIONES.CAMBIO_RFC_REGISTRAR);
-  const router = useRouter();
   const [pestanaActiva, setPestanaActiva] = useState<"plantillas" | "crear" | "aprobar">("plantillas");
   const [items, setItems] = useState<ModeloEstandar[]>([]);
   const [cargando, setCargando] = useState(true);

@@ -41,8 +41,6 @@ const SECCIONES_ALTA_IDS = ["sec_identificacion", "sec_alcance", "sec_clasificac
 export const PestanaCampos: React.FC<PestanaCamposProps> = ({
   secciones = [],
   onChangeSecciones,
-  camposPersonalizados = [],
-  onIrACamposPersonalizados,
   puedeEditar = true,
 }) => {
   const [campoEditando, setCampoEditando] = useState<{ seccionId: string; campo: CampoFormulario } | null>(null);
@@ -87,8 +85,6 @@ export const PestanaCampos: React.FC<PestanaCamposProps> = ({
   // En la vista de Alta, solo se configuran las de Alta. En la de Edición se presentan ambas con su herencia explícita.
   const seccionesVisiblesEnLienzo = formularioActivo === "alta" ? seccionesAlta : secciones;
 
-  // Contadores según formulario activo
-  const totalCampos = seccionesVisiblesEnLienzo.reduce((acc, s) => acc + (s.campos?.length || 0), 0);
   const totalVisibles = seccionesVisiblesEnLienzo.reduce((acc, s) => acc + (s.campos?.filter((c) => c.visible).length || 0), 0);
   const totalObligatorios = seccionesVisiblesEnLienzo.reduce(
     (acc, s) => acc + (s.campos?.filter((c) => c.visible && c.obligatorio === "si").length || 0),

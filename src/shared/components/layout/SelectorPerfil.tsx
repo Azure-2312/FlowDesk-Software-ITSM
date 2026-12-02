@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { PerfilBasico } from "@/types";
 
 interface Props {
@@ -10,7 +9,6 @@ interface Props {
 }
 
 export default function SelectorPerfilActivo({ perfiles, perfilActivo }: Props) {
-  const router = useRouter();
   const [abierto, setAbierto] = useState(false);
   const [cambiandoA, setCambiandoA] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);

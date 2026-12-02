@@ -49,7 +49,7 @@ export async function PUT(req: NextRequest) {
 
   try {
     const body = await req.json();
-    return NextResponse.json(await registrarDisposicion(sesion.id_usuario, body));
+    return NextResponse.json(await registrarDisposicion(body));
   } catch (err) {
     if (!(err instanceof ErrorDominio)) console.error("Error al registrar la disposición:", err);
     const { error: mensaje, status } = respuestaError(err, "Error al registrar la disposición");

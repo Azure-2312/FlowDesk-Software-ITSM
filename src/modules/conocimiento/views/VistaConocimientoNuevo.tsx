@@ -8,7 +8,7 @@ export default function PaginaCrearArticulo() {
 
   const [titulo, setTitulo] = useState("");
   const [contenido, setContenido] = useState("");
-  const [idCategoria, setIdCategoria] = useState(1);
+  const [idCategoria] = useState(1);
   const [plantilla, setPlantilla] = useState("libre");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);

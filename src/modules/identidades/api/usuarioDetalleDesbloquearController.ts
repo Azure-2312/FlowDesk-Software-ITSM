@@ -16,7 +16,7 @@ interface Contexto {
   params: { id: string };
 }
 
-export async function POST(req: NextRequest, { params }: Contexto) {
+export async function POST(_req: NextRequest, { params }: Contexto) {
   const sesion = obtenerSesionActual();
   if (!sesion) {
     return NextResponse.json({ error: "No hay sesión activa" }, { status: 401 });

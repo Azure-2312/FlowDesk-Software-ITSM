@@ -91,12 +91,9 @@ export default function CmdbRelacionesConfigPage({
   };
 
   // Estados de control y autoría
-  const [versionPublicada, setVersionPublicada] = useState<number>(1);
-  const [fechaPublicada, setFechaPublicada] = useState<string>("");
-  const [autorPublicada, setAutorPublicada] = useState<string>("");
   const [guardando, setGuardando] = useState<boolean>(false);
   const [bloqueadoPorOtro, setBloqueadoPorOtro] = useState<string | undefined>(undefined);
-  const [puedeEditar, setPuedeEditar] = useState<boolean>(true);
+  const [puedeEditar] = useState<boolean>(true);
 
   // Snapshot de datos de la pestaña actual y tracking de pestañas modificadas
   const [configSnapshot, setConfigSnapshot] = useState<any>({});
@@ -125,9 +122,6 @@ export default function CmdbRelacionesConfigPage({
       const data = await res.json();
 
       if (res.ok) {
-        setVersionPublicada(data.version_publicada?.numero_version || 1);
-        setFechaPublicada(data.version_publicada?.fecha_creacion || "");
-        setAutorPublicada(data.version_publicada?.autor_nombre || "Administrador");
 
         const snapshotActual = data.borrador?.instantanea || data.version_publicada?.instantanea || {};
         setConfigSnapshot(snapshotActual);

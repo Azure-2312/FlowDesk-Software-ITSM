@@ -183,7 +183,6 @@ export const PestanaCampos: React.FC<PestanaCamposProps> = ({
   secciones = [],
   onChangeSecciones,
   camposPersonalizados = [],
-  onIrACamposPersonalizados,
   puedeEditar = true,
 }) => {
   const [campoEditando, setCampoEditando] = useState<{ seccionId: string; campo: CampoFormulario } | null>(null);
@@ -304,11 +303,6 @@ export const PestanaCampos: React.FC<PestanaCamposProps> = ({
 
   const seccionesVisiblesEnLienzo = obtenerSeccionesActivas();
 
-  // Contadores dinámicos filtrados por tipo de cambio y fase
-  const totalCampos = seccionesVisiblesEnLienzo.reduce(
-    (acc, s) => acc + (s.campos?.filter(campoAplicaATipoYFase).length || 0),
-    0
-  );
   const totalVisibles = seccionesVisiblesEnLienzo.reduce(
     (acc, s) => acc + (s.campos?.filter((c) => campoAplicaATipoYFase(c) && c.visible).length || 0),
     0

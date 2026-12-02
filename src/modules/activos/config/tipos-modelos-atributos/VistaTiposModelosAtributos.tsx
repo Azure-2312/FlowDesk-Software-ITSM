@@ -131,9 +131,6 @@ export default function TiposModelosAtributosPage({
   };
 
   // Estados de autoría y guardado
-  const [versionPublicada, setVersionPublicada] = useState<number>(1);
-  const [fechaPublicada, setFechaPublicada] = useState<string>("");
-  const [autorPublicada, setAutorPublicada] = useState<string>("");
   const [guardando, setGuardando] = useState<boolean>(false);
   const [bloqueadoPorOtro, setBloqueadoPorOtro] = useState<string | undefined>(undefined);
 
@@ -179,9 +176,6 @@ export default function TiposModelosAtributosPage({
       const data = await res.json();
 
       if (res.ok) {
-        setVersionPublicada(data.version_publicada?.numero_version || 1);
-        setFechaPublicada(data.version_publicada?.fecha_creacion || "");
-        setAutorPublicada(data.version_publicada?.autor_nombre || "Administrador");
 
         const snapshotActual = data.borrador?.instantanea || data.version_publicada?.instantanea || {};
         setConfigSnapshot(snapshotActual);
@@ -252,55 +246,7 @@ export default function TiposModelosAtributosPage({
     }
   };
 
-  // Exportar configuración a archivo JSON
-  const handleExportar = () => {
-    const jsonStr = JSON.stringify(
-      {
-        modulo: "activos_y_cmdb",
-        pantalla: "1.5.1",
-        pestana: tabActiva,
-        version: versionPublicada,
-        fecha: new Date().toISOString(),
-        configuracion: configSnapshot
-      },
-      null,
-      2
-    );
-    const blob = new Blob([jsonStr], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `config_activos_151_${tabActiva}_v${versionPublicada}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    mostrarToast("Configuración exportada en formato JSON firmado.");
-  };
 
-  // Importar configuración desde archivo JSON
-  const handleImportar = () => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".json";
-    input.onchange = async (e: any) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        const text = await file.text();
-        const json = JSON.parse(text);
-        if (json.modulo !== "activos_y_cmdb" || json.pantalla !== "1.5.1") {
-          alert("El archivo JSON no corresponde a la configuración de Activos y CMDB.");
-          return;
-        }
-        if (json.configuracion) {
-          setConfigSnapshot(json.configuracion);
-          mostrarToast("Configuración cargada desde JSON. Haga clic en 'Guardar Configuración' para aplicar.");
-        }
-      } catch (err) {
-        alert("El archivo seleccionado no es un JSON válido.");
-      }
-    };
-    input.click();
-  };
 
   // Solicitar control concurrente
   const handleSolicitarControl = async () => {

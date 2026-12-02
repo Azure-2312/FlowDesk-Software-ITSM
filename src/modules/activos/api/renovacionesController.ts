@@ -34,12 +34,12 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const { sesion, error } = sesionConCapacidad(CAPACIDADES.PROVEEDORES_GESTIONAR);
+  const { error } = sesionConCapacidad(CAPACIDADES.PROVEEDORES_GESTIONAR);
   if (error) return error;
 
   try {
     const body = await req.json();
-    return NextResponse.json(await resolverRenovacion(sesion.id_usuario, body));
+    return NextResponse.json(await resolverRenovacion(body));
   } catch (err) {
     if (!(err instanceof ErrorDominio)) console.error("Error al resolver renovación:", err);
     const { error: mensaje, status } = respuestaError(err, "Error al actualizar la renovación");

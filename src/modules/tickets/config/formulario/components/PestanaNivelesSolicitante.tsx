@@ -95,7 +95,6 @@ export const PestanaNivelesSolicitante = React.forwardRef<PestanaNivelesSolicita
   (_, ref) => {
     const [configNiveles, setConfigNiveles] = useState<ConfiguracionNiveles>(CONFIG_PREDETERMINADA_NIVELES);
     const [nivelSeleccionado, setNivelSeleccionado] = useState<number>(4); // Por defecto Operativo (Técnicos)
-    const [guardando, setGuardando] = useState<boolean>(false);
     const [mensajeExito, setMensajeExito] = useState<string | null>(null);
     const [errorGuardado, setErrorGuardado] = useState<string | null>(null);
 
@@ -137,7 +136,6 @@ export const PestanaNivelesSolicitante = React.forwardRef<PestanaNivelesSolicita
 
   const guardarConfiguracion = React.useCallback(async () => {
     try {
-      setGuardando(true);
       setErrorGuardado(null);
       setMensajeExito(null);
 
@@ -163,7 +161,6 @@ export const PestanaNivelesSolicitante = React.forwardRef<PestanaNivelesSolicita
       setErrorGuardado(err.message || "Error al guardar la configuración de niveles");
       throw err;
     } finally {
-      setGuardando(false);
     }
   }, [configNiveles]);
 

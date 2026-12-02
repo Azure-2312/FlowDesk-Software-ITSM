@@ -4,8 +4,6 @@ import { useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ServicioCatalogo, ServicioFlujoPaso } from "@/types";
-import ConfiguracionObjetivosSla from "./ConfiguracionObjetivosSla";
-import GestionCategorias from "./GestionCategorias";
 import { validarTexto, validarNumeroPositivo, validarSlaTiempos } from "@/shared/lib/validaciones";
 import { AlertaCampo } from "@/shared/components/ui/AlertaCampo";
 import { TablaDobleScroll } from "@/shared/components/ui/TablaDobleScroll";
@@ -207,7 +205,6 @@ export function VistaCatalogoServicios({
   const [formDescripcion, setFormDescripcion] = useState<string>("");
 
   // Formulario de nuevo servicio
-  const [nuevoCodigo, setNuevoCodigo] = useState("");
   const [nuevoTipo, setNuevoTipo] = useState<number>(2);
   const [nuevaCategoria, setNuevaCategoria] = useState<number>(4);
   const [nuevoNombre, setNuevoNombre] = useState("");

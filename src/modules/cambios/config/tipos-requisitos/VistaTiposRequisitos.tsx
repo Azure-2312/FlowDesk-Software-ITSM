@@ -48,11 +48,8 @@ export default function ConfiguracionTiposRequisitosPage({ pestanaFija }: VistaT
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
 
   // Estados de control y autoría
-  const [versionPublicada, setVersionPublicada] = useState<number>(1);
-  const [fechaPublicada, setFechaPublicada] = useState<string>("");
   const [guardando, setGuardando] = useState<boolean>(false);
-  const [bloqueadoPorOtro, setBloqueadoPorOtro] = useState<string | undefined>(undefined);
-  const [puedeEditar, setPuedeEditar] = useState<boolean>(true);
+  const [puedeEditar] = useState<boolean>(true);
 
   // Snapshot activo
   const [configSnapshot, setConfigSnapshot] = useState<any>({});
@@ -69,11 +66,6 @@ export default function ConfiguracionTiposRequisitosPage({ pestanaFija }: VistaT
       if (!res.ok) throw new Error("Error al obtener la configuración del servidor");
       const data = await res.json();
 
-      setVersionPublicada(data.version_publicada?.numero_version || 1);
-      setFechaPublicada(data.version_publicada?.fecha_creacion || "");
-      setBloqueadoPorOtro(
-        data.bloqueo && !data.bloqueo.bloqueado_por_mi ? data.bloqueo.usuario_nombre : undefined
-      );
 
       const snap = data.borrador?.instantanea || data.version_publicada?.instantanea || {};
       setConfigSnapshot(snap);

@@ -69,7 +69,7 @@ export async function crearCampoPersonalizadoCambio(sesion: any, body: any) {
   };
 }
 
-export async function actualizarCampoPersonalizadoCambio(sesion: any, body: any) {
+export async function actualizarCampoPersonalizadoCambio(body: any) {
   const {
     id_campo,
     etiqueta,

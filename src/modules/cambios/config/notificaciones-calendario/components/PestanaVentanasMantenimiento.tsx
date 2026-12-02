@@ -21,7 +21,7 @@ const DIAS_SEMANA_MAP = [
   { id: 0, label: "Domingo" }
 ];
 
-export function PestanaVentanasMantenimiento({ config, onChange, servicios, departamentos }: PestanaVentanasMantenimientoProps) {
+export function PestanaVentanasMantenimiento({ config, onChange }: PestanaVentanasMantenimientoProps) {
   const [ventanaEditando, setVentanaEditando] = useState<any | null>(null);
   const [esNueva, setEsNueva] = useState(false);
   const [modalPreviaAbierto, setModalPreviaAbierto] = useState(false);

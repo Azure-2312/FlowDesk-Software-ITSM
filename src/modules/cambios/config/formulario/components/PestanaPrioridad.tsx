@@ -33,11 +33,9 @@ export const PestanaPrioridad: React.FC<PestanaPrioridadProps> = ({
   onChangeConfig,
 }) => {
   const [matrizInstitucional, setMatrizInstitucional] = useState<any[]>([]);
-  const [cargandoMatriz, setCargandoMatriz] = useState(false);
 
   useEffect(() => {
     async function cargarMatriz() {
-      setCargandoMatriz(true);
       try {
         const res = await fetch("/api/servicios/sla/matriz");
         const data = await res.json();
@@ -47,7 +45,6 @@ export const PestanaPrioridad: React.FC<PestanaPrioridadProps> = ({
       } catch (err) {
         console.error("Error al cargar matriz institucional:", err);
       } finally {
-        setCargandoMatriz(false);
       }
     }
     cargarMatriz();

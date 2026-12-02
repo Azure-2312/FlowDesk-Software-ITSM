@@ -118,7 +118,6 @@ export default function PaginaReportes() {
   const angP1 = (actP1 / totalActivosPrioridad) * 360;
   const angP2 = (actP2 / totalActivosPrioridad) * 360;
   const angP3 = (actP3 / totalActivosPrioridad) * 360;
-  const angP4 = (actP4 / totalActivosPrioridad) * 360;
 
   function exportarReporteCSV() {
     if (!indicadores) return;

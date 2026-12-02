@@ -19,15 +19,11 @@ interface Props {
   bloqueado: boolean;
 }
 
-export function PestanaUbicaciones({ datos, catalogoUbicaciones = [], onChange, bloqueado }: Props) {
+export function PestanaUbicaciones({ datos, catalogoUbicaciones = [], bloqueado }: Props) {
   const [ubicacionSeleccionada, setUbicacionSeleccionada] = useState<UbicacionNodo | null>(catalogoUbicaciones[0] || null);
   const [busqueda, setBusqueda] = useState("");
 
   // Formulario nueva ubicación
-  const [nuevoNombre, setNuevoNombre] = useState("");
-  const [nuevoCodigo, setNuevoCodigo] = useState("");
-  const [nuevoNivel, setNuevoNivel] = useState("PISO");
-  const [nuevaCapacidad, setNuevaCapacidad] = useState<number>(0);
 
   const ubicacionesFiltradas = catalogoUbicaciones.filter((u) =>
     u.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||

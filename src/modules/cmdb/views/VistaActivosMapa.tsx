@@ -155,15 +155,6 @@ export default function VistaActivosMapa() {
     return map;
   }, [nodosGrafico]);
 
-  const dimensionesSvg = useMemo(() => {
-    let maxX = 1000;
-    let maxY = 550;
-    nodosGrafico.forEach((n) => {
-      if (n.x + 220 > maxX) maxX = n.x + 220;
-      if (n.y + 120 > maxY) maxY = n.y + 120;
-    });
-    return { width: maxX, height: maxY };
-  }, [nodosGrafico]);
 
   // Manejo de Pan (arrastrar con el ratón)
   function handleMouseDown(e: React.MouseEvent) {

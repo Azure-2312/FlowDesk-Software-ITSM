@@ -60,9 +60,6 @@ export default function NotificacionesCalendarioPage() {
   const [solicitudControlEnviada, setSolicitudControlEnviada] = useState(false);
 
   // Estados de autoría y guardado
-  const [versionPublicada, setVersionPublicada] = useState<number>(1);
-  const [fechaPublicada, setFechaPublicada] = useState<string>("");
-  const [autorPublicada, setAutorPublicada] = useState<string>("");
   const [guardando, setGuardando] = useState<boolean>(false);
   const [bloqueadoPorOtro, setBloqueadoPorOtro] = useState<string | undefined>(undefined);
 
@@ -87,9 +84,6 @@ export default function NotificacionesCalendarioPage() {
       if (!res.ok) throw new Error("Error al obtener la configuración del servidor");
       const data = await res.json();
 
-      setVersionPublicada(data.version_publicada?.numero_version || 1);
-      setFechaPublicada(data.version_publicada?.fecha_creacion || "");
-      setAutorPublicada(data.version_publicada?.autor_nombre || "Sistema");
       setBloqueadoPorOtro(
         data.bloqueo && !data.bloqueo.bloqueado_por_mi ? data.bloqueo.usuario_nombre : undefined
       );
@@ -159,39 +153,7 @@ export default function NotificacionesCalendarioPage() {
     }
   };
 
-  // Exportar configuración a JSON
-  const handleExportar = () => {
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(configSnapshot, null, 2));
-    const downloadAnchor = document.createElement("a");
-    downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", `config_1.3.3.4_${tabActiva}_v${versionPublicada}.json`);
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
-  };
 
-  // Importar configuración desde JSON
-  const handleImportar = () => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".json";
-    input.onchange = (e: any) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        try {
-          const parsed = JSON.parse(event.target?.result as string);
-          setConfigSnapshot(parsed);
-          alert("Configuración cargada desde JSON. Haga clic en 'Guardar Configuración' para aplicar.");
-        } catch {
-          alert("El archivo seleccionado no es un JSON válido.");
-        }
-      };
-      reader.readAsText(file);
-    };
-    input.click();
-  };
 
   const infoPestana = PESTANAS_INFO[tabActiva];
   const deshabilitadoEdicion = !!bloqueadoPorOtro;

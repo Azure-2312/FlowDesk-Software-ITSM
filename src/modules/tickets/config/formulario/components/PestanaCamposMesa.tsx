@@ -336,7 +336,6 @@ export const PestanaCamposMesa = React.forwardRef<PestanaCamposMesaHandle, Pesta
     const [campoEditando, setCampoEditando] = useState<{ seccionId: string; campo: CampoMesa } | null>(null);
     const [arrastrando, setArrastrando] = useState<{ seccionId: string; index: number } | null>(null);
 
-  const [guardando, setGuardando] = useState(false);
   const [mensajeExito, setMensajeExito] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -471,7 +470,6 @@ export const PestanaCamposMesa = React.forwardRef<PestanaCamposMesaHandle, Pesta
 
   // Guardar configuración completa en el servidor
   const guardarConfiguracion = React.useCallback(async () => {
-    setGuardando(true);
     onEstadoGuardandoChange?.(true);
     setError(null);
     setMensajeExito(null);
@@ -516,7 +514,6 @@ export const PestanaCamposMesa = React.forwardRef<PestanaCamposMesaHandle, Pesta
     } catch {
       setError("Error de red al guardar la configuración.");
     } finally {
-      setGuardando(false);
       onEstadoGuardandoChange?.(false);
     }
   }, [secciones, tipo, onEstadoGuardandoChange]);

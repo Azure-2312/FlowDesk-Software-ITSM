@@ -24,7 +24,6 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const pantalla = searchParams.get("pantalla") || "1.3.3.1";
   const pestana = searchParams.get("pestana") || searchParams.get("ambito") || "campos";
-  const idPerfil = sesion.perfilActivo?.id_perfil;
 
   // Permiso de lectura: Administrador (1), Gestor de Cambios (8), Supervisor (4), Auditor (6)
   if (!sesionTieneCapacidad(sesion, CAPACIDADES.CAMBIOS_FORMULARIO_VER)) {
@@ -52,7 +51,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
 
-  const idPerfil = sesion.perfilActivo?.id_perfil;
   // Solo Administrador (1) y Gestor de Cambios (8) pueden editar borradores
   if (!sesionTieneCapacidad(sesion, CAPACIDADES.CAMBIOS_FORMULARIO_CONFIGURAR)) {
     return NextResponse.json({ error: "No autorizado para modificar la configuración de cambios." }, { status: 403 });
@@ -80,7 +78,6 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
 
-  const idPerfil = sesion.perfilActivo?.id_perfil;
   // Solo Administrador (1) y Gestor de Cambios (8) pueden publicar
   if (!sesionTieneCapacidad(sesion, CAPACIDADES.CAMBIOS_FORMULARIO_CONFIGURAR)) {
     return NextResponse.json({ error: "No autorizado para publicar cambios de configuración." }, { status: 403 });

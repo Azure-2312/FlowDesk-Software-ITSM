@@ -35,7 +35,6 @@ export interface MatrizPrioridadSlaProps {
 
 export function MatrizPrioridadSla({ onRegistrarGuardar, ocultarBotonGuardar = false }: MatrizPrioridadSlaProps = {}) {
   const [prioridades, setPrioridades] = useState<PrioridadTicket[]>([]);
-  const [celdasCompartidas, setCeldasCompartidas] = useState<CeldaMatriz[]>([]);
   const [celdasEditables, setCeldasEditables] = useState<CeldaMatriz[]>([]);
   const [config, setConfig] = useState<ConfigMatriz>({
     usar_matriz_propia: false,
@@ -71,7 +70,6 @@ export function MatrizPrioridadSla({ onRegistrarGuardar, ocultarBotonGuardar = f
         if (!res.ok || !data.ok) throw new Error(data.error || "Error al cargar matriz");
 
         setPrioridades(data.prioridades || []);
-        setCeldasCompartidas(data.celdas_compartidas || []);
         setCeldasEditables(data.celdas_compartidas || []);
         if (data.config) setConfig(data.config);
       } catch (err: any) {

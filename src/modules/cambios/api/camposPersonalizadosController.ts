@@ -73,7 +73,7 @@ export async function PUT(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const data = await actualizarCampoPersonalizadoCambio(sesion, body);
+    const data = await actualizarCampoPersonalizadoCambio(body);
     return NextResponse.json(data);
   } catch (error: any) {
     if (!(error instanceof ErrorDominio)) console.error("Error al actualizar campo personalizado:", error);

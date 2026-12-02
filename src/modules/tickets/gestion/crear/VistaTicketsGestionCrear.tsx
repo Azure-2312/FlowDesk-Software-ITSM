@@ -134,7 +134,6 @@ function ContenidoCrearTicket({
   const [idCi, setIdCi] = useState<string>("");
 
   // Registrar a nombre de otro / Selección de Solicitante
-  const [perfilesIds, setPerfilesIds] = useState<number[]>([]);
   const [idPerfilActivo, setIdPerfilActivo] = useState<number | null>(null);
   const [modoRegistro, setModoRegistro] = useState<"propio" | "otro">("propio");
   const [busquedaUsuario, setBusquedaUsuario] = useState("");
@@ -172,10 +171,6 @@ function ContenidoCrearTicket({
 
         if (resUser.usuario) {
           setUsuarioActual(resUser.usuario);
-        }
-
-        if (resUser.perfiles) {
-          setPerfilesIds(resUser.perfiles.map((p: any) => p.id_perfil));
         }
 
         if (resUser.perfilActivo?.id_perfil) {
@@ -258,25 +253,6 @@ function ContenidoCrearTicket({
       .catch(() => {});
   }, [idTipo]);
 
-  // Al cambiar la categoría grande (Incidente <-> Solicitud)
-  function cambiarCategoriaPrincipal(nuevoTipo: number) {
-    if (nuevoTipo === idTipo) return;
-    setIdTipo(nuevoTipo);
-    setIdServicio("");
-    setCamposDinamicos({});
-    setTitulo("");
-    setDescripcion("");
-    setJustificacion("");
-    setFechaLimiteDeseada("");
-    setIdCi("");
-    setEnNombreDeOtroValor("");
-
-    if (catalogos?.categorias) {
-      const primeraCat = catalogos.categorias.find((c) => c.id_tipo_ticket === nuevoTipo && c.estado_registro !== false);
-      if (primeraCat) setIdCategoria(primeraCat.id_categoria);
-      else setIdCategoria("");
-    }
-  }
 
   // Filtrar servicios acordes al tipo seleccionado (Incidente vs Solicitud)
   const serviciosDelTipo = (catalogos?.servicios || []).filter(
@@ -504,7 +480,6 @@ function ContenidoCrearTicket({
     (c) => c.id_tipo_ticket === idTipo && c.estado_registro !== false
   );
 
-  const categoriaActual = categoriasFiltradas.find((c) => c.id_categoria === idCategoria);
 
   // Cálculo de prioridad ITIL para incidentes (necesario antes del SLA dinámico)
   const nivelImpacto = catalogos?.impactos.find((i) => i.id_impacto === idImpacto)?.nivel || 2;

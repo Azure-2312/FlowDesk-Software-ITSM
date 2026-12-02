@@ -41,14 +41,7 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
 
   // Estados de control de versiones y autoría
-  const [versionPublicada, setVersionPublicada] = useState<number>(1);
-  const [fechaPublicada, setFechaPublicada] = useState<string>("");
-  const [autorPublicada, setAutorPublicada] = useState<string>("");
-  const [hayBorrador, setHayBorrador] = useState<boolean>(false);
   const [guardando, setGuardando] = useState<boolean>(false);
-  const [publicando, setPublicando] = useState<boolean>(false);
-  const [bloqueadoPorOtro, setBloqueadoPorOtro] = useState<string | undefined>(undefined);
-  const [puedePublicar, setPuedePublicar] = useState<boolean>(true);
   const [puedeEditar, setPuedeEditar] = useState<boolean>(true);
 
   // Datos de las pestañas
@@ -72,13 +65,6 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
   const [elementosCabecera, setElementosCabecera] = useState<any[]>([]);
   const [pestanasTicket, setPestanasTicket] = useState<any[]>([]);
 
-  // Modales
-  const [modalPublicarAbierto, setModalPublicarAbierto] = useState<boolean>(false);
-  const [modalHistorialAbierto, setModalHistorialAbierto] = useState<boolean>(false);
-  const [modalRestaurarAbierto, setModalRestaurarAbierto] = useState<boolean>(false);
-    const [versionesHistorial, setVersionesHistorial] = useState<any[]>([]);
-  const [diffsPublicacion, setDiffsPublicacion] = useState<any[]>([]);
-  const [ticketsAbiertosAfectados, setTicketsAbiertosAfectados] = useState<number>(0);
 
   // Cargar todos los datos iniciales
   const cargarDatos = useCallback(async () => {
@@ -91,18 +77,7 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
       const dataConfig = await resConfig.json();
 
       if (dataConfig.ok) {
-        setVersionPublicada(dataConfig.version_publicada?.numero_version || 1);
-        setFechaPublicada(dataConfig.version_publicada?.fecha_creacion || "");
-        setAutorPublicada(dataConfig.version_publicada?.autor_nombre || "");
-        setHayBorrador(dataConfig.hay_borrador);
-        setPuedePublicar(dataConfig.permisos?.publicar ?? true);
         setPuedeEditar(dataConfig.permisos?.editar ?? true);
-
-        if (dataConfig.bloqueo && !dataConfig.bloqueo.es_mio) {
-          setBloqueadoPorOtro(dataConfig.bloqueo.usuario_nombre);
-        } else {
-          setBloqueadoPorOtro(undefined);
-        }
 
         // Asignar datos de la instantánea o borrador activo
         const datosActivos = dataConfig.datos_activos || {};
@@ -163,22 +138,6 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
     cargarDatos();
   }, [cargarDatos]);
 
-  // Construye la instantánea del ámbito activo para guardar borrador / publicar
-  const construirSnapshot = (): any => {
-    if (tabActiva === "campos") {
-      return { secciones: seccionesFormulario };
-    }
-    if (tabActiva === "vista_ticket") {
-      return { cabecera: elementosCabecera, pestanas: pestanasTicket };
-    }
-    if (tabActiva === "campos_personalizados") {
-      return { campos_personalizados: camposPersonalizados };
-    }
-    if (tabActiva === "matriz_prioridad") {
-      return { config: configMatriz, celdas_problemas: celdasProblemas, prioridades: prioridadesData };
-    }
-    return {};
-  };
 
   // Guardar Borrador / Configuración de Todas las Pestañas de Forma Unificada
   const handleGuardarBorrador = async () => {
@@ -225,7 +184,6 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
         throw new Error("No se pudo guardar la configuración completa.");
       }
 
-      setHayBorrador(true);
       alert("Configuración de formulario de problemas guardada exitosamente.");
     } catch (err: any) {
       alert(err.message || "Error al guardar configuración");
@@ -234,196 +192,13 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
     }
   };
 
-  // Abrir Modal de Publicación con cálculo de diferencias
-  const handleAbrirPublicar = async () => {
-    try {
-      // Simulación de diferencias y cálculo de impacto sobre tickets abiertos
-      const diffs: any[] = [];
-      if (tabActiva === "campos") {
-        diffs.push({
-          tipo: "modificado",
-          campo: "Campos del Formulario",
-          anterior: "Configuración previa",
-          nuevo: `${seccionesFormulario.flatMap((s) => s.campos).filter((c) => c.visible).length} campos visibles`,
-        });
-      } else {
-        diffs.push({
-          tipo: "modificado",
-          campo: "Ajustes Generales",
-          anterior: "v" + versionPublicada,
-          nuevo: "v" + (versionPublicada + 1),
-        });
-      }
 
-      setDiffsPublicacion(diffs);
-      setTicketsAbiertosAfectados(14); // Tickets de problema abiertos en el sistema
-      setModalPublicarAbierto(true);
-    } catch (err: any) {
-      alert("Error al preparar la publicación.");
-    }
-  };
 
-  // Confirmar Publicación Oficial
-  const handleConfirmarPublicacion = async (motivo: string) => {
-    try {
-      setPublicando(true);
-      const res = await fetch("/api/problemas/configuracion/configuracion", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          accion: "publicar",
-          pestana: tabActiva,
-          instantanea: construirSnapshot(),
-          motivo,
-          diferencias: { tipo: "modificacion_general", pestana: tabActiva },
-        }),
-      });
 
-      const resData = await res.json();
-      if (!res.ok || !resData.ok) {
-        throw new Error(resData.error || "No se pudo publicar la versión");
-      }
 
-      const nuevaVersion = resData.nueva_version || versionPublicada + 1;
-      setVersionPublicada(nuevaVersion);
-      setFechaPublicada(new Date().toISOString());
-      setHayBorrador(false);
-      alert(`Versión v${nuevaVersion} publicada e implementada.`);
-    } finally {
-      setPublicando(false);
-    }
-  };
 
-  // Descartar Borrador
-  const handleDescartarBorrador = async () => {
-    if (!confirm("¿Desea descartar el borrador sin publicar? Se perderán las modificaciones no guardadas en versión oficial.")) {
-      return;
-    }
-    try {
-      const res = await fetch("/api/problemas/configuracion/configuracion", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          accion: "descartar",
-          pestana: tabActiva,
-        }),
-      });
-      const resData = await res.json();
-      if (resData.ok) {
-        setHayBorrador(false);
-        cargarDatos();
-      }
-    } catch (err: any) {
-      alert("Error al descartar borrador.");
-    }
-  };
 
-  // Restaurar de Fábrica
-  const handleRestaurarFabrica = async () => {
-    const res = await fetch("/api/problemas/configuracion/configuracion", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        accion: "restaurar_fabrica",
-        pestana: tabActiva,
-        confirmacion: "RESTAURAR",
-      }),
-    });
-    const resData = await res.json();
-    if (!resData.ok) {
-      throw new Error(resData.error || "Error al restaurar");
-    }
-    alert("Valores de fábrica restablecidos en el borrador.");
-    cargarDatos();
-  };
 
-  // Ver Historial
-  const handleAbrirHistorial = async () => {
-    try {
-      const res = await fetch(`/api/problemas/configuracion/configuracion?ambito=${tabActiva}&historial=true`);
-      const data = await res.json();
-      if (data.ok) {
-        setVersionesHistorial(data.versiones || []);
-        setModalHistorialAbierto(true);
-      }
-    } catch (err) {
-      alert("Error al obtener historial.");
-    }
-  };
-
-  // Restaurar versión específica como borrador
-  const handleRestaurarComoBorrador = async (ver: any) => {
-    try {
-      const res = await fetch("/api/problemas/configuracion/configuracion", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          accion: "guardar_borrador",
-          pestana: tabActiva,
-          instantanea: ver.instantanea,
-        }),
-      });
-      const data = await res.json();
-      if (data.ok) {
-        setHayBorrador(true);
-        setModalHistorialAbierto(false);
-        cargarDatos();
-        alert(`Versión v${ver.numero_version} cargada en el borrador editable.`);
-      }
-    } catch (err) {
-      alert("Error al restaurar versión en borrador.");
-    }
-  };
-
-  // Exportar / Importar
-  const handleExportar = () => {
-    const dataSnapshot = {
-      modulo: "gestion_de_problemas",
-      pantalla: "Configuración de formulario",
-      ambito: tabActiva,
-      version: versionPublicada,
-      fecha_exportacion: new Date().toISOString(),
-      datos: {
-        secciones: seccionesFormulario,
-        cabecera: elementosCabecera,
-        pestanas: pestanasTicket,
-        matriz: configMatriz,
-      },
-    };
-    const jsonStr = JSON.stringify(dataSnapshot, null, 2);
-    const blob = new Blob([jsonStr], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `config_problemas_${tabActiva}_v${versionPublicada}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleImportar = () => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".json";
-    input.onchange = async (e: any) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        const text = await file.text();
-        const json = JSON.parse(text);
-        if (!json.modulo || json.modulo !== "gestion_de_problemas") {
-          alert("El archivo no es una configuración válida del módulo de problemas.");
-          return;
-        }
-        if (json.datos?.secciones && tabActiva === "campos") {
-          setSeccionesFormulario(json.datos.secciones);
-        }
-        alert("Configuración importada exitosamente en el borrador en memoria. Recuerde Guardar Borrador.");
-      } catch (err) {
-        alert("Error al leer archivo JSON.");
-      }
-    };
-    input.click();
-  };
 
   return (
     <div style={{ width: "100%", backgroundColor: "#f8fafc", minHeight: "100vh", display: "flex", flexDirection: "column", flex: 1 }}>
@@ -510,7 +285,6 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
                 secciones={seccionesFormulario}
                 onChangeSecciones={(nuevas) => {
                   setSeccionesFormulario(nuevas);
-                  setHayBorrador(true);
                 }}
                 camposPersonalizados={camposPersonalizados}
                 onIrACamposPersonalizados={() => setTabActiva("campos_personalizados")}
@@ -586,7 +360,6 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
                 onGuardar={(nuevaConfig, celdasProblemasActualizadas) => {
                   setConfigMatriz(nuevaConfig);
                   setCeldasProblemas(celdasProblemasActualizadas);
-                  setHayBorrador(true);
                 }}
               />
             </div>
@@ -634,7 +407,6 @@ export default function ConfiguracionFormularioPage({ pestanaFija }: VistaFormul
                 onActualizarVista={async (datos) => {
                   setElementosCabecera(datos.cabecera);
                   setPestanasTicket(datos.pestanas);
-                  setHayBorrador(true);
                 }}
               />
             </div>

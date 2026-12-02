@@ -53,7 +53,7 @@ export function PestanaFabricantesModelos({ datos, onChange, bloqueado }: Props)
 
   // Formulario rápido nuevo modelo
   const [nuevoModFabId, setNuevoModFabId] = useState<number>(fabricantes[0]?.id || 1);
-  const [nuevoModTipoId, setNuevoModTipoId] = useState("portatil");
+  const [nuevoModTipoId] = useState("portatil");
   const [nuevoModNombre, setNuevoModNombre] = useState("");
   const [nuevoModParte, setNuevoModParte] = useState("");
   const [nuevoModGarantia, setNuevoModGarantia] = useState<number>(36);

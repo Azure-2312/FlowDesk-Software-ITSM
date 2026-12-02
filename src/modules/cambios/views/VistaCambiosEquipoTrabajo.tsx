@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { DatosEquipoTrabajo } from "@/modules/cambios/services/cambiosEquipoService";
-import { TablaDobleScroll } from "@/shared/components/ui/TablaDobleScroll";
 
 interface Props {
   datos: DatosEquipoTrabajo;

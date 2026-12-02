@@ -303,10 +303,7 @@ export const PestanaCatalogos: React.FC = () => {
     );
   });
 
-  const catalogosEditables = CATALOGOS_CAMBIOS.filter((c) => !c.protegido);
-  const catalogosProtegidos = CATALOGOS_CAMBIOS.filter((c) => c.protegido);
   const catalogoActual = CATALOGOS_CAMBIOS.find((c) => c.id === catalogoSeleccionado);
-  const tieneItemsProtegidos = items.some((i) => i.es_sistema);
 
   const renderBotonCatalogo = (cat: (typeof CATALOGOS_CAMBIOS)[number]) => {
     const activo = catalogoSeleccionado === cat.id;

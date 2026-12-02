@@ -23,17 +23,6 @@ import {
 } from "@/modules/tickets/reglasVistaTicket";
 import { ticketEsperaAprobacion, ticketPorAsignar } from "@/shared/lib/reglas-ticket";
 
-interface CampoConfigurado {
-  id: string;
-  etiqueta: string;
-  descripcion?: string;
-  tipo: "texto" | "area" | "numero" | "fecha" | "lista" | "casilla";
-  habilitado: boolean;
-  obligatorio: boolean;
-  prioridad_minima: number;
-  opciones?: string;
-}
-
 const NIVELES_PRIORIDAD_MAP: Record<number, { nombre: string; color: string; bg: string }> = {
   1: { nombre: "Prioridad VIP", color: "#7c3aed", bg: "#f3e8ff" },
   2: { nombre: "Prioridad Ejecutiva", color: "#2563eb", bg: "#eff6ff" },
@@ -66,10 +55,6 @@ export default function PaginaDetalleTicket({
   const [usuarioActual, setUsuarioActual] = useState<Usuario | null>(null);
   const [perfilesIds, setPerfilesIds] = useState<number[]>([]);
   const [perfilActivo, setPerfilActivo] = useState<{ id_perfil: number; nombre: string } | null>(null);
-  const [camposConfig, setCamposConfig] = useState<Record<string, CampoConfigurado[]>>({
-    incidente: [],
-    solicitud: [],
-  });
 
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -116,10 +101,9 @@ export default function PaginaDetalleTicket({
     setCargando(true);
     setError(null);
     try {
-      const [resTicket, resUser, resConfig, resCat, resVistas, resFlujo] = await Promise.all([
+      const [resTicket, resUser, resCat, resVistas, resFlujo] = await Promise.all([
         fetch(`${apiBase}/${idTicket}`).then((r) => r.json()),
         fetch("/api/mi-cuenta").then((r) => r.json()),
-        fetch("/api/operacion/configuracion?clave=formularios_solicitante_config").then((r) => r.json()),
         fetch("/api/tickets/catalogos").then((r) => r.json()).catch(() => null),
         // Reglas operativas configuradas por el administrador (Incidentes/Solicitudes → Reglas)
         fetch("/api/operacion/configuracion?clave=vistas_ticket_perfil").then((r) => r.json()).catch(() => null),
@@ -161,10 +145,6 @@ export default function PaginaDetalleTicket({
 
       if (resUser.perfilActivo) {
         setPerfilActivo(resUser.perfilActivo);
-      }
-
-      if (resConfig.configuracion?.valor) {
-        setCamposConfig(resConfig.configuracion.valor);
       }
     } catch {
       setError("Error al cargar la información del ticket.");
@@ -255,7 +235,6 @@ export default function PaginaDetalleTicket({
   // Antes se evaluaban todos los perfiles asignados y reglas fijas en código.
   const idPerfilActivo = perfilActivo?.id_perfil ?? null;
   const reglas = resolverReglasVistaTicket(vistasConfig, idPerfilActivo, usuarioActual?.id_usuario ?? null);
-  const esPersonalTI = idPerfilActivo !== null && [1, 2, 4, 6, 8, 9, 10].includes(idPerfilActivo);
   // ITIL v4: solo los practicantes de Gestión de Incidentes / Solicitudes de servicio
   // (Administrador, Técnico, Supervisor) ejecutan transiciones; el Auditor es de solo lectura.
   const puedeOperar = idPerfilActivo !== null && [1, 2, 4].includes(idPerfilActivo);

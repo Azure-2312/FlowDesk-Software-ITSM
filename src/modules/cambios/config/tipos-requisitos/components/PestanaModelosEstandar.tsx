@@ -60,7 +60,7 @@ export const PestanaModelosEstandar: React.FC<PestanaModelosEstandarProps> = () 
   const [modelos, setModelos] = useState<ModeloEstandar[]>([]);
   const [cargando, setCargando] = useState(true);
   const [filtroEstado, setFiltroEstado] = useState("todos");
-  const [busqueda, setBusqueda] = useState("");
+  const [busqueda] = useState("");
 
   const [modalAbierto, setModalAbierto] = useState(false);
   const [subpestanaEditor, setSubpestanaEditor] = useState<number>(1);

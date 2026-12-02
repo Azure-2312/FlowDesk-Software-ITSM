@@ -1,8 +1,8 @@
 // ============================================================================
 // SERVICIO DE TICKETS: REGLAS DE NEGOCIO Y OPERACIÓN ITIL v4
 // ============================================================================
-// Lógica de negocio para incidentes y solicitudes: cálculo de matriz de
-// prioridad ITIL, gestión de transacciones ACID, control de SLA y balance WIP.
+// Lógica de negocio para incidentes y solicitudes: validación del registro,
+// gestión de transacciones ACID, control de SLA y balance WIP.
 // ============================================================================
 
 import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
@@ -11,36 +11,6 @@ import { validarTexto, validarArchivoAdjunto } from "@/shared/lib/validaciones";
 import { validarCargaTecnico } from "./tecnicoCargaService";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { calcularSla } from "@/shared/lib/reglas-ticket";
-
-// ----------------------------------------------------------------------------
-// 1. MATRIZ DE PRIORIDAD ITIL: Cálculo bidimensional de Impacto × Urgencia O(1)
-// ----------------------------------------------------------------------------
-// Tabla constante indexada por coordenadas "impacto-urgencia"
-const MATRIZ_PRIORIDAD_ITIL: Record<string, string> = {
-  "3-3": "P1", // Crítica
-  "3-2": "P2", // Alta
-  "3-1": "P3", // Media
-  "2-3": "P2", // Alta
-  "2-2": "P3", // Media
-  "2-1": "P4", // Baja
-  "1-3": "P3", // Media
-  "1-2": "P4", // Baja
-  "1-1": "P4", // Baja
-};
-
-export function calcularPrioridadITIL(nivelImpacto: number, nivelUrgencia: number): string {
-  return MATRIZ_PRIORIDAD_ITIL[`${nivelImpacto}-${nivelUrgencia}`] || "P4";
-}
-
-/**
- * Prioridad según la matriz institucional configurada por el administrador
- * (Servicios → Configuración SLA → Matriz). La constante solo se usa si la
- * celda no está configurada.
- */
-export async function resolverCodigoPrioridad(nivelImpacto: number, nivelUrgencia: number): Promise<string> {
-  const celda = await llamarFuncionFila<{ codigo: string }>("fn_ticket_prioridad_por_matriz", [nivelImpacto, nivelUrgencia]);
-  return celda?.codigo || calcularPrioridadITIL(nivelImpacto, nivelUrgencia);
-}
 
 export interface ContextoTickets {
   idUsuario: number;
@@ -63,7 +33,7 @@ export interface FiltrosTickets {
 }
 
 // ----------------------------------------------------------------------------
-// 2. CONSULTAS DE BANDEJAS: Listado de tickets filtrado por perfil y estado
+// 1. CONSULTAS DE BANDEJAS: Listado de tickets filtrado por perfil y estado
 // ----------------------------------------------------------------------------
 export async function listarTickets(contexto: ContextoTickets, filtros: FiltrosTickets) {
   const { idUsuario, idPerfil } = contexto;
@@ -112,7 +82,7 @@ export async function listarTickets(contexto: ContextoTickets, filtros: FiltrosT
 }
 
 // ----------------------------------------------------------------------------
-// 3. REGISTRO DE TICKETS: Transacción ACID, numeración correlativa y cálculo SLA
+// 2. REGISTRO DE TICKETS: Transacción ACID, numeración correlativa y cálculo SLA
 // ----------------------------------------------------------------------------
 export async function crearTicket(sesion: any, body: CrearTicketPayload) {
   const {
@@ -129,7 +99,6 @@ export async function crearTicket(sesion: any, body: CrearTicketPayload) {
     archivos,
   } = body;
 
-  const esSolicitud = Number(id_tipo_ticket) === 2;
 
   const vTit = validarTexto(titulo, 5, 150, "El título del ticket", true);
   if (!vTit.valido) throw new ErrorDominio(vTit.mensaje!);
@@ -163,57 +132,23 @@ export async function crearTicket(sesion: any, body: CrearTicketPayload) {
     throw new ErrorDominio("La categoría no corresponde al tipo de ticket seleccionado.");
   }
 
-  // 2. Calcular código de prioridad según matriz Impacto x Urgencia
-  const codigoPrioridad = await resolverCodigoPrioridad(clasificacion.nivel_impacto, clasificacion.nivel_urgencia);
-
-  // 3. Obtener id_prioridad y horas base de SLA
-  const prioridad = await llamarFuncionFila<{ id_prioridad: number; tiempo_resolucion_horas: number; tiempo_primera_respuesta_hrs: number }>(
-    "fn_ticket_prioridad_por_codigo",
-    [codigoPrioridad]
-  );
-
-  if (!prioridad) {
-    throw new ErrorDominio("Prioridad no configurada", 500);
-  }
-
-  // 4. Analizar servicio corporativo si fue especificado
-  let estadoAprobacion = "NO_APLICA";
-  let idPasoInicial: number | null = null;
-  let horasResolucion = prioridad.tiempo_resolucion_horas;
-  let horasRespuesta = prioridad.tiempo_primera_respuesta_hrs;
+  // 2. Validar el servicio corporativo si fue especificado. La prioridad
+  // (matriz institucional), el SLA, la compuerta de aprobación y el primer
+  // paso del flujo los calcula sp_crear_ticket.
   let servicioElegido: any = null;
 
   if (id_servicio) {
     const servicio = await llamarFuncionFila<any>("fn_ticket_servicio_activo", [id_servicio]);
-
-    if (servicio) {
-      servicioElegido = servicio;
-      if (servicio.id_tipo_ticket !== Number(id_tipo_ticket) || servicio.id_categoria !== Number(id_categoria)) {
-        throw new ErrorDominio("El servicio no corresponde al tipo y categoría seleccionados.");
-      }
-      if (esSolicitud && servicio.requiere_aprobacion) {
-        estadoAprobacion = "PENDIENTE_APROBACION";
-      }
-      if (servicio.sla_horas_resolucion && servicio.sla_horas_resolucion > 0) {
-        // El SLA del servicio corporativo rige el compromiso oficial
-        horasResolucion = servicio.sla_horas_resolucion;
-      }
-      if (servicio.sla_horas_respuesta && servicio.sla_horas_respuesta > 0) horasRespuesta = servicio.sla_horas_respuesta;
-
-      // El workflow por servicio solo aplica a solicitudes.
-      if (esSolicitud) {
-        const primerPaso = await llamarFuncionFila<{ id_paso: number }>("fn_ticket_servicio_primer_paso", [id_servicio]);
-        if (primerPaso) {
-          idPasoInicial = primerPaso.id_paso;
-        }
-      }
-    }
     if (!servicio) {
       throw new ErrorDominio("El servicio seleccionado no está disponible.");
     }
+    if (servicio.id_tipo_ticket !== Number(id_tipo_ticket) || servicio.id_categoria !== Number(id_categoria)) {
+      throw new ErrorDominio("El servicio no corresponde al tipo y categoría seleccionados.");
+    }
+    servicioElegido = servicio;
   }
 
-  // 5. Determinar grupo resolutor. Solicitantes y gestores de área no
+  // 3. Determinar grupo resolutor. Solicitantes y gestores de área no
   // eligen el destino técnico: el registro entra por Mesa de Ayuda (N1).
   // Un Supervisor solo puede escoger un grupo que tenga asignado.
   let idDeptoFinal = 1;
@@ -240,7 +175,7 @@ export async function crearTicket(sesion: any, body: CrearTicketPayload) {
     idDeptoFinal = Number(id_departamento);
   }
 
-  // 6. Determinar solicitante real si se registra a nombre de otro por personal autorizado
+  // 4. Determinar solicitante real si se registra a nombre de otro por personal autorizado
   const idPerfilActual = sesion.perfilActivo?.id_perfil || 0;
   const esPersonalSoporte = [1, 2, 4, 8].includes(idPerfilActual);
   const idSolicitante = (body.id_usuario_solicitante && esPersonalSoporte)
@@ -255,7 +190,7 @@ export async function crearTicket(sesion: any, body: CrearTicketPayload) {
   }
   const idCi = body.id_ci ? Number(body.id_ci) : null;
 
-  // 7. Invocación al Stored Procedure: sp_crear_ticket (PostgreSQL PL/pgSQL)
+  // 5. Invocación al Stored Procedure: sp_crear_ticket (PostgreSQL PL/pgSQL)
   // Genera correlativo atómico, calcula prioridad ITIL, resuelve SLA,
   // inserta ticket, subtipo (trg_ticket_subtipo) y bitácora inicial en una sola llamada ACID.
   const spResultado = await llamarProcedimiento<{ id_ticket: number }>(
@@ -286,7 +221,7 @@ export async function crearTicket(sesion: any, body: CrearTicketPayload) {
   const idTicket = spResultado.id_ticket;
   const nuevoTicket = await llamarFuncionFila<Ticket>("fn_ticket_obtener", [idTicket, false]);
 
-  // 8.1. Guardar archivos adjuntos de evidencias técnicas en adjunto_ticket
+  // 6. Guardar archivos adjuntos de evidencias técnicas en adjunto_ticket
   if (nuevoTicket && archivos && Array.isArray(archivos) && archivos.length > 0) {
     for (const arch of archivos) {
       if (arch.nombre && arch.base64) {

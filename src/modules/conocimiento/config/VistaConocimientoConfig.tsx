@@ -22,15 +22,6 @@ interface Articulo {
   audiencia_perfiles?: number[];
 }
 
-interface CategoriaConocimiento {
-  id_categoria: number;
-  nombre: string;
-  descripcion: string | null;
-  codigo_corto: string;
-  estado_registro: boolean;
-  total_articulos: number;
-}
-
 interface PerfilItem {
   id_perfil: number;
   nombre: string;
@@ -67,7 +58,6 @@ export default function GobiernoConocimiento({
   const [motivoRetiro, setMotivoRetiro] = useState("");
 
   // Estado de Categorías
-  const [categorias, setCategorias] = useState<CategoriaConocimiento[]>([]);
 
   // Estado de Políticas KCS
   const [perfiles, setPerfiles] = useState<PerfilItem[]>([]);
@@ -97,18 +87,6 @@ export default function GobiernoConocimiento({
     }
   }
 
-  async function cargarCategorias() {
-    try {
-      const r = await fetch("/api/conocimiento/categorias", { cache: "no-store" });
-      const d = await r.json();
-      if (r.ok) {
-        setCategorias(d.categorias || []);
-      }
-    } catch {
-      console.error("Error al cargar categorías");
-    }
-  }
-
   async function cargarPoliticas() {
     try {
       const r = await fetch("/api/conocimiento/politicas", { cache: "no-store" });
@@ -127,7 +105,6 @@ export default function GobiernoConocimiento({
       setPestañaActiva(pestanaFija);
     }
     cargarArticulos();
-    cargarCategorias();
     cargarPoliticas();
   }, [pestanaFija]);
 

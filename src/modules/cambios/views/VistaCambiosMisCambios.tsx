@@ -13,7 +13,7 @@ export default function PaginaMisCambios() {
   const [error, setError] = useState<string | null>(null);
 
   const [segmento, setSegmento] = useState<"todos" | "normal" | "estandar" | "emergencia">("todos");
-  const [busqueda, setBusqueda] = useState("");
+  const [busqueda] = useState("");
 
   async function cargarCambios() {
     setCargando(true);
