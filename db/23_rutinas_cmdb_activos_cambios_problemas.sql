@@ -3501,8 +3501,8 @@ LANGUAGE sql STABLE AS $$
   WHERE c.estado_registro = true
     AND c.id_ci_afectado = p_id_ci_afectado
     AND c.id_estado IN (3, 4, 5)
-    AND c.ventana_inicio < p_ventana_inicio
-    AND c.ventana_fin > p_ventana_fin
+    AND c.ventana_inicio < p_ventana_fin
+    AND c.ventana_fin > p_ventana_inicio
   LIMIT 1;
 $$;
 

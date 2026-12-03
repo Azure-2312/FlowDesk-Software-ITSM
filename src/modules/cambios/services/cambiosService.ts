@@ -153,7 +153,7 @@ export async function crearCambio(sesion: any, body: any) {
     throw new ErrorDominio(`El CI afectado (id ${id_ci_afectado}) no existe o no está activo en la CMDB.`, 404);
   }
 
-  const solapamientoRow = await llamarFuncionFila<{ id_cambio: number; codigo_cambio: string; titulo: string }>("fn_cambio_obtener_cambio_crear", [id_ci_afectado, ventana_fin, ventana_inicio]);
+  const solapamientoRow = await llamarFuncionFila<{ id_cambio: number; codigo_cambio: string; titulo: string }>("fn_cambio_obtener_cambio_crear", [id_ci_afectado, ventana_inicio, ventana_fin]);
   if (solapamientoRow) {
     throw new ErrorDominio(
       `No se puede registrar el RFC: el CI afectado ya tiene un cambio activo en esa ventana (${solapamientoRow.codigo_cambio} - ${solapamientoRow.titulo}).`,
