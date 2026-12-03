@@ -560,7 +560,6 @@ Las **388 visibilidades** se descomponen en **260 asignaciones de pantalla + 128
     - Actualizaciones de CMDB desde cambios — `/plataforma/gestor-activos/cmdb/actualizaciones`
     - Análisis e impacto — `/plataforma/activos/cmdb/analisis`
     - Calidad y auditoría de CMDB — `/plataforma/gestor-activos/cmdb/auditoria`
-    - Inexactitudes reportadas — `/plataforma/gestor-activos/cmdb/inexactitudes`
     - Líneas base — `/plataforma/gestor-activos/cmdb/lineas-base`
     - Mapa de topología — `/plataforma/activos/cmdb`
     - Modelado de clases CI — `/plataforma/activos/cmdb/tipos`
@@ -796,7 +795,7 @@ La cobertura se evalúa contra el **uso real** del producto, no contra la existe
 | Problem Management | 🟢 | Registro, candidatos, análisis de causa raíz, KEDB, mayores y RFC derivadas. |
 | Release Management | 🟡 | Se cubre vía cambios/implementación; sin módulo de release separado. |
 | Service Catalogue Management | 🟢 | Catálogo por tipo, categorías, servicios y SLA. |
-| Service Configuration Management | 🟢 | CMDB, relaciones, líneas base, auditoría, inexactitudes y actualizaciones desde cambios. |
+| Service Configuration Management | 🟢 | CMDB, relaciones, líneas base, auditoría y actualizaciones desde cambios. |
 | Service Continuity Management | 🟡 | Resiliencia; sin BIA ni planes de continuidad formales. |
 | Service Design | 🟡 | Configuración de servicios y SLA; sin diseño de servicio extremo a extremo. |
 | Service Desk | 🟢 | Mesa de servicio, bandejas, registro y operación transversal. |

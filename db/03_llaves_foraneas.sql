@@ -131,11 +131,6 @@ ALTER TABLE ONLY public.cmdb_actualizacion ADD CONSTRAINT cmdb_actualizacion_id_
 ALTER TABLE ONLY public.cmdb_actualizacion ADD CONSTRAINT cmdb_actualizacion_id_ci_fkey FOREIGN KEY (id_ci) REFERENCES elemento_configuracion(id_ci);
 ALTER TABLE ONLY public.cmdb_actualizacion ADD CONSTRAINT cmdb_actualizacion_id_usuario_aplica_fkey FOREIGN KEY (id_usuario_aplica) REFERENCES usuario(id_usuario);
 
--- cmdb_inexactitud
-ALTER TABLE ONLY public.cmdb_inexactitud ADD CONSTRAINT cmdb_inexactitud_id_ci_fkey FOREIGN KEY (id_ci) REFERENCES elemento_configuracion(id_ci);
-ALTER TABLE ONLY public.cmdb_inexactitud ADD CONSTRAINT cmdb_inexactitud_id_usuario_asigna_fkey FOREIGN KEY (id_usuario_asigna) REFERENCES usuario(id_usuario);
-ALTER TABLE ONLY public.cmdb_inexactitud ADD CONSTRAINT cmdb_inexactitud_id_usuario_reporta_fkey FOREIGN KEY (id_usuario_reporta) REFERENCES usuario(id_usuario);
-
 -- cmdb_linea_base
 ALTER TABLE ONLY public.cmdb_linea_base ADD CONSTRAINT cmdb_linea_base_id_ci_fkey FOREIGN KEY (id_ci) REFERENCES elemento_configuracion(id_ci);
 ALTER TABLE ONLY public.cmdb_linea_base ADD CONSTRAINT cmdb_linea_base_id_usuario_creacion_fkey FOREIGN KEY (id_usuario_creacion) REFERENCES usuario(id_usuario);

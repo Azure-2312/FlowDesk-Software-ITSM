@@ -695,7 +695,7 @@ Entonces veo la distribución por estado y tipo, la antigüedad, los costos y la
 Escenario 2: Exactitud de la CMDB
 Dado que ingreso al sistema como *Gestor de Activos* en Reportes de activos.
 Cuando reviso la sección de la CMDB.
-Entonces veo el indicador de exactitud de la CMDB con las inexactitudes registradas.
+Entonces veo el indicador de exactitud de la CMDB: CI totales, CI incompletos, CI sin relaciones y porcentaje de cumplimiento.
 
 --------------------------------------------------------------------------------
 
@@ -999,7 +999,7 @@ Entonces la relación se guarda y la topología la dibuja.
 Escenario 2: Análisis de impacto
 Dado que ingreso al sistema como *Gestor de configuración* en Análisis de impacto.
 Cuando elijo un CI.
-Entonces el sistema muestra los CI y servicios que dependen de él, su historial y las inexactitudes registradas.
+Entonces el sistema muestra los CI y servicios que dependen de él, su historial y sus líneas base.
 
 --------------------------------------------------------------------------------
 

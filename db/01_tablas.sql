@@ -41,7 +41,6 @@ CREATE SEQUENCE public.campana_inventario_id_campana_seq AS integer START WITH 1
 CREATE SEQUENCE public.campo_personalizado_id_campo_seq AS integer START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1;
 CREATE SEQUENCE public.categoria_ticket_id_categoria_seq AS integer START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1;
 CREATE SEQUENCE public.cmdb_actualizacion_id_actualizacion_seq AS integer START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1;
-CREATE SEQUENCE public.cmdb_inexactitud_id_inexactitud_seq AS integer START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1;
 CREATE SEQUENCE public.cmdb_linea_base_id_linea_base_seq AS integer START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1;
 CREATE SEQUENCE public.comentario_ticket_id_comentario_seq AS integer START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1;
 CREATE SEQUENCE public.comprobante_proveedor_archivo_id_archivo_seq AS integer START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1;
@@ -593,21 +592,6 @@ CREATE TABLE public.cmdb_actualizacion (
   estado_registro boolean DEFAULT true NOT NULL,
   CONSTRAINT cmdb_actualizacion_pkey PRIMARY KEY (id_actualizacion)
 );
-
--- cmdb_inexactitud -----------------------------------------------------------
-CREATE TABLE public.cmdb_inexactitud (
-  id_inexactitud integer DEFAULT nextval('cmdb_inexactitud_id_inexactitud_seq'::regclass) NOT NULL,
-  id_ci integer,
-  descripcion text NOT NULL,
-  id_usuario_reporta integer,
-  estado character varying(20) DEFAULT 'REPORTADA'::character varying NOT NULL,
-  id_usuario_asigna integer,
-  fecha_creacion timestamp with time zone DEFAULT now() NOT NULL,
-  fecha_resolucion timestamp with time zone,
-  estado_registro boolean DEFAULT true NOT NULL,
-  CONSTRAINT cmdb_inexactitud_pkey PRIMARY KEY (id_inexactitud)
-);
-CREATE INDEX idx_cmdb_inexactitud_ci ON public.cmdb_inexactitud USING btree (id_ci);
 
 -- cmdb_linea_base ------------------------------------------------------------
 CREATE TABLE public.cmdb_linea_base (
@@ -1773,7 +1757,6 @@ ALTER SEQUENCE public.campana_inventario_id_campana_seq OWNED BY public.campana_
 ALTER SEQUENCE public.campo_personalizado_id_campo_seq OWNED BY public.campo_personalizado.id_campo;
 ALTER SEQUENCE public.categoria_ticket_id_categoria_seq OWNED BY public.categoria_ticket.id_categoria;
 ALTER SEQUENCE public.cmdb_actualizacion_id_actualizacion_seq OWNED BY public.cmdb_actualizacion.id_actualizacion;
-ALTER SEQUENCE public.cmdb_inexactitud_id_inexactitud_seq OWNED BY public.cmdb_inexactitud.id_inexactitud;
 ALTER SEQUENCE public.cmdb_linea_base_id_linea_base_seq OWNED BY public.cmdb_linea_base.id_linea_base;
 ALTER SEQUENCE public.comentario_ticket_id_comentario_seq OWNED BY public.comentario_ticket.id_comentario;
 ALTER SEQUENCE public.comprobante_proveedor_archivo_id_archivo_seq OWNED BY public.comprobante_proveedor_archivo.id_archivo;

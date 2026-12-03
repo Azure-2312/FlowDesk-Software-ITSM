@@ -5,7 +5,7 @@
 -- su API REST para los roles anon y authenticated; aquí se les quita ese permiso.
 -- Las tablas conservan los permisos que Supabase da por defecto.
 --
--- 622 rutinas cerradas. Generado desde la base en producción el 03/12/2026. Requiere 04, 05 y 07.
+-- 620 rutinas cerradas. Generado desde la base en producción el 03/12/2026. Requiere 04, 05 y 07.
 -- ============================================================================
 
 BEGIN;
@@ -159,8 +159,6 @@ BEGIN
     'public.fn_ci_relacion_listar_topologia(p_id_ci_padre integer, p_nivel integer)',
     'public.fn_cmdb_actualizacion_listar_historial_ci(p_id_ci integer)',
     'public.fn_cmdb_afectados(p_id_ci_padre integer)',
-    'public.fn_cmdb_inexactitud_contar()',
-    'public.fn_cmdb_inexactitud_listar_historial_ci(p_id_ci integer)',
     'public.fn_cmdb_linea_base_listar_historial_ci(p_id_ci integer)',
     'public.fn_cmdb_listar_topologia(p_id_ci_padre integer, p_nivel integer)',
     'public.fn_cmdb_obtener()',

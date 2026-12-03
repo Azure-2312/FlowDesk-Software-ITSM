@@ -4,14 +4,14 @@ Esta carpeta crea la base de datos completa de FlowDesk en una base PostgreSQL v
 
 | Archivo | Qué crea | Contenido |
 |---|---|---|
-| **`01_tablas.sql`** | Tablas | 93 tablas con sus columnas, valores por defecto, llaves primarias, restricciones `UNIQUE` y `CHECK`; 82 secuencias y 48 índices. Activa la extensión `btree_gist`. |
+| **`01_tablas.sql`** | Tablas | 92 tablas con sus columnas, valores por defecto, llaves primarias, restricciones `UNIQUE` y `CHECK`; 81 secuencias y 47 índices. Activa la extensión `btree_gist`. |
 | **`02_datos.sql`** | Datos | 10 784 filas: catálogos, menú, perfiles, usuarios, servicios, tickets, cambios, problemas, CMDB, activos, conocimiento, facturación e integraciones. Deja cada secuencia en su último valor. **Solo en local:** no se sube a git (ver abajo). |
-| **`03_llaves_foraneas.sql`** | Relaciones | 206 llaves foráneas. Van después de los datos para que el orden de carga no importe. |
-| **`04_funciones.sql`** | Funciones `fn_` | 431 funciones de lectura que la aplicación llama con `llamarFuncion` (`src/shared/lib/db.ts`). |
+| **`03_llaves_foraneas.sql`** | Relaciones | 203 llaves foráneas. Van después de los datos para que el orden de carga no importe. |
+| **`04_funciones.sql`** | Funciones `fn_` | 429 funciones de lectura que la aplicación llama con `llamarFuncion` (`src/shared/lib/db.ts`). |
 | **`05_procedimientos.sql`** | Procedimientos `sp_` | 203 procedimientos almacenados de escritura que la aplicación llama con `llamarProcedimiento`. |
 | **`06_vistas.sql`** | Vistas | `vista_ticket`: el ticket con los datos de su subtipo (incidente o solicitud). |
 | **`07_triggers.sql`** | Triggers | 4 funciones de trigger y sus 4 triggers: subtipo del ticket, bitácora inmutable de la API, archivos de comprobantes e importaciones de clientes. |
-| **`08_permisos.sql`** | Permisos | Quita a los roles `anon` y `authenticated` de Supabase el permiso de ejecutar 622 rutinas: solo la aplicación las usa. |
+| **`08_permisos.sql`** | Permisos | Quita a los roles `anon` y `authenticated` de Supabase el permiso de ejecutar 620 rutinas: solo la aplicación las usa. |
 
 ## Cómo crear la base
 

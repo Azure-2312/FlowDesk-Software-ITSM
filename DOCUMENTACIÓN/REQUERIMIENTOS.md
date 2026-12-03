@@ -399,7 +399,7 @@
 - **Roles autorizados:** Gestor de Activos, Administrador, Tecnico, Supervisor, Gestor de Area (su area) y Auditor.
 
 #### [RF-38] Topologia de Servicios y Mapa de Elementos de Configuracion (CMDB)
-- **Descripción:** El sistema administra los CI y sus relaciones, dibuja la topologia, analiza el impacto de un CI y muestra su historial e inexactitudes.
+- **Descripción:** El sistema administra los CI y sus relaciones, dibuja la topologia, analiza el impacto de un CI y muestra su historial y sus líneas base.
 - **Qué entrega al usuario:** Dependencias claras ante incidentes y cambios.
 - **Dónde está en el sistema:** /plataforma/cmdb/cis, /topologia, /analisis, /configuracion
 - **Reglas vinculadas:** RN-40 · **Historias derivadas:** HU-49

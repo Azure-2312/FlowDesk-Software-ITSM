@@ -395,9 +395,8 @@ export default function VistaCmdbAnalisis() {
             </div>
           )}
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 }}>
+          <div style={{ display: "grid", gap: 18 }}>
             <ListaReconciliacion titulo="Líneas base" descripcion="Instantáneas de configuración del CI." items={historial.lineasBase} campos={["nombre", "total_elementos", "fecha_creacion"]} />
-            <ListaReconciliacion titulo="Inexactitudes reportadas" descripcion="Discrepancias de exactitud de la CMDB." items={historial.inexactitudes} campos={["descripcion", "estado", "fecha_creacion"]} />
           </div>
         </div>
       )}

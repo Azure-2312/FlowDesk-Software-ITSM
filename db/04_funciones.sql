@@ -4,7 +4,7 @@
 -- Funciones de lectura que usa la aplicación a través de llamarFuncion en
 -- src/shared/lib/db.ts. Devuelven filas y no modifican datos. Requiere 01.
 --
--- 431 rutinas, en orden alfabético. Generado desde la base en producción el 03/12/2026.
+-- 429 rutinas, en orden alfabético. Generado desde la base en producción el 03/12/2026.
 -- ============================================================================
 
 SET client_encoding = 'UTF8';
@@ -2127,26 +2127,6 @@ AS $function$
   LIMIT 200;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.fn_cmdb_inexactitud_contar()
- RETURNS TABLE(c integer)
- LANGUAGE sql
- STABLE
-AS $function$
-  SELECT COUNT(*)::int AS c FROM cmdb_inexactitud WHERE estado_registro = true AND estado <> 'RESUELTA';
-$function$;
-
-CREATE OR REPLACE FUNCTION public.fn_cmdb_inexactitud_listar_historial_ci(p_id_ci integer)
- RETURNS TABLE(id_inexactitud integer, descripcion text, estado character varying, fecha_creacion timestamp with time zone, fecha_resolucion timestamp with time zone)
- LANGUAGE sql
- STABLE
-AS $function$
-  SELECT i.id_inexactitud, i.descripcion, i.estado, i.fecha_creacion, i.fecha_resolucion
-  FROM cmdb_inexactitud i
-  WHERE i.id_ci = p_id_ci AND i.estado_registro = true
-  ORDER BY i.fecha_creacion DESC
-  LIMIT 100;
-$function$;
-
 CREATE OR REPLACE FUNCTION public.fn_cmdb_linea_base_listar_historial_ci(p_id_ci integer)
  RETURNS TABLE(id_linea_base integer, nombre character varying, descripcion text, total_elementos integer, fecha_creacion timestamp with time zone, usuario text)
  LANGUAGE sql
@@ -2723,7 +2703,7 @@ CREATE OR REPLACE FUNCTION public.fn_elemento_configuracion_obtener_ci_actualiza
 AS $function$SELECT id_ci, id_activo, codigo_ci, nombre, tipo_ci, ambiente, ip_principal, version_software, criticidad, id_departamento_soporte, usuario_creacion, fecha_creacion, estado_registro, motivo_inactivacion, fecha_inactivacion, usuario_inactivacion FROM elemento_configuracion WHERE id_ci = p_id_ci;$function$;
 
 CREATE OR REPLACE FUNCTION public.fn_elemento_configuracion_obtener_reportes_activos()
- RETURNS TABLE(total_ci integer, incompletos integer, sin_relaciones integer, inexactitudes integer)
+ RETURNS TABLE(total_ci integer, incompletos integer, sin_relaciones integer)
  LANGUAGE sql
  STABLE
 AS $function$
@@ -2732,8 +2712,7 @@ AS $function$
     COUNT(*) FILTER (WHERE ip_principal IS NULL OR version_software IS NULL)::int AS incompletos,
     (SELECT COUNT(*)::int FROM elemento_configuracion c
      WHERE c.estado_registro = true
-       AND NOT EXISTS (SELECT 1 FROM ci_relacion r WHERE r.id_ci_padre = c.id_ci OR r.id_ci_hijo = c.id_ci))::int AS sin_relaciones,
-    (SELECT COUNT(*)::int FROM cmdb_inexactitud i WHERE i.estado_registro = true AND i.estado <> 'RESUELTA')::int AS inexactitudes
+       AND NOT EXISTS (SELECT 1 FROM ci_relacion r WHERE r.id_ci_padre = c.id_ci OR r.id_ci_hijo = c.id_ci))::int AS sin_relaciones
   FROM elemento_configuracion WHERE estado_registro = true;
 $function$;
 

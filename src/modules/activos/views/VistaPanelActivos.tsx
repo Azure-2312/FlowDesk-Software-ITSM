@@ -8,7 +8,6 @@ interface Panel {
     total_activos: number;
     garantias_por_vencer: number;
     sobreuso_licencias: number;
-    inexactitudes_abiertas: number;
     campanas_activas: number;
     actas_pendientes: number;
   };
@@ -87,7 +86,7 @@ export default function VistaPanelActivos() {
             Gestión de Activos TI & Configuración (SACM / ITIL v4)
           </span>
           <h1 className="titulo-pagina">Panel de activos y CMDB</h1>
-          <p className="descripcion-pagina">Garantías por vencer, sobreuso de licencias, inexactitudes de CMDB, campañas activas y actas pendientes.</p>
+          <p className="descripcion-pagina">Garantías por vencer, sobreuso de licencias, campañas activas y actas pendientes.</p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <Link
@@ -111,7 +110,6 @@ export default function VistaPanelActivos() {
         <Kpi titulo="Activos totales" valor={data.kpis.total_activos} subtitulo="Inventario registrado" />
         <Kpi titulo="Garantías por vencer" valor={data.kpis.garantias_por_vencer} color={data.kpis.garantias_por_vencer > 0 ? "#b45309" : undefined} subtitulo={data.kpis.garantias_por_vencer > 0 ? "Vencen en < 60 días" : "Sin vencimientos próximos"} />
         <Kpi titulo="Licencias en sobreuso" valor={data.kpis.sobreuso_licencias} color={data.kpis.sobreuso_licencias > 0 ? "#b91c1c" : undefined} subtitulo={data.kpis.sobreuso_licencias > 0 ? "Riesgo de cumplimiento SAM" : "Cumplimiento 100%"} />
-        <Kpi titulo="Inexactitudes CMDB" valor={data.kpis.inexactitudes_abiertas} color={data.kpis.inexactitudes_abiertas > 0 ? "#b91c1c" : undefined} subtitulo={data.kpis.inexactitudes_abiertas > 0 ? "Discrepancias con auditoría" : "0 inexactitudes"} />
         <Kpi titulo="Campañas activas" valor={data.kpis.campanas_activas} subtitulo="Inventario físico en curso" />
         <Kpi titulo="Actas pendientes" valor={data.kpis.actas_pendientes} color={data.kpis.actas_pendientes > 0 ? "#b45309" : undefined} subtitulo={data.kpis.actas_pendientes > 0 ? "Firma de usuario pendiente" : "Todas firmadas"} />
       </div>

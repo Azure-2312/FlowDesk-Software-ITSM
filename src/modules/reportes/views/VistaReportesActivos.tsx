@@ -27,7 +27,7 @@ interface Datos {
   porTipo: PorTipo[];
   antiguedad: Antiguedad[];
   garantias: { vigentes: number; vencidas: number; sin_dato: number };
-  exactitud: { total_ci: number; incompletos: number; sin_relaciones: number; inexactitudes: number; cumplimiento: number | null };
+  exactitud: { total_ci: number; incompletos: number; sin_relaciones: number; cumplimiento: number | null };
 }
 
 function Kpi({ titulo, valor, sufijo, color }: { titulo: string; valor: number | string; sufijo?: string; color?: string }) {
@@ -142,7 +142,6 @@ export default function VistaReportesActivos() {
             <div style={{ display: "flex", justifyContent: "space-between" }}><span>CI totales</span><strong>{data.exactitud.total_ci}</strong></div>
             <div style={{ display: "flex", justifyContent: "space-between" }}><span>CI incompletos</span><strong style={{ color: data.exactitud.incompletos > 0 ? "#b45309" : undefined }}>{data.exactitud.incompletos}</strong></div>
             <div style={{ display: "flex", justifyContent: "space-between" }}><span>CI sin relaciones</span><strong>{data.exactitud.sin_relaciones}</strong></div>
-            <div style={{ display: "flex", justifyContent: "space-between" }}><span>Inexactitudes abiertas</span><strong style={{ color: data.exactitud.inexactitudes > 0 ? "#b91c1c" : undefined }}>{data.exactitud.inexactitudes}</strong></div>
             <div style={{ display: "flex", justifyContent: "space-between" }}><span>Cumplimiento</span><strong style={{ color: "#166534" }}>{data.exactitud.cumplimiento === null ? "—" : `${data.exactitud.cumplimiento}%`}</strong></div>
           </div>
         </div>

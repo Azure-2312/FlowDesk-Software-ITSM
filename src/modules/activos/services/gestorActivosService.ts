@@ -13,10 +13,9 @@ import { anularActasPendientes, registrarActaEntrega } from "./actasService";
 export const DIAS_AVISO_GARANTIA = 30;
 
 export async function obtenerPanelActivos() {
-  const [garantias, sobreuso, inexactitudes, campanas, actas, totalActivos] = await Promise.all([
+  const [garantias, sobreuso, campanas, actas, totalActivos] = await Promise.all([
     llamarFuncionFila<{ c: number }>("fn_activo_contar_panel_activos", [DIAS_AVISO_GARANTIA]),
     llamarFuncionFila<{ c: number }>("fn_licencia_software_contar"),
-    llamarFuncionFila<{ c: number }>("fn_cmdb_inexactitud_contar"),
     llamarFuncionFila<{ c: number }>("fn_campana_inventario_contar"),
     llamarFuncionFila<{ c: number }>("fn_solicitud_baja_activo_contar_panel_activos"),
     llamarFuncionFila<{ c: number }>("fn_activo_contar"),
@@ -31,7 +30,6 @@ export async function obtenerPanelActivos() {
       total_activos: totalActivos?.c ?? 0,
       garantias_por_vencer: garantias?.c ?? 0,
       sobreuso_licencias: sobreuso?.c ?? 0,
-      inexactitudes_abiertas: inexactitudes?.c ?? 0,
       campanas_activas: campanas?.c ?? 0,
       actas_pendientes: actas?.c ?? 0,
     },
@@ -280,7 +278,6 @@ export async function obtenerReportesActivos() {
       total_ci: totalCi,
       incompletos,
       sin_relaciones: exactitud?.sin_relaciones ?? 0,
-      inexactitudes: exactitud?.inexactitudes ?? 0,
       cumplimiento: totalCi > 0 ? Math.round(((totalCi - incompletos) / totalCi) * 100) : null,
     },
   };

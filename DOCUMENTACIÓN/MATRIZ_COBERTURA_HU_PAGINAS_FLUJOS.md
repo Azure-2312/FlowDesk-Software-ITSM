@@ -542,7 +542,7 @@
 | **Perfiles** | Administrador, Gestor de Activos |
 | **Flujo de negocio ITIL v4** | ITAM: reportes. |
 | **Flujo en el software** | Reportes → Reportes de activos. |
-| **Criterios de aceptación** | **Escenario 1: Reporte de inventario**<br>Dado que ingreso al sistema como *Gestor de Activos* en Reportes de activos.<br>Cuando abro el reporte.<br>Entonces veo la distribución por estado y tipo, la antigüedad, los costos y las garantías.<br><br>**Escenario 2: Exactitud de la CMDB**<br>Dado que ingreso al sistema como *Gestor de Activos* en Reportes de activos.<br>Cuando reviso la sección de la CMDB.<br>Entonces veo el indicador de exactitud de la CMDB con las inexactitudes registradas. |
+| **Criterios de aceptación** | **Escenario 1: Reporte de inventario**<br>Dado que ingreso al sistema como *Gestor de Activos* en Reportes de activos.<br>Cuando abro el reporte.<br>Entonces veo la distribución por estado y tipo, la antigüedad, los costos y las garantías.<br><br>**Escenario 2: Exactitud de la CMDB**<br>Dado que ingreso al sistema como *Gestor de Activos* en Reportes de activos.<br>Cuando reviso la sección de la CMDB.<br>Entonces veo el indicador de exactitud de la CMDB: CI totales, CI incompletos, CI sin relaciones y porcentaje de cumplimiento. |
 | **Trazabilidad** | RF-24 · RN-31 |
 
 #### HU-35: Productividad Individual de Técnicos
@@ -775,7 +775,7 @@
 | **Perfiles** | Administrador, Técnico, Auditor, Gestor de Activos |
 | **Flujo de negocio ITIL v4** | Gestión de la configuración del servicio (SACM). |
 | **Flujo en el software** | Activos y CMDB → CIs / Topología y relaciones / Análisis de impacto / Configuración (clases, relaciones). |
-| **Criterios de aceptación** | **Escenario 1: Relación entre CI**<br>Dado que ingreso al sistema como *Gestor de configuración* en la ficha de un servidor.<br>Cuando creo una relación de dependencia con un servicio.<br>Entonces la relación se guarda y la topología la dibuja.<br><br>**Escenario 2: Análisis de impacto**<br>Dado que ingreso al sistema como *Gestor de configuración* en Análisis de impacto.<br>Cuando elijo un CI.<br>Entonces el sistema muestra los CI y servicios que dependen de él, su historial y las inexactitudes registradas. |
+| **Criterios de aceptación** | **Escenario 1: Relación entre CI**<br>Dado que ingreso al sistema como *Gestor de configuración* en la ficha de un servidor.<br>Cuando creo una relación de dependencia con un servicio.<br>Entonces la relación se guarda y la topología la dibuja.<br><br>**Escenario 2: Análisis de impacto**<br>Dado que ingreso al sistema como *Gestor de configuración* en Análisis de impacto.<br>Cuando elijo un CI.<br>Entonces el sistema muestra los CI y servicios que dependen de él, su historial y sus líneas base. |
 | **Trazabilidad** | RF-38 · RN-38, RN-40 |
 
 #### HU-50: Licencias de Software y Cumplimiento SAM

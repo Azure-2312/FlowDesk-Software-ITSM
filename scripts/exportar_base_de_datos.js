@@ -22,7 +22,9 @@ function cabecera(numero, titulo, lineas) {
 
 (async () => {
   if (!process.env.DATABASE_URL) throw new Error("Define DATABASE_URL con la base de origen.");
-  const db = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+  // Supabase exige SSL; un PostgreSQL local (localhost) no lo tiene.
+  const local = /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL);
+  const db = new Client({ connectionString: process.env.DATABASE_URL, ssl: local ? false : { rejectUnauthorized: false } });
   await db.connect();
   await db.query("SET TimeZone = 'UTC'; SET DateStyle = 'ISO, YMD'; SET IntervalStyle = 'postgres'; SET extra_float_digits = 3; SET bytea_output = 'hex'");
   const rows = async (sql, p) => (await db.query(sql, p)).rows;
@@ -154,7 +156,7 @@ function cabecera(numero, titulo, lineas) {
   // ---------- Funciones y procedimientos ----------
   const rutinas = await rows(`SELECT p.oid, p.proname, p.prokind, p.prorettype = 'trigger'::regtype AS es_trigger,
                                      pg_get_functiondef(p.oid) AS def, pg_get_function_identity_arguments(p.oid) AS args,
-                                     COALESCE(p.proacl::text, '') AS acl
+                                     EXISTS (SELECT 1 FROM aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) e WHERE e.grantee = 0 AND e.privilege_type = 'EXECUTE') AS publica
                                 FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND ${NO_EXTENSION}
                                ORDER BY p.proname, pg_get_function_identity_arguments(p.oid)`);
   const escribirRutinas = (archivo, numero, titulo, descripcion, lista) => {
@@ -201,7 +203,8 @@ function cabecera(numero, titulo, lineas) {
   fs.writeFileSync(path.join(SALIDA, "07_triggers.sql"), tr);
 
   // ---------- Permisos ----------
-  const cerradas = rutinas.filter((r) => !/(^|[{,])=X\//.test(r.acl));
+  // Sin permisos explícitos (proacl nulo), PostgreSQL deja ejecutar a todos: acldefault lo tiene en cuenta.
+  const cerradas = rutinas.filter((r) => !r.publica);
   let pe = cabecera("08", "PERMISOS", [
     "Solo la aplicación ejecuta las rutinas. Supabase publica las rutinas de \"public\" en",
     "su API REST para los roles anon y authenticated; aquí se les quita ese permiso.",

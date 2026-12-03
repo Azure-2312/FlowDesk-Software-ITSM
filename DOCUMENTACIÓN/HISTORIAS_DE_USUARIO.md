@@ -940,7 +940,7 @@ Las integraciones externas (dominio 11) cubren la facturación electrónica ante
   - **Escenario 2: Exactitud de la CMDB**
     - **Dado que** ingreso al sistema como *Gestor de Activos* en Reportes de activos.
     - **Cuando** reviso la sección de la CMDB.
-    - **Entonces** veo el indicador de exactitud de la CMDB con las inexactitudes registradas.
+    - **Entonces** veo el indicador de exactitud de la CMDB: CI totales, CI incompletos, CI sin relaciones y porcentaje de cumplimiento.
 
 ##### HU-35: Productividad Individual de Técnicos
 - **Identificador:** `HU-35` · **Requerimiento de origen:** RF-24 (Reportes Gerenciales por Proceso)
@@ -1304,7 +1304,7 @@ Las integraciones externas (dominio 11) cubren la facturación electrónica ante
   - **Escenario 2: Análisis de impacto**
     - **Dado que** ingreso al sistema como *Gestor de configuración* en Análisis de impacto.
     - **Cuando** elijo un CI.
-    - **Entonces** el sistema muestra los CI y servicios que dependen de él, su historial y las inexactitudes registradas.
+    - **Entonces** el sistema muestra los CI y servicios que dependen de él, su historial y sus líneas base.
 
 #### RF-39: Control de Licencias de Software (SAM)
 

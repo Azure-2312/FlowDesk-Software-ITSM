@@ -65,7 +65,5 @@ export async function obtenerHistorialCi(idCi: number) {
 
   const lineasBase = await llamarFuncion("fn_cmdb_linea_base_listar_historial_ci", [idCi]);
 
-  const inexactitudes = await llamarFuncion("fn_cmdb_inexactitud_listar_historial_ci", [idCi]);
-
-  return { ci, actualizaciones, lineasBase, inexactitudes };
+  return { ci, actualizaciones, lineasBase };
 }
