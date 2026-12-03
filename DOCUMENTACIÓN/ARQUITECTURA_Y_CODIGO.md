@@ -21,14 +21,14 @@ FlowDesk ITSM se estructura bajo una arquitectura **Vertical Slice por Dominio**
                          │   src/app/ (Cascarones Delgados)       │
                          │   page.tsx  layout.tsx  route.ts       │
                          └───────────────────┬────────────────────┘
-                                             │  Consume contratos
+                                             │  Importa vistas y controladores
                                              ▼
                          Capa de Lógica de Negocio y Dominio
                          ┌────────────────────────────────────────┐
                          │   src/modules/<modulo>/                │
-                         │   ├── index.ts (Contrato de Servidor)  │
-                         │   ├── ui.ts    (Contrato de Cliente)   │
-                         │   ├── services/  api/  views/  config/ │
+                         │   ├── api/       (controladores HTTP)  │
+                         │   ├── services/  (reglas → fn_ / sp_)  │
+                         │   ├── views/  components/  config/     │
                          └───────────────────┬────────────────────┘
                                              │  Consume infraestructura
                                              ▼
@@ -36,7 +36,7 @@ FlowDesk ITSM se estructura bajo una arquitectura **Vertical Slice por Dominio**
                          ┌────────────────────────────────────────┐
                          │   src/shared/                          │
                          │   ├── lib/ (db, auth, api-auth, menu)  │
-                         │   ├── components/  types/              │
+                         │   └── components/                      │
                          └────────────────────────────────────────┘
 ```
 
@@ -51,13 +51,8 @@ El directorio `src/app/` utiliza el App Router de Next.js 14, pero sus archivos 
 - `route.ts`: Declara `export const dynamic = 'force-dynamic'` y `export const revalidate = 0`, y reexporta directamente las funciones `GET`, `POST`, `PUT`, `DELETE` del controlador HTTP del módulo correspondiente.
 - `layout.tsx`: Define la composición visual, inyección de metadatos y el montaje del Sidebar/Navbar global.
 
-### 1.3. Principio de Contratos Públicos Estrictos (`index.ts` y `ui.ts`)
-Cada módulo encapsula su implementación interna y expone únicamente una interfaz pública:
-1. `index.ts` (Contrato de Servidor): Reexporta servicios de dominio, tipos TypeScript, esquemas de validación Zod y controladores HTTP. Es el único punto de entrada autorizado para importar lógica de negocio desde otros módulos.
-2. `ui.ts` (Contrato de Cliente): Reexporta componentes de interfaz de usuario diseñados para ser consumidos por otros frentes. **Regla de oro:** `ui.ts` jamás importa conexiones a base de datos, controladores de backend ni librerías de servidor.
-
-> **Regla de Importación Prohibida:**  
-> Queda terminantemente prohibido realizar importaciones profundas hacia subcarpetas internas de otro módulo (ej. `import { x } from "@/modules/tickets/services/ticketService"` es ILEGAL). La importación autorizada debe ser siempre hacia la raíz del contrato: `import { x } from "@/modules/tickets"` o `import { TablaTickets } from "@/modules/tickets/ui"`.
+### 1.3. Importaciones entre Módulos
+Los módulos no exponen archivos de contrato (`index.ts` / `ui.ts`): cada archivo importa directamente lo que necesita de otro módulo con el alias `@/modules/...`. Ejemplo real: `src/modules/incidentes/api/incidentesController.ts` importa el controlador común de `@/modules/tickets/api/ticketsController`, porque incidentes y solicitudes comparten el motor de tickets. La regla que sí se cumple siempre es la de la sección 1.4: `src/shared/` no importa nada de los módulos.
 
 ### 1.4. Principio de Hoja Transversal (`src/shared/` es Hoja)
 La carpeta `src/shared/` proporciona infraestructura técnica común (pool de base de datos, utilidades criptográficas JWT, guardas de autorización, parseador del menú, tipos globales y componentes UI transversales).
@@ -82,19 +77,18 @@ FlowDesk/
 │   │   ├── layout.tsx            # Shell HTML raíz con proveedores de estado
 │   │   ├── not-found.tsx         # Pantalla amigable 404
 │   │   └── page.tsx              # Raíz del sitio (redirección a /login)
-│   ├── modules/                  # 16 Módulos de Dominio (Vertical Slices)
+│   ├── modules/                  # 18 Módulos de Dominio (Vertical Slices)
 │   ├── shared/                   # Infraestructura transversal compartida
 │   │   ├── lib/                  # db.ts, auth.ts, api-auth.ts, capacidades.ts, menu.ts
-│   │   ├── components/           # Componentes UI globales (Sidebar, Navbar, Tabla, Modales)
-│   │   └── types/                # Tipos TypeScript compartidos
-│   ├── types/                    # Tipos globales TypeScript (index.ts)
+│   │   └── components/           # Componentes UI globales (Sidebar, Navbar, Tabla, Modales)
+│   ├── types/index.ts            # Tipos globales TypeScript
 │   └── middleware.ts             # Interceptor perimetral de cookies de sesión
-├── db/                           # Persistencia relacional PostgreSQL
-│   ├── schema.sql                # DDL inicial histórico
-│   ├── seed.sql                  # Datos semilla de perfiles, menú, categorías y catálogos
-│   └── migrations/               # 48 scripts SQL incrementales versionados
-├── scripts/                      # Automatizaciones de desarrollo, pruebas y despliegue
-│   └── test_e2e_lifecycle.js     # Suite oficial E2E de 30 pruebas ITIL 4
+├── db/                           # Scripts SQL numerados (01 … 36): tablas, fn_, sp_, triggers y datos
+│   ├── EJECUTAR_EN_SUPABASE.sql  # Script que se ejecuta en el editor SQL de Supabase
+│   └── README_RESTAURACION.md    # Cómo restaurar la base de datos
+├── scripts/                      # Herramientas de mantenimiento
+│   ├── exportar_menu_actual.js   # Exporta el menú vigente de la base de datos
+│   └── verificar_estilos.js      # Revisión de estilos (prebuild y npm run test:estilos)
 └── DOCUMENTACIÓN/                # Suite canónica de documentación técnica y ágil
 ```
 
@@ -111,9 +105,6 @@ FlowDesk/
   - `services/`: `ticketService.ts`, `ticketDetalleService.ts`, `ticketComentarioService.ts`, `prioridadService.ts`.
   - `views/`: `VistaTicketsLista.tsx`, `VistaTicketsDetalle.tsx`, `VistaTicketsCrear.tsx`.
   - `components/`: `TablaTickets.tsx`, `StepperTicket.tsx`, `BitacoraComentarios.tsx`, `BadgeEstadoTicket.tsx`, `FiltrosTickets.tsx`.
-- **Contratos:**
-  - Servidor (`index.ts`): Exporta `listarTickets`, `crearTicket`, `obtenerDetalleTicket`, `actualizarTicket`, `calcularPrioridadITIL`, `ticketsGet`, `ticketsPost`.
-  - Cliente (`ui.ts`): Exporta `TablaTickets`, `StepperTicket`, `BadgeEstadoTicket`.
 
 ### 3.2. Módulo: `incidentes` (Gestión de Incidentes e Incidentes Mayores)
 - **Ubicación:** `src/modules/incidentes` (12 archivos TS/TSX).
@@ -141,14 +132,11 @@ FlowDesk/
 - **Propósito:** Corazón de la oferta tecnológica corporativa. Contiene la vitrina del catálogo de servicios al cliente (autoservicio) y el catálogo técnico (orientado a ingenieros resolutores). Administra el árbol taxonómico de categorías, los Acuerdos de Nivel de Servicio (SLA), Acuerdos Operativos Internos (OLA) y el Diseñador Dinámico de Campos por Servicio.
 - **Estructura Interna:**
   - `admin/servicios/`: Mantenimiento y publicación de fichas de servicio.
-  - `admin/servicios/[id]/formulario/`: Diseñador dinámico de campos con validación Zod reactiva.
+  - `admin/servicios/[id]/formulario/`: Diseñador dinámico de campos (el servidor los valida al registrar el ticket).
   - `admin/servicios/sla/`: Parametrización de matrices de tiempo (primera respuesta y resolución) en horas corridas (24x7); el plazo solo se detiene mientras el ticket está En espera.
   - `catalogo/`: Vitrina visual interactiva orientada al solicitante con búsqueda predictiva.
   - `catalogo-tecnico/`: Vista orientada a TI con vinculación a CIs y grupos de soporte.
   - `config/`: Submódulos modulares en `config/catalogo/`, `config/categorias/`, `config/sla/`, `config/formularios/`.
-- **Contratos:**
-  - Servidor (`index.ts`): Métodos de consulta de servicios, categorías, cálculo de SLA y esquemas Zod dinámicos.
-  - Cliente (`ui.ts`): `VistaCatalogoServicios`, `VistaTecnicoCatalogo`.
 
 ### 3.5. Módulo: `activos` (Gestión de Activos de TI — HAM/SAM)
 - **Ubicación:** `src/modules/activos` (94 archivos TS/TSX).
@@ -180,11 +168,11 @@ FlowDesk/
 ### 3.8. Módulo: `seguridad` (Autenticación y Ciberseguridad ISO 27001)
 - **Ubicación:** `src/modules/seguridad` (36 archivos TS/TSX).
 - **Dueño Responsable:** Junior.
-- **Propósito:** Seguridad perimetral de acceso y autenticación conforme a ISO/IEC 27001. Administra el formulario de login, verificación criptográfica con `bcryptjs`, desafío captcha matemático para mitigación de fuerza bruta, políticas de contraseñas robustas (mayúsculas, minúsculas, números, caracteres especiales y longitud mínima de 8 caracteres), emisión de tokens JWT de sesión (8 horas) y flujo guiado de recuperación de clave mediante códigos temporales de un solo uso con vigencia estricta de 15 minutos despachados vía SMTP.
+- **Propósito:** Seguridad perimetral de acceso y autenticación conforme a ISO/IEC 27001. Administra el formulario de login, verificación criptográfica con `bcryptjs`, CAPTCHA de código alfanumérico de 5 caracteres (SVG firmado con HMAC, válido 3 minutos) en cada inicio de sesión, políticas de contraseñas robustas (mayúsculas, minúsculas, números, caracteres especiales y longitud mínima de 8 caracteres), emisión de tokens JWT de sesión (8 horas), bloqueo de la cuenta al tercer intento fallido y selección de perfil. No hay recuperación de clave por correo: el enlace «¿Olvidaste tu contraseña?» indica acudir a soporte, y el Administrador desbloquea la cuenta y asigna una contraseña temporal.
 - **Estructura Interna:**
-  - `api/`: `loginController.ts`, `recuperarController.ts`, `captchaController.ts`, `cambiarClaveController.ts`.
-  - `views/`: `VistaLogin.tsx`, `VistaRecuperarClave.tsx`, `VistaCambiarClave.tsx`.
-  - `services/`: Validación de intentos fallidos con bloqueo de cuenta preventivo tras 3 o 5 fallos consecutivos.
+  - `api/`: `loginController.ts`, `captchaController.ts`, `logoutController.ts`, `seleccionarPerfilController.ts`, `cambiarPerfilController.ts`, `miCuentaController.ts`.
+  - `views/`: `VistaLogin.tsx`, `MiCuentaView.tsx` (incluye el cambio de clave).
+  - Servicios: `loginService.ts` (bloqueo al tercer intento fallido), `captchaService.ts`, `cambiarPerfilService.ts`, `miCuentaService.ts` y `services/auditoriaService.ts`.
 
 ### 3.9. Módulo: `identidades` (Directorio Corporativo y RBAC)
 - **Ubicación:** `src/modules/identidades` (22 archivos TS/TSX).
@@ -231,9 +219,6 @@ FlowDesk/
 - **Ubicación:** `src/modules/reportes` (24 archivos TS/TSX).
 - **Dueño Responsable:** Miguel.
 - **Propósito:** Central de Business Intelligence y Analítica ITSM. Agrupa los 9 reportes analíticos unificados de la plataforma (Operativos, Auditoría, Productividad, Activos, Cambios, Decisiones, Problemas, Área y Diseñador de Tableros) junto al panel consolidado de **Reportes Gerenciales** con cálculo de KPIs clave (MTTR, MTBF, % cumplimiento SLA, volumen de tickets resueltos por grupo) y exportación limpia a formatos CSV y Excel corporativo.
-- **Contratos:**
-  - Servidor (`index.ts`): Servicios de extracción de métricas agregadas mediante SQL acotado de lectura.
-  - Cliente (`ui.ts`): Vistas de los 9 reportes y componentes de gráficos de tendencia.
 
 ### 3.15. Módulo: `operacion` (Monitoreo, Alertas de SLA y Tableros Unificados)
 - **Ubicación:** `src/modules/operacion` (34 archivos TS/TSX).
@@ -305,7 +290,7 @@ export const revalidate = 0;
 
 export { GET, POST } from "@/modules/incidentes/api/incidentesController";
 ```
-Toda la lógica de parseo de request, validación Zod, invocación del servicio y respuesta HTTP reside en el controlador correspondiente dentro de `src/modules/<modulo>/api/`.
+Toda la lógica de parseo de request, validación, invocación del servicio y respuesta HTTP reside en el controlador correspondiente dentro de `src/modules/<modulo>/api/`.
 
 ---
 
@@ -413,7 +398,7 @@ El núcleo transaccional desacopla los atributos comunes de los datos particular
 | **Activos (HAM/SAM)** | `activo`, `activo_componente`, `licencia_software`, `licencia_asignacion`, `contrato_ti`, `activo_baja_registro` | Inventario patrimonial por serie, asignación a custodios, semáforo SAM de licencias y certificados de baja. |
 | **CMDB** | `elemento_configuracion`, `ci_clase`, `ci_relacion`, `ci_tipo_relacion`, `cmdb_linea_base`, `cmdb_inexactitud` | SACM: catálogo de CIs, aristas del grafo topológico, auditoría de líneas base y control de exactitud. |
 | **Conocimiento** | `articulo_conocimiento`, `articulo_categoria`, `articulo_revision`, `articulo_voto` | Repositorio KCS, categorías jerárquicas, flujo de aprobación editorial y votos de utilidad. |
-| **Identidades & IAM** | `usuario`, `perfiles`, `usuario_perfiles`, `perfiles_permisos`, `token_recuperacion_clave` | Directorio institucional de colaboradores, roles funcionales RBAC y tokens temporales SMTP. |
+| **Identidades & IAM** | `usuario`, `perfiles`, `usuario_perfiles`, `perfiles_permisos` | Directorio institucional de colaboradores y roles funcionales RBAC. |
 | **Organización** | `departamento_ti`, `departamento_empresa`, `tecnico_departamento`, `tecnico_detalle`, `tecnico_ausencias` | Grupos resolutores TI N1/N2/N3, jefaturas de área, ficha del técnico y registro de ausencias. |
 | **Menú Dinámico** | `opciones_menu`, `opciones_menu_perfiles`, `configuracion_sistema` | Catálogo único de 230 opciones de menú lateral y matriz de visibilidad de 393 asignaciones por rol. |
 
@@ -440,55 +425,19 @@ En `src/shared/lib/menu.ts`, el motor de navegación ejecuta la siguiente secuen
 
 ## 8. Calidad de Código, Verificación y Despliegue
 
-### 8.1. Quality Gates Mandatorios
-Antes de que cualquier código sea integrado en la rama `main` o desplegado a producción, debe superar de forma obligatoria los tres Quality Gates del repositorio:
+### 8.1. Comprobaciones de Calidad
+Antes de integrar código en `main` se ejecutan:
 
 ```bash
-# Quality Gate 1: Verificación estática estricta de TypeScript
+# 1. Verificación estática de TypeScript (0 errores)
 npx tsc --noEmit
-# Criterio de Éxito: 0 errores de compilación, 0 tipos incompatibles.
 
-# Quality Gate 2: Compilación de producción en Next.js
+# 2. Compilación de producción (antes ejecuta scripts/verificar_estilos.js)
 npm run build
-# Criterio de Éxito: Generación limpia de las 335 páginas compiladas con código de salida 0.
-
-# Quality Gate 3: Suite Oficial de Pruebas Dinámicas E2E ITIL 4
-node scripts/test_e2e_lifecycle.js
-# Criterio de Éxito: 30 de 30 pruebas aprobadas (100% éxito) cubriendo el ciclo completo.
 ```
 
-### 8.2. Cobertura de la Suite de Pruebas E2E (`scripts/test_e2e_lifecycle.js`)
-La suite oficial ejecuta 30 pruebas automatizadas contra la base de datos y la API simulando el comportamiento real de usuarios:
-1. Autenticación con credenciales válidas y verificación de JWT.
-2. Bloqueo de sesión ante credenciales inválidas.
-3. Validación de mitigación de fuerza bruta con captcha.
-4. Generación de código temporal de recuperación con vencimiento a 15 min.
-5. Consulta paginada del catálogo de servicios.
-6. Validación de esquema dinámico Zod al enviar requerimiento.
-7. Creación de ticket y cálculo de fecha límite hábil según matriz SLA.
-8. Despacho y autoasignación de ticket a técnico de soporte.
-9. Validación de regla RN-16 (bloqueo al intentar tomar un ticket con el tope de la ficha alcanzado).
-10. Registro de comentario público en bitácora de ticket.
-11. Registro de nota técnica privada y comprobación de que el solicitante no puede leerla.
-12. Resolución técnica de ticket con registro de diagnóstico.
-13. Calificación de satisfacción CSAT por el solicitante.
-14. Reapertura controlada ante disconformidad del cliente.
-15. Creación de caso de problema vinculado a incidentes recurrentes.
-16. Registro de análisis de causa raíz RCA (5 Porqués).
-17. Bloqueo de cierre de problema si no cuenta con causa raíz confirmada.
-18. Publicación de solución temporal (*workaround*) en la KEDB.
-19. Creación de Solicitud de Cambio (RFC) Normal con plan de contingencia (*rollback*).
-20. Detección de cruces entre cambios programados sobre un mismo CI.
-21. Sesión y registro de voto colegiado de miembro del comité CAB.
-22. Transición automática de estado de RFC al alcanzar el quórum aprobatorio.
-23. Alta patrimonial de activo TI con número de serie y custodio asignado.
-24. Cálculo automático de ocupación SAM de licencias de software.
-25. Alerta semafórica preventiva al alcanzar el 95% de uso de licencias.
-26. Bloqueo de asignación al intentar exceder el 100% del cupo legal de licencias.
-27. Creación de CI en la CMDB y asociación con activo de inventario.
-28. Vinculación de relación lógica entre CIs ("Depende de") con prevención de ciclos.
-29. Exclusión automática de técnicos ausentes en el balanceador de carga.
-30. Extracción de KPIs consolidados en el panel de reportes gerenciales.
+### 8.2. Pruebas Funcionales
+Las pruebas se hacen recorriendo, con cada perfil, los criterios de aceptación de las historias de usuario. El repositorio no incluye una suite automatizada de pruebas E2E.
 
 ---
 

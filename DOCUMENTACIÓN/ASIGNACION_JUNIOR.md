@@ -19,7 +19,7 @@
 ### 1.1 Principio de Correspondencia Menú-Directorio (Modularidad Estricta)
 Cada opción de menú nace directamente de una subcarpeta o archivo dedicado:
 - En `src/modules/seguridad`:
-  - Vistas y componentes de login, recuperación de clave, captcha, cambio voluntario y políticas de contraseñas seguras.
+  - Vistas y componentes de login, captcha de código visual, aviso «¿Olvidaste tu contraseña?», cambio voluntario y políticas de contraseñas seguras.
 - En `src/modules/identidades`:
   - Subcarpetas modulares en `config/`: `config/usuarios/`, `config/perfiles/`, `config/permisos/` y `config/politicas-acceso/`.
 - En `src/modules/organizacion`:
@@ -46,10 +46,8 @@ Los cuatro módulos a cargo de Junior representan el Directorio Maestro y la Seg
 | Ruta del Archivo / Carpeta | Tipo de Elemento | Estado Actual | Evaluación Técnica frente a ISO 27001 |
 | :--- | :--- | :--- | :--- |
 | `src/modules/seguridad/api/loginController.ts` | API Controller | 100% avanzado | Autenticación segura de credenciales institucionales con hash bcrypt y generación de JWT. |
-| `src/modules/seguridad/api/recuperarController.ts` | API Controller | 100% avanzado | Generación y validación de códigos temporales de restablecimiento de contraseña. |
-| `src/modules/seguridad/api/captchaController.ts` | API Controller | 100% avanzado | Desafío captcha matemático/gráfico para protección contra ataques de fuerza bruta. |
+| `src/modules/seguridad/api/captchaController.ts` | API Controller | 100% avanzado | Captcha de código alfanumérico dibujado en SVG y firmado con HMAC, contra ataques de fuerza bruta. |
 | `src/modules/seguridad/views/VistaLogin.tsx` | Vista Pública | 100% avanzado | Portal institucional de inicio de sesión con validación de credenciales. |
-| `src/modules/seguridad/views/VistaRecuperarClave.tsx` | Vista Pública | 100% avanzado | Flujo guiado de verificación por token temporal y definición de nueva clave. |
 
 ### 2.2 Módulo: Identidades & Accesos (IAM) — `src/modules/identidades`
 

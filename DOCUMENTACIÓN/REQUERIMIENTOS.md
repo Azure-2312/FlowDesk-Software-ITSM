@@ -279,7 +279,7 @@
 - **Roles autorizados:** Solicitante.
 
 #### [RF-22] Cierre Formal y Tacito de Tickets
-- **Descripción:** El solicitante confirma el cierre de un ticket resuelto. Si no lo confirma ni lo reabre dentro del plazo configurado (48 h por defecto), el sistema lo cierra por aceptacion tacita y lo anota en la bitacora.
+- **Descripción:** El solicitante, después de calificar la atención (encuesta CSAT), confirma el cierre de un ticket resuelto con el botón «Confirmar cierre del ticket». Si no lo confirma ni lo reabre dentro del plazo configurado (48 h por defecto), el sistema lo cierra por aceptacion tacita y lo anota en la bitacora.
 - **Qué entrega al usuario:** Finalizacion ordenada de los casos.
 - **Dónde está en el sistema:** /plataforma/incidentes/configuracion (Reglas operativas), detalle del ticket, sp_ticket_cerrar_tacitos
 - **Reglas vinculadas:** RN-27 · **Historias derivadas:** HU-29

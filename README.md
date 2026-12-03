@@ -40,7 +40,7 @@ El repositorio cuenta con métricas consolidadas verificables directamente en la
 | **Opciones de Menú Activas** | **73** | Tabla `opciones_menu` (11 raíces, 4 sub-agrupadores, 58 pantallas) |
 | **Pantallas con Vistas N1** | **32** | Registro `REGISTRO_VISTAS` (107 vistas totales con permiso propio) |
 | **Filas de Visibilidad de Menú** | **405** | Tabla `opciones_menu_perfiles` y `opciones_menu_vistas_perfiles` |
-| **Páginas bajo /plataforma** | **68** | 58 pantallas de menú + 10 rutas permitidas sin menú |
+| **Páginas bajo /plataforma** | **77** | Archivos `page.tsx` en `src/app/plataforma` |
 | **Tablas Base en Esquema Público** | **133** | `information_schema.tables` (`table_schema = 'public'`, R6 preservado) |
 | **Capacidades Semánticas RBAC** | **56** | Constante `CAPACIDADES` en `src/shared/lib/capacidades.ts` |
 
@@ -88,9 +88,9 @@ El sistema opera bajo un modelo de Control de Acceso Basado en Roles (**RBAC**) 
 
 ---
 
-## 5. Los 16 Módulos de Dominio
+## 5. Los 18 Módulos de Dominio
 
-La lógica de negocio se encuentra particionada en 16 módulos de dominio independientes bajo el directorio `src/modules/`:
+La lógica de negocio se encuentra particionada en 18 módulos de dominio independientes bajo el directorio `src/modules/`:
 
 | # | Módulo | Directorio | Dominio y Responsabilidad Funcional | Dueño en el Equipo |
 | --: | :--- | :--- | :--- | :--- |
@@ -104,12 +104,14 @@ La lógica de negocio se encuentra particionada en 16 módulos de dominio indepe
 | 8 | **activos** | `src/modules/activos` | Gestión de Activos TI (HAM), inventario con número de serie, semáforo SAM de licencias y bajas. | Lourdes |
 | 9 | **problemas** | `src/modules/problemas` | Ciclo de problemas, análisis RCA (5 Porqués / Ishikawa) y base de errores conocidos (KEDB). | Alexis / Darhien |
 | 10 | **conocimiento**| `src/modules/conocimiento` | Base de conocimientos KCS v6, ciclo editorial, búsqueda predictiva y votos de utilidad. | Alexis / Darhien |
-| 11 | **seguridad** | `src/modules/seguridad` | Portal de autenticación, hash bcrypt, JWT, captcha, sesiones protegidas y recuperación de clave. | Junior |
+| 11 | **seguridad** | `src/modules/seguridad` | Portal de autenticación, hash bcrypt, JWT, captcha de código visual, selección de perfil y Mi cuenta (cambio de clave). El restablecimiento de clave lo hace el Administrador. | Junior |
 | 12 | **identidades**| `src/modules/identidades` | Directorio corporativo de usuarios, asignación de perfiles RBAC y desbloqueo seguro. | Junior |
 | 13 | **organizacion**| `src/modules/organizacion` | Departamentos empresa, grupos de soporte TI N1/N2/N3, ficha del técnico (tope de carga y disponibilidad) y ausencias. | Junior |
 | 14 | **proveedores** | `src/modules/proveedores` | Directorio de contratistas tecnológicos, contratos de soporte externo (UC) y evaluación continua. | Junior |
 | 15 | **cambios** | `src/modules/cambios` | Solicitudes de Cambio (RFC), matriz de autoridad CAB/ECAB, calendario y ventanas freeze. | Nain |
 | 16 | **cmdb** | `src/modules/cmdb` | Configuración SACM, catálogo de CIs, topología de dependencias e impacto en cascada. | Nain |
+| 17 | **facturacion** | `src/modules/facturacion` | Comprobantes electrónicos de proveedores (factura y boleta) enviados a SUNAT vía Nubefact, archivos PDF/XML/CDR con huella SHA-256 y conformidad del área. | — |
+| 18 | **integraciones** | `src/modules/integraciones` | API de Solicitantes para otros equipos (credenciales, token temporal y bitácora) e importación de clientes del Equipo 10. | — |
 
 > **Nota sobre consolas por perfil:** Las pantallas operativas y paneles unificados para cada perfil convergen en `src/modules/operacion/paneles/*`, mientras que la administración de roles y permisos reside en `src/modules/identidades/config/perfiles/`.
 
@@ -160,10 +162,10 @@ El cambio de estado de un bien patrimonial en `src/modules/activos` actualiza de
 | **Lenguaje** | TypeScript | `5.5.4` | Tipado estricto en modo `strict: true` en toda la aplicación, garantizando cero errores `any` injustificados. |
 | **Motor de Base de Datos** | PostgreSQL (Supabase) | `15` | Base de datos relacional robusta con soporte para JSONB, llaves foráneas estrictas y pooler transaccional. |
 | **Driver de Conexión** | `pg` (node-postgres) | `^8.12.0` | Cliente oficial de alto rendimiento para PostgreSQL con pool de conexiones parametrizadas seguras. |
-| **Validación de Esquemas**| Zod | `^3.23.8` | Validación de tipos en tiempo de ejecución tanto en controladores HTTP como en formularios dinámicos. |
 | **Autenticación y Criptografía** | `bcryptjs` + `jsonwebtoken` | `^2.4.3` / `^9.0.2` | Hashing seguro de claves con 10 rondas de salting y tokens JWT firmados en cookies `HttpOnly` y `SameSite=Lax`. |
 | **Generación de Reportes** | ExcelJS | `^4.4.0` | Generación programática de libros de cálculo Excel corporativos con estilos, fórmulas y múltiples hojas. |
-| **Servicio de Correo** | Nodemailer | `^6.9.15` | Despacho seguro de correos transaccionales SMTP con plantillas HTML para alertas y recuperación de contraseñas. |
+| **Validación de Datos** | Funciones propias | — | Validaciones escritas a mano en `src/shared/lib/validaciones.ts` y en cada servicio: se ejecutan en el navegador y otra vez en el servidor. No se usa ninguna librería externa de validación. |
+| **Criptografía de Integraciones** | `crypto` de Node.js | nativo | HMAC-SHA256 para el captcha y para los secretos y tokens de la API externa; SHA-256 para la integridad de los archivos de comprobantes. |
 
 ---
 
@@ -176,33 +178,31 @@ FlowDesk/
 │   ├── app/                      # Cascarones delgados de presentación y endpoints HTTP
 │   │   ├── 403/                  # Pantalla de acceso denegado (Forbidden)
 │   │   ├── login/                # Portal público de autenticación institucional
-│   │   ├── api/                  # 209 Route Handlers (route.ts) que reexportan desde módulos
-│   │   ├── plataforma/           # 312 Páginas (page.tsx) protegidas bajo el layout común
+│   │   ├── api/                  # 153 Route Handlers (route.ts) que reexportan desde módulos
+│   │   ├── plataforma/           # 77 Páginas (page.tsx) protegidas bajo el layout común
 │   │   ├── globals.css           # Estilos base y variables CSS globales
 │   │   ├── layout.tsx            # Shell raíz de la plataforma
 │   │   ├── not-found.tsx         # Manejador de rutas inexistentes 404
 │   │   └── page.tsx              # Raíz del sitio (redirección a /login)
-│   ├── modules/                  # 16 Módulos de Dominio (Vertical Slices independientes)
+│   ├── modules/                  # 18 Módulos de Dominio (Vertical Slices independientes)
 │   │   ├── <modulo>/
-│   │   │   ├── index.ts          # Contrato público de SERVIDOR (servicios, tipos y validaciones)
-│   │   │   ├── ui.ts             # Contrato público de CLIENTE (componentes UI exportados)
 │   │   │   ├── api/              # Controladores HTTP de backend del módulo
-│   │   │   ├── services/         # Lógica de dominio, reglas ITIL y consultas SQL
+│   │   │   ├── services/         # Lógica de dominio y reglas ITIL; llaman a fn_/sp_ (sin SQL escrito)
 │   │   │   ├── views/            # Pantallas operativas completas del módulo
 │   │   │   ├── components/       # Componentes y widgets internos reutilizables
 │   │   │   └── config/           # Submódulos modulares de parametrización administrativa
 │   ├── shared/                   # Capa transversal compartida (Hoja estricta: NO importa módulos)
 │   │   ├── lib/                  # db.ts, auth.ts, api-auth.ts, page-auth.ts, menu.ts, errores.ts
-│   │   ├── components/           # Componentes UI globales (Sidebar, Navbar, Tabla, Modales, Alertas)
-│   │   └── types/                # Tipos TypeScript comunes del sistema
-│   ├── types/                    # Tipos globales TypeScript (index.ts)
+│   │   └── components/           # Componentes UI globales (Sidebar, Navbar, Tabla, Modales, Alertas)
+│   ├── types/index.ts            # Tipos globales TypeScript (SesionUsuario, Ticket, ...)
 │   └── middleware.ts             # Protección perimetral de cookies de sesión
-├── db/                           # Esquema relacional y migraciones
-│   ├── schema.sql                # Esquema base de la plataforma
-│   ├── seed.sql                  # Datos semilla de catálogos, perfiles, menú y usuarios demo
-│   └── migrations/               # 48 migraciones SQL incrementales versionadas
-├── scripts/                      # Herramientas de mantenimiento y suites de prueba E2E
-│   └── test_e2e_lifecycle.js     # Suite oficial con 30 pruebas automatizadas ITIL 4
+├── db/                           # Scripts SQL numerados: tablas, funciones, procedimientos, triggers y datos
+│   ├── 01_schema_completo.sql … 36_datos_tablas_vacias.sql  # La definición vigente es la del número más alto
+│   ├── EJECUTAR_EN_SUPABASE.sql  # Script que se ejecuta en el editor SQL de Supabase
+│   └── README_RESTAURACION.md    # Cómo restaurar la base de datos
+├── scripts/                      # Herramientas de mantenimiento
+│   ├── exportar_menu_actual.js   # Exporta el menú vigente de la base de datos
+│   └── verificar_estilos.js      # Revisa los estilos antes del build (npm run test:estilos)
 └── DOCUMENTACIÓN/                # Paquete canónico de documentación técnica y de gestión
     ├── README.md                 # Índice maestro de documentación
     ├── ARQUITECTURA_Y_CODIGO.md  # Manual exhaustivo de arquitectura y contratos
@@ -210,8 +210,6 @@ FlowDesk/
     ├── REQUERIMIENTOS.md         # Requerimientos funcionales, no funcionales y reglas de negocio
     ├── HISTORIAS_DE_USUARIO.md   # Backlog consolidado de 41 historias de usuario atómicas (39 HECHO, 2 PRODUCT BACKLOG)
     ├── TRAZABILIDAD.md           # Matriz bidireccional Funcionalidad ↔ HU ↔ RF ↔ RN
-    ├── PLAN_EQUIPO_Y_SCRUM.md    # Metodología ágil, propiedad de módulos y flujo Git
-    ├── CATALOGO_SERVICIOS_DATOS.md# 30 servicios de referencia precargados
     ├── BITACORA_DAILY_SCRUM.xlsx # Bitácora de seguimiento de 12 días en 5 hojas
     ├── Historia de Usuario trello.txt # Formato texto plano para Trello
     └── ASIGNACION_*.md           # Planes individuales por integrante (Miguel, Lourdes, Alexis, Junior, Nain)
@@ -248,9 +246,19 @@ FlowDesk/
    # Secreto criptográfico para firma de JWT (mínimo 32 caracteres)
    JWT_SECRET="flowdesk_secret_jwt_key_seguridad_itsm_2026_super_segura_32_chars"
 
-   # Credenciales SMTP para envío de correos (Opcional en desarrollo)
-   GMAIL_USER="soporte.flowdesk.itsm@gmail.com"
-   GMAIL_APP_PASSWORD="xxxx xxxx xxxx xxxx"
+   # API de Solicitantes para otros equipos: "pepper" HMAC de mínimo 32 caracteres
+   API_KEY_SALT=""
+
+   # Clave de la API de clientes del Equipo 10 (la entrega ese equipo)
+   EQUIPO10_API_KEY=""
+
+   # Token de Nubefact (facturación electrónica SUNAT)
+   NUBEFACT_TOKEN=""
+
+   # Correos fuera de @flowdesk.com autorizados a iniciar sesión, separados por comas
+   CORREOS_EXCEPCION_DOMINIO=""
+
+   # El sistema no envía correos: no hay configuración SMTP.
    ```
 
 4. **Ejecutar el servidor en modo desarrollo:**
@@ -263,17 +271,17 @@ FlowDesk/
 
 ## 10. Verificación de Calidad y Suite de Pruebas
 
-El repositorio cuenta con estrictos *Quality Gates* que garantizan la integridad del software:
+Comprobaciones disponibles en el repositorio (no incluye una suite automatizada de pruebas E2E):
 
 ```bash
 # 1. Comprobación estricta de tipado TypeScript (Cero errores)
 npx tsc --noEmit
 
-# 2. Compilación de producción (Generación de 335 páginas sin fallas)
+# 2. Compilación de producción (antes ejecuta scripts/verificar_estilos.js)
 npm run build
 
-# 3. Suite oficial de pruebas E2E ITIL 4 (30 escenarios automáticos)
-node scripts/test_e2e_lifecycle.js
+# 3. Revisión de estilos con detalle
+npm run test:estilos
 ```
 
 ---
@@ -301,4 +309,3 @@ Para profundizar en cualquier aspecto del sistema, consulte los documentos norma
 - [Requerimientos](./DOCUMENTACIÓN/REQUERIMIENTOS.md) — Especificación de Requerimientos Funcionales, No Funcionales y Reglas de Negocio (RF-01 a RF-62, RNF-01 a RNF-08, RN-01 a RN-60), de los que derivan las 81 historias de usuario.
 - [Historias de Usuario](./DOCUMENTACIÓN/HISTORIAS_DE_USUARIO.md) — 41 historias de usuario atómicas estructuradas (39 HECHO, 2 PRODUCT BACKLOG) con criterios Given-When-Then.
 - [Matriz de Trazabilidad](./DOCUMENTACIÓN/TRAZABILIDAD.md) — Trazabilidad bidireccional entre requerimientos, reglas, código y evidencias.
-- [Plan de Equipo y Scrum](./DOCUMENTACIÓN/PLAN_EQUIPO_Y_SCRUM.md) — Ceremonias Scrum, flujo Git, quality gates y aislamiento entre ramas.

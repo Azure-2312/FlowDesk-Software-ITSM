@@ -303,6 +303,10 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
       if (!confirmaCierre && !reabre) {
         throw new ErrorDominio("Transición no permitida para el solicitante.", 403);
       }
+      // El cierre lo confirma después de calificar la atención (encuesta CSAT).
+      if (confirmaCierre && actual.calificacion_csat == null) {
+        throw new ErrorDominio("Califica la atención recibida antes de confirmar el cierre del ticket.", 409);
+      }
     } else if (!permitidos.includes(estadoDestino)) {
       throw new ErrorDominio("Transición de estado no permitida para este perfil.", 403);
     }

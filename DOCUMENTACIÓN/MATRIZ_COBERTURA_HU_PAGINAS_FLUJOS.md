@@ -466,8 +466,8 @@
 | **APIs y componentes** | — |
 | **Perfiles** | Solicitante; Administrador (configura el plazo) |
 | **Flujo de negocio ITIL v4** | Cierre del incidente o de la solicitud. |
-| **Flujo en el software** | Resuelto → Confirmar cierre | plazo vencido → Cerrado (tácito). |
-| **Criterios de aceptación** | **Escenario 1: Cierre confirmado**<br>Dado que ingreso al sistema como *Solicitante institucional* titular de un ticket Resuelto.<br>Cuando confirmo el cierre.<br>Entonces el ticket pasa a Cerrado con fecha de cierre.<br><br>**Escenario 2: Cierre tácito**<br>Dado que ingreso al sistema como *Solicitante institucional* que no confirmó ni reabrió un ticket Resuelto.<br>Cuando pasa el plazo configurado (48 h por defecto).<br>Entonces el sistema cierra el ticket y anota en la bitácora que fue por aceptación tácita. |
+| **Flujo en el software** | Resuelto → Calificar atención → Confirmar cierre del ticket | plazo vencido → Cerrado (tácito). |
+| **Criterios de aceptación** | **Escenario 1: Cierre confirmado**<br>Dado que ingreso al sistema como *Solicitante institucional* titular de un ticket Resuelto.<br>Cuando, después de calificar la atención, pulso «Confirmar cierre del ticket».<br>Entonces el ticket pasa a Cerrado con fecha de cierre.<br><br>**Escenario 2: Cierre tácito**<br>Dado que ingreso al sistema como *Solicitante institucional* que no confirmó ni reabrió un ticket Resuelto.<br>Cuando pasa el plazo configurado (48 h por defecto).<br>Entonces el sistema cierra el ticket y anota en la bitácora que fue por aceptación tácita. |
 | **Trazabilidad** | RF-22 · RN-27 |
 
 #### HU-30: Consola Técnica de Incidentes con Indicadores SLA

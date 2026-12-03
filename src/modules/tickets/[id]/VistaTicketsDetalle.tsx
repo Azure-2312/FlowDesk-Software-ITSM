@@ -1323,6 +1323,7 @@ export default function PaginaDetalleTicket({
                   </p>
 
                   {csatEnviado ? (
+                    <>
                     <div style={{ padding: 12, backgroundColor: "#eff6ff", borderRadius: 6, border: "1px solid #bfdbfe", color: "#1e40af", fontSize: 12.5 }}>
                       <div>¡Gracias por calificar la atención! Calificación registrada: <strong>{csatRating} de 5</strong></div>
                       {csatComentario && (
@@ -1331,6 +1332,35 @@ export default function PaginaDetalleTicket({
                         </div>
                       )}
                     </div>
+
+                    {/* CONFIRMAR CIERRE: el titular, ya calificado, cierra el ticket resuelto (5 -> 6) */}
+                    {ticket.id_estado === 5 && idPerfilActivo === 3 && ticket.id_usuario_solicitante === usuarioActual?.id_usuario && (
+                      <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+                        <p style={{ fontSize: 12, color: "#475569", margin: 0 }}>
+                          Si la solución funciona, confirma el cierre. Si no, usa «Reabrir ticket».
+                        </p>
+                        <div>
+                          <button
+                            type="button"
+                            className="boton-primario"
+                            disabled={ejecutandoAccion}
+                            onClick={() => {
+                              if (window.confirm("¿Confirmas que el problema quedó solucionado? El ticket pasará a Cerrado y ya no se podrá reabrir.")) {
+                                ejecutarAccion({ id_estado: 6 });
+                              }
+                            }}
+                          >
+                            {ejecutandoAccion ? "Cerrando..." : "Confirmar cierre del ticket"}
+                          </button>
+                        </div>
+                        {errorOperativo && (
+                          <p role="alert" style={{ color: "#dc2626", fontSize: 12, fontWeight: 600, margin: 0 }}>
+                            {errorOperativo}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    </>
                   ) : (
                     <form onSubmit={guardarEncuestaCsat} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                       <div>

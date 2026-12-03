@@ -77,7 +77,7 @@ Las organizaciones de hoy se encuentran atrapadas en una encrucijada: o contrata
 |    Detección temprana de errores en tiempo de compilación. Código 100% tipado, sin "any" laxos.   |
 |                                                                                                    |
 | 3. ARQUITECTURA VERTICAL SLICE POR DOMINIO                                                         |
-|    16 módulos autónomos con contratos públicos estrictos (index.ts y ui.ts). Cero código espagueti.|
+|    18 módulos por dominio, cada uno con sus api/, services/ y views/. Cero código espagueti.       |
 |                                                                                                    |
 | 4. MODELO RELACIONAL C PURO EN POSTGRESQL                                                          |
 |    Integridad referencial, claves foráneas, restricciones de chequeo y aislamiento ACID estricto.  |
@@ -182,7 +182,7 @@ El Solicitante es el usuario de negocio o cliente interno de la organización. S
 3. **Impacto y Urgencia Percibida:** Selecciona el grado en que la falla le impide trabajar (ej. *Urgencia: Alta - No puedo continuar mis labores*).
 4. **Descripción del Problema:** Ingresa un título claro y un detalle pormenorizado del comportamiento anómalo.
 5. **Evidencias Adjuntas:** Utiliza el componente de carga para adjuntar capturas de pantalla, archivos de registro o mensajes de error en formato PNG, JPG o PDF.
-6. **Envío y Confirmación:** Presiona el botón "Enviar Incidente". El backend ejecuta la validación Zod, registra el registro en las tablas \`ticket\` y \`ticket_incidente\`, calcula la prioridad automática mediante la matriz ITIL (Impacto × Urgencia), inicia el temporizador de SLA en horario hábil y le asigna un código correlativo inmutable (ej. \`INC-2026-0042\`).
+6. **Envío y Confirmación:** Presiona el botón "Enviar Incidente". El backend valida los datos con validaciones propias (sin librerías externas), registra el ticket en las tablas \`ticket\` y \`ticket_incidente\`, calcula la prioridad automática mediante la matriz ITIL (Impacto × Urgencia), inicia el plazo de SLA en horas corridas y le asigna un código correlativo inmutable (ej. \`INC-2026-0042\`).
 
 ##### C. Radicación de una Solicitud de Servicio
 1. Navega a \`/plataforma/solicitudes/crear\` o consulta el Catálogo de Servicios en \`/plataforma/servicios/catalogo\`.
@@ -706,7 +706,7 @@ El Administrador es la máxima autoridad técnica y funcional sobre la plataform
                      │
       ├── 1. Diseñador de Menús: Asigna qué pantallas ve cada rol (opciones_menu_perfiles)
       │
-      ├── 2. Diseñador de Formularios: Crea campos dinámicos validados con Zod
+      ├── 2. Diseñador de Formularios: Crea campos dinámicos (el servidor los valida)
       │
       ├── 3. SLAs: Configura objetivos de tiempo y umbrales de alerta
       │
@@ -723,11 +723,11 @@ El Administrador es la máxima autoridad técnica y funcional sobre la plataform
    - Asigna el Grupo Resolutor responsable predeterminado (ej. "Equipo de Infraestructura y Redes").
    - Define si el servicio exige aprobación previa obligatoria de la jefatura de área.
 
-##### B. Diseñador Visual de Formularios Dinámicos con Esquema Zod
+##### B. Diseñador Visual de Formularios Dinámicos
 1. Cuando un nuevo proceso requiere campos especiales que no existen en el formulario básico de tickets (ej. un campo para seleccionar "Tamaño de RAM en GB" o "Tipo de Base de Datos"):
 2. El administrador accede al configurador de formularios en \`/plataforma/admin/procesos/formularios\`.
 3. Arrastra y suelta nuevos campos indicando: nombre de variable, etiqueta visible, tipo de dato (texto, numérico, selección desplegable, casilla de verificación, fecha, archivo adjunto) y si es obligatorio.
-4. El backend traduce esta configuración en una especificación JSON de esquema y genera dinámicamente un validador en tiempo de ejecución sustentado en la librería Zod, previniendo que peticiones manipuladas ingresen datos corruptos a la base relacional.
+4. Al registrar el ticket, el servidor recorre los campos configurados y rechaza el envío si falta uno obligatorio o si un valor de lista no está entre las opciones permitidas (\`ticketsService.ts\`). No se usa ninguna librería externa de validación.
 
 ##### C. Administración del Menú y Matriz de Visibilidad RBAC
 1. Toda pantalla en FlowDesk está gobernada por el catálogo único \`opciones_menu\`.
@@ -737,7 +737,7 @@ El Administrador es la máxima autoridad técnica y funcional sobre la plataform
 
 ##### D. Auditoría de Seguridad, Fuerza Bruta y Gestión de Accesos
 1. Accede al monitor de seguridad en \`/plataforma/admin/seguridad\`.
-2. Monitorea los intentos fallidos de inicio de sesión. Si una dirección IP o cuenta acumula más de 3 a 5 intentos fallidos consecutivos, el sistema activa automáticamente el desafío visual de CAPTCHA matemático y/o procede al bloqueo temporal de la cuenta según la regla **RN-01**.
+2. Monitorea los intentos fallidos de inicio de sesión. Todo inicio de sesión exige un CAPTCHA (código de 5 letras y números dibujado en una imagen SVG, firmado con HMAC y válido 3 minutos). Al tercer intento fallido la cuenta queda bloqueada (regla **RN-01**) hasta que un administrador la desbloquee.
 3. El administrador puede desbloquear la cuenta previa validación de la identidad del usuario o forzar la expiración inmediata de la contraseña para exigir un cambio obligatorio en el siguiente inicio de sesión.
 
 ---
@@ -778,9 +778,6 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
   - \`services/\`: \`ticketService.ts\`, \`ticketDetalleService.ts\`, \`ticketComentarioService.ts\`, \`prioridadService.ts\`.
   - \`views/\`: \`VistaTicketsLista.tsx\`, \`VistaTicketsDetalle.tsx\`, \`VistaTicketsCrear.tsx\`.
   - \`components/\`: \`TablaTickets.tsx\`, \`StepperTicket.tsx\`, \`BitacoraComentarios.tsx\`, \`BadgeEstadoTicket.tsx\`, \`FiltrosTickets.tsx\`.
-- **Contratos:**
-  - Servidor (\`index.ts\`): \`listarTickets\`, \`crearTicket\`, \`obtenerDetalleTicket\`, \`actualizarTicket\`, \`calcularPrioridadITIL\`, \`ticketsGet\`, \`ticketsPost\`.
-  - Cliente (\`ui.ts\`): \`TablaTickets\`, \`StepperTicket\`, \`BadgeEstadoTicket\`.
 - **Tablas Relacionales:** \`ticket\`, \`ticket_comentario\`, \`ticket_adjunto\`, \`ticket_historial_estado\`.
 
 ---
@@ -789,9 +786,6 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 - **Dueño del Módulo:** Miguel.
 - **Misión Operativa:** Manejo integral de interrupciones no planificadas o degradaciones de servicios según ITIL 4. Especializa el ticket base mediante el Modelo Relacional C en la tabla \`ticket_incidente\`. Gestiona la declaración de Incidentes Mayores P1, la activación de la Sala de Crisis y los enlaces con problemas conocidos en la KEDB.
 - **Estructura Interna:** Controladores de bandeja de incidentes, catálogo de fallas comunes, vistas de sala de crisis y configuración de formularios de captura de incidentes.
-- **Contratos:**
-  - Servidor (\`index.ts\`): Servicios de creación y resolución de incidentes, clasificación de severidad y enlace con KEDB.
-  - Cliente (\`ui.ts\`): Componentes de alerta de incidentes mayores y formularios de captura.
 - **Tablas Relacionales:** \`ticket_incidente\`, \`incidente_categoria\`, \`incidente_mayor_sala\`.
 
 ---
@@ -800,9 +794,6 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 - **Dueño del Módulo:** Miguel.
 - **Misión Operativa:** Gestión de peticiones formales de usuarios que no representan una falla (adquisiciones, aprovisionamiento de accesos, nuevas cuentas, cambios de permisos). Especializa el ticket en la tabla \`ticket_solicitud\`. Implementa el flujo de validación previa por el Gestor de Área y la entrega de recursos.
 - **Estructura Interna:** Controladores de bandeja de solicitudes, servicios de integración con formularios dinámicos y vistas de seguimiento de aprobaciones.
-- **Contratos:**
-  - Servidor (\`index.ts\`): Servicios de procesamiento de solicitudes, verificación de requisitos y orquestación de aprobaciones.
-  - Cliente (\`ui.ts\`): Formularios de captura de solicitudes y componentes de estado de aprobación.
 - **Tablas Relacionales:** \`ticket_solicitud\`, \`solicitud_aprobacion\`, \`solicitud_item_catalogo\`.
 
 ---
@@ -811,9 +802,6 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 - **Dueño del Módulo:** Lourdes.
 - **Misión Operativa:** Custodia del Catálogo Corporativo de Servicios (público para solicitantes y operativo para técnicos). Administra las categorías de servicios, los acuerdos SLA formalmente pactados (tiempos de respuesta y resolución en horas hábiles), y la parametrización de calendarios laborales.
 - **Estructura Interna:** \`services/serviciosService.ts\`, \`services/categoriasService.ts\`, \`services/slaService.ts\`, vistas de catálogo interactivo en acordeón y configurador administrativo.
-- **Contratos:**
-  - Servidor (\`index.ts\`): \`obtenerCatalogoPublico\`, \`obtenerServicioPorId\`, \`calcularMetaSla\`, \`serviciosGet\`.
-  - Cliente (\`ui.ts\`): \`CatalogoAcordeon\`, \`SelectorServicio\`, \`TarjetaServicio\`.
 - **Tablas Relacionales:** \`servicio\`, \`servicio_categoria\`, \`politica_sla\`.
 
 ---
@@ -822,9 +810,6 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 - **Dueño del Módulo:** Lourdes.
 - **Misión Operativa:** Gestión patrimonial del ciclo de vida de los activos tecnológicos de hardware (HAM) y licencias de software (SAM) según ISO 19770. Controla el inventario físico, asignación a empleados custodios, compras, garantías oficiales, mantenimiento preventivo, desincorporación de bajas y semáforo de cumplimiento de licenciamiento.
 - **Estructura Interna:** \`services/activosService.ts\`, \`services/licenciasService.ts\`, \`services/bajasService.ts\`, vistas de inventario patrimonial, tarjetas de equipo y actas digitales de entrega y baja.
-- **Contratos:**
-  - Servidor (\`index.ts\`): \`listarActivos\`, \`crearActivoHardware\`, \`asignarCustodio\`, \`verificarLicenciasSoftware\`.
-  - Cliente (\`ui.ts\`): \`TablaActivos\`, \`SemaforoLicencias\`, \`SelectorActivo\`.
 - **Tablas Relacionales:** \`activo_hardware\`, \`activo_software\`, \`activo_licencia\`, \`activo_asignacion\`, \`activo_mantenimiento\`, \`activo_baja\`.
 
 ---
@@ -833,9 +818,6 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 - **Dueño del Módulo:** Nain.
 - **Misión Operativa:** Control estricto de todas las modificaciones en la infraestructura de producción mediante Solicitudes de Cambio (RFC). Clasifica cambios en Estándar, Normal y Emergencia. Administra la votación colegiada del comité CAB/ECAB con autoexclusión SoD, el Calendario hacia Adelante (FSC), la detección de cruces entre cambios sobre un mismo CI y las revisiones PIR.
 - **Estructura Interna:** \`services/cambiosService.ts\`, \`services/cabService.ts\`, \`services/calendarioCambiosService.ts\`, \`services/pirService.ts\`, vistas de calendario interactivo y actas de votación.
-- **Contratos:**
-  - Servidor (\`index.ts\`): \`crearRfc\`, \`evaluarVotoCab\`, \`programarCambio\`, \`cerrarCambioConPir\`.
-  - Cliente (\`ui.ts\`): \`CalendarioFsc\`, \`PanelVotacionCab\`, \`BadgeTipoCambio\`.
 - **Tablas Relacionales:** \`cambio_rfc\`, \`cambio_votacion_cab\`, \`cambio_revision_pir\`.
 
 ---
@@ -844,9 +826,6 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 - **Dueño del Módulo:** Nain.
 - **Misión Operativa:** Mapeo de la topología técnica y servicios de TI mediante Elementos de Configuración (CIs) y sus interdependencias. Permite evaluar de forma visual y programática el impacto en cascada de fallas o cambios sobre la infraestructura, implementando consultas SQL recursivas con corte de ciclos para garantizar la resiliencia del grafo.
 - **Estructura Interna:** \`services/cmdbService.ts\`, \`services/cmdbAnalisisService.ts\`, \`services/cmdbRelacionesService.ts\`, vistas del mapa topológico y matrices de impacto.
-- **Contratos:**
-  - Servidor (\`index.ts\`): \`obtenerTopologia\`, \`analizarImpactoCi\`, \`crearRelacionCmdb\`, \`eliminarRelacionCmdb\`.
-  - Cliente (\`ui.ts\`): \`MapaTopologiaCi\`, \`SelectorCi\`, \`VisualizadorImpacto\`.
 - **Tablas Relacionales:** \`elemento_configuracion\`, \`ci_relacion\`, \`ci_tipo\`, \`ci_linea_base\`.
 
 ---
@@ -855,9 +834,6 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 - **Dueño del Módulo:** Alexis / Darhien.
 - **Misión Operativa:** Identificación y gestión de las causas subyacentes de los incidentes. Provee herramientas integradas para Análisis de Causa Raíz (RCA) mediante las metodologías de los 5 Porqués y Diagrama de Ishikawa. Custodia la Base de Errores Conocidos (KEDB) y las soluciones temporales (*Workarounds*) para acelerar el restablecimiento del servicio.
 - **Estructura Interna:** \`services/problemasService.ts\`, \`services/rcaService.ts\`, \`services/kedbService.ts\`, vistas de investigación de problemas y diagramas de Ishikawa.
-- **Contratos:**
-  - Servidor (\`index.ts\`): \`crearProblema\`, \`registrarRca\`, \`publicarErrorConocido\`, \`vincularIncidentesAProblema\`.
-  - Cliente (\`ui.ts\`): \`BuscadorKedb\`, \`DiagramaIshikawa\`, \`FormularioCincoPorques\`.
 - **Tablas Relacionales:** \`problema\`, \`problema_rca\`, \`problema_error_conocido_kedb\`, \`problema_incidente_relacion\`.
 
 ---
@@ -866,21 +842,15 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 - **Dueño del Módulo:** Alexis / Darhien.
 - **Misión Operativa:** Gestión del capital intelectual técnico de la empresa siguiendo las mejores prácticas de KCS (*Knowledge-Centered Service*). Administra el ciclo de vida editorial de artículos (Borrador -> Revisión -> Aprobado -> Publicado -> Obsoleto), el motor de búsqueda indexada, el control de versiones y las métricas de utilidad y valoración emitidas por los usuarios.
 - **Estructura Interna:** \`services/conocimientoService.ts\`, \`services/editorialService.ts\`, vistas de centro de ayuda de autoservicio y editor enriquecido de artículos.
-- **Contratos:**
-  - Servidor (\`index.ts\`): \`buscarArticulos\`, \`crearArticulo\`, \`aprobarArticulo\`, \`calificarArticulo\`.
-  - Cliente (\`ui.ts\`): \`BuscadorConocimiento\`, \`VisorArticulo\`, \`BotonesUtilidadArticulo\`.
 - **Tablas Relacionales:** \`articulo_conocimiento\`, \`articulo_categoria\`, \`articulo_valoracion\`, \`articulo_historial_version\`.
 
 ---
 
 ### 4.10. Módulo: \`seguridad\` (Autenticación, JWT, Rate Limit y Auditoría)
 - **Dueño del Módulo:** Junior.
-- **Misión Operativa:** Núcleo de ciberseguridad perimetral y gobernanza de accesos en estricto cumplimiento con ISO/IEC 27001. Gestiona la autenticación con cookies HTTP-only, tokens JWT deslizantes con renovación automática, protección contra ataques de fuerza bruta mediante bloqueo temporal progresivo, generación y validación de CAPTCHAs matemáticos SVG y registro forense inmutable de eventos en la tabla \`auditoria_sistema\`.
-- **Estructura Interna:** \`services/authService.ts\`, \`services/auditoriaService.ts\`, \`services/seguridadService.ts\`, vistas de bitácora de auditoría y controles de seguridad.
-- **Contratos:**
-  - Servidor (\`index.ts\`): \`autenticarUsuario\`, \`verificarSesionJwt\`, \`registrarAuditoria\`, \`verificarCaptchaCriptografico\`.
-  - Cliente (\`ui.ts\`): \`ComponenteCaptcha\`, \`BadgeNivelSeguridad\`.
-- **Tablas Relacionales:** \`usuario_sesion\`, \`auditoria_sistema\`, \`seguridad_intento_fallido\`, \`seguridad_bloqueo_ip\`.
+- **Misión Operativa:** Núcleo de ciberseguridad perimetral y gobernanza de accesos en estricto cumplimiento con ISO/IEC 27001. Gestiona la autenticación con cookies HTTP-only, tokens JWT de 8 horas, bloqueo de la cuenta al tercer intento fallido, CAPTCHA de código alfanumérico (5 caracteres) dibujado en SVG y firmado con HMAC, y registro de accesos (\`log_acceso\`) y de auditoría (\`log_auditoria_sistema\`).
+- **Estructura Interna:** \`loginService.ts\`, \`captchaService.ts\`, \`cambiarPerfilService.ts\`, \`miCuentaService.ts\`, \`services/auditoriaService.ts\`; controladores en \`api/\` (login, captcha, logout, seleccionar perfil, cambiar perfil, mi cuenta); vistas \`VistaLogin.tsx\` y \`MiCuentaView.tsx\`.
+- **Tablas Relacionales:** \`usuario\` (intentos fallidos y bloqueo), \`log_acceso\`, \`log_auditoria_sistema\`.
 
 ---
 
@@ -888,9 +858,6 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 - **Dueño del Módulo:** Junior.
 - **Misión Operativa:** Administración de Identidades y Control de Acceso (IAM). Centraliza el registro de usuarios corporativos, su pertenencia a departamentos, la asignación de perfiles oficiales RBAC, la administración de contraseñas con hashing criptográfico seguro (Bcrypt), la activación/suspensión de cuentas y la delegación temporal de funciones.
 - **Estructura Interna:** \`services/usuariosService.ts\`, \`services/perfilesService.ts\`, vistas de administración de personal y asignación de credenciales.
-- **Contratos:**
-  - Servidor (\`index.ts\`): \`crearUsuario\`, \`actualizarUsuario\`, \`asignarPerfilRbac\`, \`cambiarEstadoCuenta\`.
-  - Cliente (\`ui.ts\`): \`TablaUsuarios\`, \`SelectorPerfil\`, \`TarjetaUsuario\`.
 - **Tablas Relacionales:** \`usuario\`, \`perfil\`, \`usuario_perfil\`.
 
 ---
@@ -899,9 +866,6 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 - **Dueño del Módulo:** Junior.
 - **Misión Operativa:** Modelado de la estructura organizativa de la empresa. Gestiona sedes físicas, departamentos funcionales, centros de costos contables y grupos resolutores de TI (ej. Soporte N1, Redes, Servidores, Base de Datos, Ciberseguridad), estableciendo las relaciones de subordinación y liderazgo.
 - **Estructura Interna:** \`services/departamentosService.ts\`, \`services/gruposService.ts\`, \`services/sedesService.ts\`, vistas de organigrama y asignación de técnicos a cuadrillas.
-- **Contratos:**
-  - Servidor (\`index.ts\`): \`listarDepartamentos\`, \`listarGruposResolutores\`, \`obtenerMiembrosGrupo\`.
-  - Cliente (\`ui.ts\`): \`SelectorDepartamento\`, \`SelectorGrupoResolutor\`.
 - **Tablas Relacionales:** \`departamento\`, \`sede\`, \`centro_costo\`, \`grupo_resolutor\`, \`grupo_resolutor_miembro\`.
 
 ---
@@ -910,9 +874,6 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 - **Dueño del Módulo:** Junior.
 - **Misión Operativa:** Gestión de proveedores tecnológicos externos y contratos de respaldo (*Underpinning Contracts* - UC de ITIL 4). Permite vincular contratos de mantenimiento, garantías de hardware y licencias de software con terceros, controlando los SLAs acordados con los proveedores y sus datos de contacto de escalamiento.
 - **Estructura Interna:** \`services/proveedoresService.ts\`, \`services/contratosService.ts\`, vistas de ficha de proveedor y control de contratos vigentes.
-- **Contratos:**
-  - Servidor (\`index.ts\`): \`listarProveedores\`, \`crearProveedor\`, \`vincularContratoProveedor\`.
-  - Cliente (\`ui.ts\`): \`TablaProveedores\`, \`SelectorProveedor\`.
 - **Tablas Relacionales:** \`proveedor\`, \`proveedor_contrato\`, \`proveedor_contacto_escalamiento\`.
 
 ---
@@ -921,9 +882,6 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 - **Dueño del Módulo:** Miguel.
 - **Misión Operativa:** Centralización de las 9 rutas canónicas de inteligencia operativa del sistema. Genera estadísticas en tiempo real, distribuciones de tickets por categoría, cumplimiento de SLAs, cálculo de MTTR/MTTA, productividad por técnico y tableros ejecutivos para la toma de decisiones, con capacidades de exportación de datos.
 - **Estructura Interna:** \`services/reportesService.ts\`, \`services/metricasSlaService.ts\`, vistas de gráficos con barras y líneas de tendencia, y exportadores tabulares.
-- **Contratos:**
-  - Servidor (\`index.ts\`): \`obtenerMetricasGenerales\`, \`obtenerReporteSla\`, \`obtenerProductividadTecnicos\`.
-  - Cliente (\`ui.ts\`): \`GraficoCumplimientoSla\`, \`TablaMetricasOperativas\`, \`BotonExportarReporte\`.
 - **Tablas Relacionales:** Consume vistas analíticas y tablas de auditoría (\`vista_ticket\`, \`ticket\`, \`auditoria_sistema\`).
 
 ---
@@ -932,9 +890,6 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 - **Dueño del Módulo:** Miguel.
 - **Misión Operativa:** Aloja los paneles unificados de control de los 10 perfiles bajo la ruta \`/plataforma/operacion/paneles/<rol>\`. Muestra la carga y la disponibilidad de los técnicos y el monitoreo de resiliencia del servicio.
 - **Estructura Interna:** \`views/paneles/\` con las 10 consolas de rol y componentes de alarma operativa.
-- **Contratos:**
-  - Servidor (\`index.ts\`): \`obtenerResumenPanelRol\`.
-  - Cliente (\`ui.ts\`): \`WidgetResumenOperativo\`, \`MonitorAlertasTempranas\`.
 - **Tablas Relacionales:** \`ticket\`, \`tecnico_detalle\`, \`tecnico_ausencias\`.
 
 ---
@@ -943,9 +898,6 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 - **Dueño del Módulo:** Miguel.
 - **Misión Operativa:** Shell visual global de la aplicación. Provee el Sidebar dinámico alimentado por base de datos (\`opciones_menu\`), el Navbar con el cambio de perfil activo y de tema, la gestión de preferencias personales del usuario y las guardas de autorización de páginas en el cliente.
 - **Estructura Interna:** \`components/Sidebar.tsx\`, \`components/Navbar.tsx\`, \`components/LayoutPlataforma.tsx\`, servicios de menú dinámico.
-- **Contratos:**
-  - Servidor (\`index.ts\`): \`construirArbolMenuParaUsuario\`, \`obtenerOpcionesMenuActivas\`.
-  - Cliente (\`ui.ts\`): \`Sidebar\`, \`Navbar\`, \`LayoutPlataforma\`.
 - **Tablas Relacionales:** \`opciones_menu\`, \`opciones_menu_perfiles\`, \`usuario_preferencia\`.
 
 ---
@@ -962,16 +914,13 @@ El cómputo de los Acuerdos de Nivel de Servicio se rige por las reglas de negoc
 
 ---
 
-### 5.2. Motor de Formularios Dinámicos con Esquema Zod en Runtime
+### 5.2. Formularios Dinámicos con Campos Personalizados
 
-Para permitir que la plataforma incorpore nuevos servicios sin requerir migraciones complejas en la base de datos:
-1. Las especificaciones de los campos se almacenan como esquemas JSON en la tabla \`servicio\`.
-2. Al renderizar la pantalla, el componente \`FormularioDinamico\` genera los inputs visuales correspondientes.
-3. Al recibir la petición HTTP en el backend, la función validadora construye un esquema dinámico mediante la librería **Zod**:
-   - Campos de texto se transforman en \`z.string().min(1).max(500)\`.
-   - Campos numéricos se validan con límites superior e inferior \`z.number()\`.
-   - Campos desplegables se validan contra los valores permitidos del catálogo \`z.enum([...])\`.
-4. Si la carga útil (*payload*) no cumple la estructura, el servidor rechaza la transacción con código HTTP 400 y una descripción exacta del campo erróneo, protegiendo la base de datos contra inyecciones o datos truncados.
+Para incorporar nuevos servicios sin migraciones en la base de datos:
+1. Los campos personalizados de cada formulario se guardan como configuración (etiqueta, tipo, obligatorio y opciones de lista).
+2. La pantalla de registro dibuja esos campos y valida en el navegador los obligatorios.
+3. Al recibir la petición, el servidor vuelve a validar cada campo con código propio: rechaza el envío si falta un obligatorio o si un valor de lista no está entre las opciones permitidas. No se usa ninguna librería externa de validación.
+4. Si la carga útil (*payload*) no cumple, el servidor responde con un error y un mensaje que indica el campo, y no guarda nada.
 
 ---
 
@@ -1043,12 +992,10 @@ Cada acción que altera el estado de la base de datos ejecuta la función \`regi
 ## 6. Arquitectura Técnica, Directorios y Modelo de Datos
 
 ### 6.1. Principios de Vertical Slice Architecture y Aislamiento Modular
-FlowDesk adopta el patrón de **Rebanadas Verticales por Dominio**. Cada uno de los 17 módulos reside en \`src/modules/<modulo>/\` y funciona como una unidad de entrega autónoma.
+FlowDesk adopta el patrón de **Rebanadas Verticales por Dominio**. Cada uno de los 18 módulos reside en \`src/modules/<modulo>/\` y funciona como una unidad de entrega autónoma.
 
 #### Reglas de Dependencia:
-1. **Contratos Públicos Obligatorios:** Ningún archivo externo puede importar subcarpetas internas de otro módulo. Las únicas importaciones permitidas son hacia la raíz del contrato:
-   - Para lógica y servicios de servidor: \`import { ... } from "@/modules/<modulo>"\` (apunta a \`index.ts\`).
-   - Para componentes visuales de cliente: \`import { ... } from "@/modules/<modulo>/ui"\` (apunta a \`ui.ts\`).
+1. **Importaciones entre módulos:** cada módulo importa directamente lo que necesita de otro (por ejemplo, \`incidentes\` y \`solicitudes\` reutilizan el controlador común de \`tickets\`). No existen archivos \`index.ts\` ni \`ui.ts\` de contrato.
 2. **Regla de Hoja Transversal (\`src/shared/\`):** La carpeta \`src/shared/\` es un nodo terminal estricto. Provee utilidades comunes a toda la aplicación (base de datos, JWT, SLA, errores), pero **JAMÁS importa nada desde \`src/modules/*\` ni desde \`src/app/*\`**.
 3. **Cascarones Delgados en \`src/app/\`:** Las páginas en \`src/app/\` no contienen lógica de negocio ni sentencias SQL; simplemente autentican la página con \`exigirMenuPagina\` y renderizan la vista provista por el módulo.
 
@@ -1085,35 +1032,36 @@ FlowDesk/
 │   │   ├── layout.tsx                        # Layout raíz HTML y proveedores de tema
 │   │   ├── not-found.tsx                     # Manejador amigable 404
 │   │   └── page.tsx                          # Raíz del sitio (redirección a /login)
-│   ├── modules/                              # Los 16 Módulos Vertical Slice
-│   │   ├── activos/                          # (94 archivos TS/TSX - Lourdes)
-│   │   ├── cambios/                          # (134 archivos TS/TSX - Nain)
-│   │   ├── cmdb/                             # (34 archivos TS/TSX - Nain)
-│   │   ├── conocimiento/                     # (29 archivos TS/TSX - Alexis / Darhien)
-│   │   ├── identidades/                      # (22 archivos TS/TSX - Junior)
-│   │   ├── incidentes/                       # (12 archivos TS/TSX - Miguel)
-│   │   ├── operacion/                        # (34 archivos TS/TSX - Miguel)
-│   │   ├── organizacion/                     # (32 archivos TS/TSX - Junior)
-│   │   ├── plataforma/                       # (29 archivos TS/TSX - Miguel)
-│   │   ├── problemas/                        # (94 archivos TS/TSX - Alexis / Darhien)
-│   │   ├── proveedores/                      # (6 archivos TS/TSX - Junior)
-│   │   ├── reportes/                         # (24 archivos TS/TSX - Miguel)
-│   │   ├── seguridad/                        # (36 archivos TS/TSX - Junior)
-│   │   ├── servicios/                        # (33 archivos TS/TSX - Lourdes)
-│   │   ├── solicitudes/                      # (14 archivos TS/TSX - Miguel)
-│   │   └── tickets/                          # (60 archivos TS/TSX - Miguel)
+│   ├── modules/                              # Los 18 Módulos Vertical Slice
+│   │   ├── activos/                          # (59 archivos TS/TSX - Lourdes)
+│   │   ├── cambios/                          # (72 archivos TS/TSX - Nain)
+│   │   ├── cmdb/                             # (14 archivos TS/TSX - Nain)
+│   │   ├── conocimiento/                     # (14 archivos TS/TSX - Alexis / Darhien)
+│   │   ├── facturacion/                      # (7 archivos TS/TSX)
+│   │   ├── identidades/                      # (16 archivos TS/TSX - Junior)
+│   │   ├── incidentes/                       # (7 archivos TS/TSX - Miguel)
+│   │   ├── integraciones/                    # (8 archivos TS/TSX)
+│   │   ├── operacion/                        # (21 archivos TS/TSX - Miguel)
+│   │   ├── organizacion/                     # (18 archivos TS/TSX - Junior)
+│   │   ├── plataforma/                       # (12 archivos TS/TSX - Miguel)
+│   │   ├── problemas/                        # (34 archivos TS/TSX - Alexis / Darhien)
+│   │   ├── proveedores/                      # (4 archivos TS/TSX - Junior)
+│   │   ├── reportes/                         # (13 archivos TS/TSX - Miguel)
+│   │   ├── seguridad/                        # (14 archivos TS/TSX - Junior)
+│   │   ├── servicios/                        # (26 archivos TS/TSX - Lourdes)
+│   │   ├── solicitudes/                      # (8 archivos TS/TSX - Miguel)
+│   │   └── tickets/                          # (32 archivos TS/TSX - Miguel)
 │   ├── shared/                               # Infraestructura transversal (Nodo hoja)
 │   │   ├── components/                       # Componentes visuales genéricos
-│   │   ├── lib/                              # db.ts, auth.ts, sla.ts, security.ts, menu.ts
-│   │   └── types/                            # Tipos comunes de TypeScript
-│   ├── types/                                # Tipos globales de TypeScript (index.ts)
+│   │   └── lib/                              # db.ts, auth.ts, api-auth.ts, security.ts, capacidades.ts, menu.ts
+│   ├── types/index.ts                        # Tipos globales de TypeScript
 │   └── middleware.ts                         # Interceptor perimetral de cookies HTTP
-├── db/                                       # Persistencia relacional en PostgreSQL
-│   ├── schema.sql                            # DDL maestro inicial
-│   ├── seed.sql                              # Datos iniciales canónicos
-│   └── migrations/                           # 48 scripts incrementales versionados
-├── scripts/                                  # Automatizaciones de prueba y verificación
-│   └── test_e2e_lifecycle.js                 # Suite E2E oficial de 30 pruebas ITIL 4
+├── db/                                       # Scripts SQL numerados (01 … 36): tablas, fn_, sp_, triggers y datos
+│   ├── EJECUTAR_EN_SUPABASE.sql              # Script que se ejecuta en el editor SQL de Supabase
+│   └── README_RESTAURACION.md                # Cómo restaurar la base de datos
+├── scripts/                                  # Herramientas de mantenimiento
+│   ├── exportar_menu_actual.js               # Exporta el menú vigente de la base de datos
+│   └── verificar_estilos.js                  # Revisión de estilos (prebuild y npm run test:estilos)
 └── DOCUMENTACIÓN/                            # Suite canónica de documentación técnica
 ```
 
@@ -1169,19 +1117,12 @@ FlowDesk adopta el **Modelo Relacional C**, el cual combina la robustez de un es
 
 ---
 
-### 6.4. Quality Gates y Suite de Pruebas E2E ITIL 4
+### 6.4. Quality Gates
 
-Para asegurar que ninguna modificación al código introduzca regresiones operativas, FlowDesk implementa tres compuertas de calidad innegociables:
+Para asegurar que ninguna modificación al código introduzca regresiones operativas, FlowDesk usa estas comprobaciones:
 1. **Verificación Estricta de Tipos en TypeScript (\`npx tsc --noEmit\`):** Cero errores permitidos. Todo el código debe compilar con tipado estricto.
-2. **Compilación de Producción (\`npm run build\`):** Valida que las 335 páginas del sistema empaqueten limpiamente sin dependencias huérfanas.
-3. **Suite Oficial de Pruebas E2E (\`scripts/test_e2e_lifecycle.js\`):** Suite automatizada de **30 pruebas dinámicas** que simula el ciclo de vida completo de extremo a extremo:
-   - Autenticación con los distintos roles.
-   - Radicación de un incidente técnico con cálculo de prioridad.
-   - Creación de solicitud con flujo de aprobación de área.
-   - Evaluación y votación en el comité CAB de cambios.
-   - Mapeo y análisis de impacto en la CMDB.
-   - Cierre con encuesta CSAT.
-   - **Resultado Actual:** 30 de 30 pruebas aprobadas exitosamente (100% de efectividad).
+2. **Compilación de Producción (\`npm run build\`):** antes de compilar ejecuta \`scripts/verificar_estilos.js\` (prebuild) y luego valida que todas las páginas empaqueten sin errores.
+3. **Pruebas funcionales:** se recorren los criterios de aceptación de las historias de usuario con cada perfil. El repositorio no incluye una suite automatizada de pruebas E2E.
 
 ---
 

@@ -822,12 +822,12 @@ Las integraciones externas (dominio 11) cubren la facturación electrónica ante
 - **Reglas de negocio:** RN-27
 - **Definición:**
   - **Como:** Solicitante de un ticket resuelto.
-  - **Deseo:** Confirmar el cierre, o que se cierre solo si no respondo dentro del plazo.
+  - **Deseo:** Confirmar el cierre después de calificar la atención, o que se cierre solo si no respondo dentro del plazo.
   - **Para:** Que ningún caso quede indefinidamente pendiente de cierre.
 - **Criterios de Aceptación:**
   - **Escenario 1: Cierre confirmado**
     - **Dado que** ingreso al sistema como *Solicitante institucional* titular de un ticket Resuelto.
-    - **Cuando** confirmo el cierre.
+    - **Cuando**, después de calificar la atención, pulso «Confirmar cierre del ticket».
     - **Entonces** el ticket pasa a Cerrado con fecha de cierre.
   - **Escenario 2: Cierre tácito**
     - **Dado que** ingreso al sistema como *Solicitante institucional* que no confirmó ni reabrió un ticket Resuelto.

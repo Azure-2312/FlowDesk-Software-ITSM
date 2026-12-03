@@ -73,7 +73,7 @@ La sinergia entre Catálogo de Servicios y Gestión de Activos es el núcleo de 
 
 ## 3. Instrucciones Específicas de Ejecución
 1. Concentrarse exclusivamente en `src/modules/servicios` y `src/modules/activos`. No editar archivos fuera de estos dominios.
-2. Garantizar que los formularios dinámicos de servicios validen esquemas Zod en cliente y servidor.
+2. Garantizar que los formularios dinámicos de servicios validen sus campos en cliente y servidor (validaciones propias).
 3. Verificar que el inventario de activos mantenga sincronización estricta de stock y licenciamiento SAM.
 4. Compilación limpia ejecutando `npm run build` con cero errores TypeScript y sin emojis.
 
