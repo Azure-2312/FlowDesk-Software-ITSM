@@ -4,17 +4,9 @@ FlowDesk (Next.js) se publica en **Vercel**, y la base de datos sigue en **Supab
 
 ## 1. Preparar la base de datos (Supabase → SQL Editor)
 
-Ejecute, en este orden, los scripts que aún no estén aplicados en producción. Todos son idempotentes:
+Si la base está vacía, ejecute en orden los scripts `db/01_tablas.sql` a `db/08_permisos.sql`: tablas, datos, llaves foráneas, funciones, procedimientos, vistas, triggers y permisos. Los pasos están en `db/README.md`; `02_datos.sql` no está en el repositorio y se exporta desde la base.
 
-1. `db/05_vista_umbral_problemas.sql`
-2. `db/06_facturacion_electronica_proveedores.sql`
-3. `db/07_api_integraciones_seguras.sql`
-4. `db/08_comprobantes_archivos.sql`
-5. `db/09` a `db/13`, en orden (bandejas, incidentes mayores, cambios, activos y aprobaciones)
-6. `db/14_importacion_clientes_externos.sql` (importar clientes del Equipo 10)
-7. `db/15_ruc_proveedor_unico.sql` (RUC de proveedores)
-
-Además, `db/02_stored_procedures.sql` se vuelve a ejecutar cada vez que cambie, y **antes** de publicar el código que lo usa.
+Si la base ya existe, no hay nada que ejecutar.
 
 ## 2. Crear el proyecto en Vercel
 

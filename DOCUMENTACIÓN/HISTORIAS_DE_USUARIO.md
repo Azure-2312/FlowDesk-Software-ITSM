@@ -21,7 +21,7 @@ Siguiendo las directrices formales de evaluación académica y metodológica Scr
 5. **Criterios de Aceptación (Gherkin):**
    - El contexto **Dado que** formula siempre el rol: *`Dado que ingreso al sistema como [Rol]...`*.
    - Toda historia tiene **al menos 2 escenarios** (camino feliz y control de excepciones o reglas de negocio).
-6. **Verificación contra el sistema:** cada historia y cada escenario se contrastó con el código, el menú vigente en la base de datos y sus migraciones. Todas las historias están **HECHAS**: el sistema cumple todos sus escenarios.
+6. **Verificación contra el sistema:** cada historia y cada escenario se contrastó con el código, el menú vigente en la base de datos y sus scripts de creación (`db/`). Todas las historias están **HECHAS**: el sistema cumple todos sus escenarios.
 
 ---
 

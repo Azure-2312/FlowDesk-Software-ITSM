@@ -1,7 +1,7 @@
 # Requerimientos, Reglas de Negocio y Criterios de Calidad — FlowDesk ITSM
 
 > **Versión:** 5.0 · **Fecha:** 2026-12-03 · **Estado:** vigente.  
-> **Alcance:** especificación funcional (RF), criterios no funcionales (RNF) y reglas de negocio (RN) del sistema, verificados contra el código, el menú vigente en la base de datos y sus migraciones. Las historias de usuario están en `HISTORIAS_DE_USUARIO.md`; la trazabilidad HU → RF → RN, en `TRAZABILIDAD.md`.
+> **Alcance:** especificación funcional (RF), criterios no funcionales (RNF) y reglas de negocio (RN) del sistema, verificados contra el código, el menú vigente en la base de datos y sus scripts de creación (`db/`). Las historias de usuario están en `HISTORIAS_DE_USUARIO.md`; la trazabilidad HU → RF → RN, en `TRAZABILIDAD.md`.
 
 ---
 
@@ -232,7 +232,7 @@
 #### [RF-15] Priorizacion Automatizada por Matriz de Impacto y Urgencia
 - **Descripción:** El sistema calcula la prioridad (P1 a P4) con la matriz institucional configurada; si una celda no esta configurada usa la matriz ITIL de referencia. El usuario no elige la prioridad.
 - **Qué entrega al usuario:** Atencion imparcial segun el impacto real.
-- **Dónde está en el sistema:** /plataforma/servicios/configuracion/sla (Matriz), fn_calcular_prioridad_itil (db/26)
+- **Dónde está en el sistema:** /plataforma/servicios/configuracion/sla (Matriz), fn_calcular_prioridad_itil (db/04_funciones.sql)
 - **Reglas vinculadas:** RN-21 · **Historias derivadas:** HU-21
 - **Roles autorizados:** Todos (calculo) y Administrador (matriz).
 
@@ -529,7 +529,7 @@
 #### [RF-54] Custodia Integra de XML, PDF y CDR
 - **Descripción:** El sistema guarda el XML, el PDF y el CDR de cada comprobante con su huella SHA-256 en una tabla inmutable y la recalcula al descargar; si no coincide, no entrega el archivo y registra INTEGRIDAD_FALLIDA.
 - **Qué entrega al usuario:** Evidencia tributaria confiable.
-- **Dónde está en el sistema:** /api/facturacion/comprobantes/[id]/archivo, comprobante_proveedor_archivo (db/08)
+- **Dónde está en el sistema:** /api/facturacion/comprobantes/[id]/archivo, comprobante_proveedor_archivo (db/01_tablas.sql y db/07_triggers.sql)
 - **Reglas vinculadas:** RN-03, RN-60 · **Historias derivadas:** HU-73
 - **Roles autorizados:** Administrador, Auditor, Gestor de Activos y Gestor de Area (su area).
 
@@ -564,7 +564,7 @@
 #### [RF-59] Importacion de Clientes del Equipo 10 como Solicitantes
 - **Descripción:** El sistema registra a los clientes como Solicitantes en una sola transaccion, sin duplicar por DNI o correo; clasifica cada fila (Ingresado, Ya existe, Duplicado en el lote, Invalido), entrega las contrasenas temporales una sola vez y guarda el detalle inmutable.
 - **Qué entrega al usuario:** Alta masiva controlada.
-- **Dónde está en el sistema:** /api/integraciones/clientes-externos/importar, api_importacion_usuario (db/14)
+- **Dónde está en el sistema:** /api/integraciones/clientes-externos/importar, api_importacion_usuario (db/01_tablas.sql y db/07_triggers.sql)
 - **Reglas vinculadas:** RN-08, RN-56 · **Historias derivadas:** HU-78
 - **Roles autorizados:** Administrador.
 
@@ -663,7 +663,7 @@
 - **Criterio de medición y aceptación:**
   - Separacion en presentacion (src/app y vistas), servicios (src/modules/*/services) y persistencia (rutinas fn_/sp_ en PostgreSQL); el codigo TypeScript no contiene SQL.
   - Modulos independientes por dominio (tickets, cambios, problemas, activos, facturacion, integraciones, etc.).
-  - Los cambios de esquema y de menu se versionan como migraciones idempotentes db/NN_*.sql.
+  - La base de datos se define en los scripts db/01 a db/08, uno por tipo de objeto, y se regeneran desde la base con scripts/exportar_base_de_datos.js.
 - **Impacto en el servicio:** Menor costo de mantenimiento y evolucion ordenada.
 
 ### [RNF-07] Interoperabilidad Segura con Sistemas Externos
@@ -986,7 +986,7 @@ Las reglas se ordenan siguiendo las dependencias naturales del servicio:
 #### [RN-32] Registro a Nombre de Otro segun Nivel de Prioridad
 - **Directriz de negocio:** El personal de soporte puede registrar tickets a nombre de cualquier colaborador; los solicitantes, solo si su nivel de prioridad es de 1 (VIP) a 4 (Operativa).
 - **Razón de negocio:** Agilidad sin abrir la puerta al uso indebido.
-- **Automatización en el software:** El campo en_nombre_de_otro se muestra y se acepta segun prioridad_minima (db/34).
+- **Automatización en el software:** El campo en_nombre_de_otro se muestra y se acepta segun prioridad_minima (configuracion_sistema, clave formularios_solicitante_config, en db/02_datos.sql).
 - **Roles involucrados:** Personal de soporte y Solicitante.
 
 #### [RN-33] Solicitud pendiente de Aprobacion no es Trabajo de TI
@@ -1148,7 +1148,7 @@ Las reglas se ordenan siguiendo las dependencias naturales del servicio:
 #### [RN-55] RUC Valido y Unico por Proveedor
 - **Directriz de negocio:** Todo proveedor activo tiene un RUC de 11 digitos con prefijo 10, 15, 17 o 20, digito verificador correcto y no repetido.
 - **Razón de negocio:** Evitar rechazos de la SUNAT y proveedores duplicados.
-- **Automatización en el software:** validarRuc() en pantalla y servidor, restriccion de formato y unicidad en la base (db/06 y db/15).
+- **Automatización en el software:** validarRuc() en pantalla y servidor, restriccion de formato y unicidad en la base (db/01_tablas.sql).
 - **Roles involucrados:** Gestor de Activos y Administrador.
 
 #### [RN-56] Importacion de Clientes Externos sin Duplicados y Todo o Nada

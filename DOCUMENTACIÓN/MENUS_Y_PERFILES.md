@@ -66,11 +66,7 @@ No es un inventario línea a línea de cada pestaña interna. La matriz exhausti
 | Fuente | Uso en este documento | Precedencia |
 | :--- | :--- | :--- |
 | Captura de la base (sección 5) | Árbol visible por perfil, con colapso de carpetas de un solo hijo. | **Máxima para el árbol.** |
-| `db/migrations/20261020_distribuir_configuracion_en_modulos.sql` | Distribución vigente: eliminó la raíz Configuración y reubicó sus pantallas; 230 opciones y 388 visibilidades. | Máxima para estructura y conteos. |
-| `db/migrations/20261020_fase2_modulos_incidentes_solicitudes.sql` | Catálogo base de Incidentes y Solicitudes: 231 opciones y 394 visibilidades. | Alta para antecedentes. |
-| `db/migrations/20261019_unificacion_catalogo_menu.sql` | Modelo de catálogo único y migración inicial. | Alta para el modelo. |
-| `db/migrations/20261021_fase3_catalogo_servicios.sql` | Catálogo de consulta del técnico en `servicios`. | Alta para rutas. |
-| `db/migrations/20261022_fase4_modulo_reportes.sql` | Centralización de los 9 reportes. | Alta para rutas. |
+| `db/02_datos.sql` (tablas `opciones_menu`, `opciones_menu_perfiles` y `opciones_menu_vistas_perfiles`) | Menú vigente, permisos y vistas por perfil. | Máxima para estructura y conteos. |
 | `src/shared/lib/menu.ts` y `src/shared/lib/page-auth.ts` | Construcción del árbol, colapso y guardas de página. | Alta para comportamiento. |
 | `next.config.js` | Alias públicos y reescrituras. | Alta para rutas públicas. |
 | Documentos históricos listados arriba | Justificación de roles, cobertura y decisiones. | Media; ceden ante el árbol actual. |
@@ -717,7 +713,7 @@ Además, `next.config.js` mantiene reescrituras públicas para que `/admin`, `/t
 4. Se agregan filas en `opciones_menu_perfiles` para cada perfil que debe verla.
 5. Si es carpeta, se verifica que sea visible para todo perfil que vea al menos un descendiente.
 6. Se comprueba el colapso: si la carpeta queda con un solo hijo visible, desaparece y el hijo sube.
-7. Se actualiza `db/seed.sql` solo como línea base (los cambios posteriores van por `/plataforma/admin/menu`), este documento y la captura del árbol de la sección 5.
+7. Se regenera `db/02_datos.sql` con `scripts/exportar_base_de_datos.js` solo como línea base (los cambios posteriores van por `/plataforma/admin/menu`), este documento y la captura del árbol de la sección 5.
 
 **Prohibido:** crear una copia de la misma pantalla por perfil, cambiar el nombre para expresar el rol, o crear una carpeta con un solo hijo para “ordenar” sin aportar jerarquía.
 
@@ -921,7 +917,7 @@ La auditoría del 2026-10-15 identificó 10 brechas operativas. Al 2026-10-19, t
 2. ¿Es página (`url_menu` con valor) o carpeta (`url_menu = ''`), con nombre neutro y alcance en `descripcion`?
 3. ¿La visibilidad cubre a todos los perfiles y, si es carpeta, a todo perfil con algún descendiente visible?
 4. ¿El colapso de un solo hijo deja una navegación comprensible?
-5. ¿Se actualizaron `db/seed.sql`, la captura de la sección 5 y este documento?
+5. ¿Se regeneró `db/02_datos.sql`, la captura de la sección 5 y este documento?
 6. ¿Se probó con los 10 perfiles?
 
 ### 10.2 Consultas de verificación
@@ -998,7 +994,7 @@ El **Administrador de plataforma** mantiene catálogo, nombres, orden y visibili
 
 ## Anexo A. Fuentes usadas
 
-**Autoritativas:** captura del árbol visible generada desde la base el 2026-10-20 (no versionada); migraciones `20261019_unificacion_catalogo_menu.sql`, `20261019_modelo_c_ticket.sql`, `20261020_fase2_modulos_incidentes_solicitudes.sql`, `20261020_distribuir_configuracion_en_modulos.sql`, `20261021_fase3_catalogo_servicios.sql` y `20261022_fase4_modulo_reportes.sql`; `db/seed.sql`; `src/shared/lib/menu.ts`, `src/shared/lib/page-auth.ts` y `next.config.js`.
+**Autoritativas:** captura del árbol visible generada desde la base el 2026-10-20 (no versionada); `db/02_datos.sql` (tablas del menú); `src/shared/lib/menu.ts`, `src/shared/lib/page-auth.ts` y `next.config.js`.
 
 **Históricas, sintetizadas y retiradas:** `ESQUEMA_MENUS_POR_PERFIL.md`, `catalogo_maestro_jerarquia_menu_por_perfil_itsm.md`, `AUDITORIA_COBERTURA_ITIL_ISO_POR_PERFIL.md`, `MATRIZ_BRECHA_ACTUAL_VS_PROPUESTA_POR_PERFIL.md`, `MATRIZ_ESTADO_MENUS_POR_PERFIL_ITIL.md`, `MATRIZ_EXHAUSTIVA_MENUS_Y_PESTANAS_POR_PERFIL.md` y `UNIFICACION_CATALOGO_MENU.md`; `prompt_1_config_gestion_de_problemas.md` (hoy en `PROMPTS_CONFIGURACION_ADMIN.md`).
 

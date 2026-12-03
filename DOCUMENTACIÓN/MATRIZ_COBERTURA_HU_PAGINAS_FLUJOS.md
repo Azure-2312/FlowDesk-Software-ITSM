@@ -346,7 +346,7 @@
 | **APIs y componentes** | `/api/servicios/sla/matriz` |
 | **Perfiles** | Administrador (configura); quien registra el ticket |
 | **Flujo de negocio ITIL v4** | Priorización objetiva de incidentes y solicitudes. |
-| **Flujo en el software** | Formulario de ticket → impacto y urgencia → fn_calcular_prioridad_itil usa la matriz institucional (db/26). |
+| **Flujo en el software** | Formulario de ticket → impacto y urgencia → fn_calcular_prioridad_itil usa la matriz institucional (db/04_funciones.sql). |
 | **Criterios de aceptación** | **Escenario 1: Cálculo automático**<br>Dado que ingreso al sistema como *Técnico de soporte* registrando un incidente.<br>Cuando elijo impacto alto y urgencia alta.<br>Entonces el ticket nace con prioridad P1 Crítica.<br><br>**Escenario 2: Matriz institucional configurable**<br>Dado que ingreso al sistema como *Administrador institucional* en la pestaña Matriz.<br>Cuando cambio la celda Impacto medio × Urgencia alta.<br>Entonces los tickets nuevos con esa combinación toman la prioridad configurada; el usuario no puede elegir la prioridad a mano. |
 | **Trazabilidad** | RF-15 · RN-21 |
 

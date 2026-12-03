@@ -1056,11 +1056,18 @@ FlowDesk/
 │   │   └── lib/                              # db.ts, auth.ts, api-auth.ts, security.ts, capacidades.ts, menu.ts
 │   ├── types/index.ts                        # Tipos globales de TypeScript
 │   └── middleware.ts                         # Interceptor perimetral de cookies HTTP
-├── db/                                       # Scripts SQL numerados (01 … 36): tablas, fn_, sp_, triggers y datos
-│   ├── EJECUTAR_EN_SUPABASE.sql              # Script que se ejecuta en el editor SQL de Supabase
-│   └── README_RESTAURACION.md                # Cómo restaurar la base de datos
+├── db/                                       # Scripts para crear la base de datos, uno por tipo de objeto
+│   ├── 01_tablas.sql                         # Tablas, secuencias, índices y restricciones
+│   ├── 02_datos.sql                          # Datos de todas las tablas (solo en local, no se sube)
+│   ├── 03_llaves_foraneas.sql                # Relaciones entre tablas
+│   ├── 04_funciones.sql                      # Funciones de lectura (fn_)
+│   ├── 05_procedimientos.sql                 # Procedimientos almacenados de escritura (sp_)
+│   ├── 06_vistas.sql                         # Vistas
+│   ├── 07_triggers.sql                       # Funciones de trigger y triggers
+│   ├── 08_permisos.sql                       # Permisos de ejecución de las rutinas
+│   └── README.md                             # Cómo crear y regenerar la base de datos
 ├── scripts/                                  # Herramientas de mantenimiento
-│   ├── exportar_menu_actual.js               # Exporta el menú vigente de la base de datos
+│   ├── exportar_base_de_datos.js             # Exporta la base de datos a los scripts de db/
 │   └── verificar_estilos.js                  # Revisión de estilos (prebuild y npm run test:estilos)
 └── DOCUMENTACIÓN/                            # Suite canónica de documentación técnica
 ```

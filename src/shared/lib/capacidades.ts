@@ -12,7 +12,7 @@ import type { SesionUsuario } from "@/types";
  * la base de datos sin tocar a los consumidores.
  */
 
-/** Perfiles del sistema (db/seed.sql + migraciones). */
+/** Perfiles del sistema (tabla perfiles, datos en db/02_datos.sql). */
 export const PERFILES = {
   ADMINISTRADOR: 1,
   TECNICO: 2,

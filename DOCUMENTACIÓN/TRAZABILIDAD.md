@@ -2,7 +2,7 @@
 
 > **Versión:** 6.0 · **Fecha:** 2026-12-03 · **Estado:** vigente.  
 > **Alcance:** relación entre requerimientos funcionales (RF), las historias de usuario (HU) que derivan de ellos, las reglas de negocio (RN) que aplican y la evidencia en el sistema.  
-> **Fuentes:** `REQUERIMIENTOS.md` (v5.0) e `HISTORIAS_DE_USUARIO.md` (v7.0), verificados contra el código, el menú en la base de datos y sus migraciones.
+> **Fuentes:** `REQUERIMIENTOS.md` (v5.0) e `HISTORIAS_DE_USUARIO.md` (v7.0), verificados contra el código, el menú en la base de datos y sus scripts de creación (`db/`).
 
 ## Información del Documento
 
@@ -263,7 +263,7 @@
 | RNF-03 | Seguridad del Software y Proteccion de Datos | bcrypt, JWT en cookie HttpOnly, SQL parametrizado en rutinas `fn_`/`sp_`, HMAC-SHA256 de secretos, verificación de origen en integraciones. |
 | RNF-04 | Usabilidad y Adaptabilidad Multidispositivo | Sistema de diseño único (`/plataforma/guia-estilo`) y verificación `npm run test:estilos`. |
 | RNF-05 | Escalabilidad y Capacidad Concurrente | Pool de conexiones de PostgreSQL y consultas paginadas. |
-| RNF-06 | Mantenibilidad, Modularidad y Arquitectura | Capas `src/app` → `src/modules/*/services` → rutinas SQL; migraciones `db/01` a `db/35`. |
+| RNF-06 | Mantenibilidad, Modularidad y Arquitectura | Capas `src/app` → `src/modules/*/services` → rutinas SQL; base de datos en `db/01` a `db/08`, un script por tipo de objeto. |
 | RNF-07 | Interoperabilidad Segura con Sistemas Externos | `/api/v1/*`, `docs/integraciones/GUIA_API_SOLICITANTES.md`, `src/shared/lib/seguridad-api-externa.ts`, cliente Nubefact del servidor. |
 | RNF-08 | Tolerancia a Fallas de Servicios Externos | Reintentos y tiempo límite en los clientes de Nubefact y del Equipo 10; importación en una transacción. |
 

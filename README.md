@@ -160,7 +160,7 @@ El cambio de estado de un bien patrimonial en `src/modules/activos` actualiza de
 | **Framework Full-Stack** | Next.js (App Router) | `14.2.35` | Server-Side Rendering (SSR), Server Components, Route Handlers y layouts anidados de alto rendimiento. |
 | **Librería UI** | React | `18.3.1` | Renderizado reactivo en cliente y compatibilidad nativa con React Server Components (RSC). |
 | **Lenguaje** | TypeScript | `5.5.4` | Tipado estricto en modo `strict: true` en toda la aplicación, garantizando cero errores `any` injustificados. |
-| **Motor de Base de Datos** | PostgreSQL (Supabase) | `15` | Base de datos relacional robusta con soporte para JSONB, llaves foráneas estrictas y pooler transaccional. |
+| **Motor de Base de Datos** | PostgreSQL (Supabase) | `17` | Base de datos relacional robusta con soporte para JSONB, llaves foráneas estrictas y pooler transaccional. |
 | **Driver de Conexión** | `pg` (node-postgres) | `^8.12.0` | Cliente oficial de alto rendimiento para PostgreSQL con pool de conexiones parametrizadas seguras. |
 | **Autenticación y Criptografía** | `bcryptjs` + `jsonwebtoken` | `^2.4.3` / `^9.0.2` | Hashing seguro de claves con 10 rondas de salting y tokens JWT firmados en cookies `HttpOnly` y `SameSite=Lax`. |
 | **Generación de Reportes** | ExcelJS | `^4.4.0` | Generación programática de libros de cálculo Excel corporativos con estilos, fórmulas y múltiples hojas. |
@@ -196,12 +196,18 @@ FlowDesk/
 │   │   └── components/           # Componentes UI globales (Sidebar, Navbar, Tabla, Modales, Alertas)
 │   ├── types/index.ts            # Tipos globales TypeScript (SesionUsuario, Ticket, ...)
 │   └── middleware.ts             # Protección perimetral de cookies de sesión
-├── db/                           # Scripts SQL numerados: tablas, funciones, procedimientos, triggers y datos
-│   ├── 01_schema_completo.sql … 36_datos_tablas_vacias.sql  # La definición vigente es la del número más alto
-│   ├── EJECUTAR_EN_SUPABASE.sql  # Script que se ejecuta en el editor SQL de Supabase
-│   └── README_RESTAURACION.md    # Cómo restaurar la base de datos
+├── db/                           # Scripts para crear la base de datos, uno por tipo de objeto
+│   ├── 01_tablas.sql             # Tablas, secuencias, índices y restricciones
+│   ├── 02_datos.sql              # Datos de todas las tablas (solo en local, no se sube)
+│   ├── 03_llaves_foraneas.sql    # Relaciones entre tablas
+│   ├── 04_funciones.sql          # Funciones de lectura (fn_)
+│   ├── 05_procedimientos.sql     # Procedimientos almacenados de escritura (sp_)
+│   ├── 06_vistas.sql             # Vistas
+│   ├── 07_triggers.sql           # Funciones de trigger y triggers
+│   ├── 08_permisos.sql           # Permisos de ejecución de las rutinas
+│   └── README.md                 # Cómo crear y regenerar la base de datos
 ├── scripts/                      # Herramientas de mantenimiento
-│   ├── exportar_menu_actual.js   # Exporta el menú vigente de la base de datos
+│   ├── exportar_base_de_datos.js # Exporta la base de datos a los scripts de db/
 │   └── verificar_estilos.js      # Revisa los estilos antes del build (npm run test:estilos)
 └── DOCUMENTACIÓN/                # Paquete canónico de documentación técnica y de gestión
     ├── README.md                 # Índice maestro de documentación

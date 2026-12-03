@@ -209,7 +209,7 @@ export interface CampoFormularioServicio {
   ayuda?: string;
 }
 
-/** Valores que el formulario del ticket llena al elegir el servicio (db/32). */
+/** Valores que el formulario del ticket llena al elegir el servicio (plantilla del servicio). */
 export interface PlantillaServicio {
   descripcion?: string;
   id_impacto?: number;

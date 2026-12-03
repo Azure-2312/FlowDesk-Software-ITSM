@@ -33,3 +33,6 @@ Thumbs.db
 # salidas compiladas (no versionar)
 scripts/dist/
 *.dump
+
+# datos reales de la base (personas, DNI, correos): solo en local
+db/02_datos.sql
