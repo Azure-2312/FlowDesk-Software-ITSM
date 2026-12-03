@@ -3,7 +3,7 @@
 > **Documento de especificación técnica y de desarrollo para el asistente IA.**
 > **Responsable:** Nain
 > **Módulos Asignados (100% Independientes y Aislados):**
-> 1. [src/modules/cambios](../src/modules/cambios) (Habilitación del Cambio ITIL 4 Change Enablement, Solicitudes de Cambio RFC, Matriz de Autoridad CAB/ECAB, Calendario, Ventanas y Congelamiento)
+> 1. [src/modules/cambios](../src/modules/cambios) (Habilitación del Cambio ITIL 4 Change Enablement, Solicitudes de Cambio RFC, Matriz de Autoridad CAB/ECAB y Calendario)
 > 2. [src/modules/cmdb](../src/modules/cmdb) (Gestión de Configuración del Servicio SACM ITIL 4, Elementos de Configuración CIs, Topología de Dependencias, Análisis de Impacto y Líneas Base)
 > 
 > **Frontera de Trabajo Estricta:**
@@ -18,7 +18,7 @@
 ### 1.1 Principio de Correspondencia Menú-Directorio (Modularidad Estricta)
 Cada opción de menú en el árbol lateral nace directamente de una subcarpeta o archivo dedicado:
 - En `src/modules/cambios`:
-  - 8 submódulos en `config/`: `flujo-evaluacion/`, `formulario/`, `matriz-autoridad/`, `modelos-estandar/`, `notificaciones-calendario/`, `plantillas/`, `reglas-clasificacion/`, `tipos-requisitos/`.
+  - 8 submódulos en `config/`: `flujo-evaluacion/`, `formulario/`, `matriz-autoridad/`, `modelos-estandar/`, `plantillas/`, `reglas-clasificacion/`, `tipos-requisitos/`.
   - Vistas operativas: `VistaCab.tsx`, `VistaCalendarioCambios.tsx`, `VistaCambios.tsx`, `VistaCambiosEmergencia.tsx`.
 - En `src/modules/cmdb`:
   - Configuración modular en `src/modules/cmdb/config/cmdb-relaciones/`, separada por clases de CI, tipos de relación, reglas de integridad referencial y auditoría de líneas base.
@@ -26,10 +26,8 @@ Cada opción de menú en el árbol lateral nace directamente de una subcarpeta o
 
 ### 1.2 Mecanismo de Sincronización Multi-Perfil en Tiempo Real
 La dupla Cambios-CMDB es el núcleo de estabilidad tecnológica de la empresa:
-1. **Detección Automática de Conflictos y Congelamientos (Freeze) en Calendario:**
-   - Cuando el Gestor de Cambios define una ventana de mantenimiento o un congelamiento institucional en `src/modules/cambios`:
-     - El motor de notificaciones alerta en tiempo real a los técnicos que intenten crear una RFC que coincida con ese rango de fechas.
-     - En la consola del **Gestor de Área**, se actualiza de inmediato el cronograma de indisponibilidad programada.
+1. **Detección de Cruces en el Calendario de Cambios:**
+   - Cuando el Gestor de Cambios programa una RFC en `src/modules/cambios`, el calendario marca los cambios cuya ventana se cruza sobre un mismo CI y los de alto impacto.
 2. **Impacto en Cascada CMDB ante Cambios de Producción:**
    - Al registrar una RFC sobre un servidor o base de datos en `src/modules/cambios`:
      - El sistema consulta a `src/modules/cmdb` para calcular el árbol de dependencias hacia arriba (Upstream).
@@ -47,9 +45,8 @@ La dupla Cambios-CMDB es el núcleo de estabilidad tecnológica de la empresa:
 | `src/modules/cambios/config/formulario/VistaFormularioCambios.tsx` | Vista Config | 100% avanzado | Diseñador del formulario de RFC con campos condicionales y previsualización. |
 | `src/modules/cambios/config/matriz-autoridad/VistaMatrizAutoridad.tsx` | Vista Config | 100% avanzado | Matriz de autoridad (Estándar, Menor, Normal, Emergencia) según riesgo e impacto. |
 | `src/modules/cambios/config/modelos-estandar/VistaModelosEstandar.tsx` | Vista Config | 100% avanzado | Catálogo de cambios preaprobados con planes de trabajo y rollback predefinidos. |
-| `src/modules/cambios/config/notificaciones-calendario/VistaNotificacionesCalendario.tsx` | Vista Config | 100% avanzado | Gestión de ventanas de mantenimiento, feriados, blackout periods y alertas. |
 | `src/modules/cambios/views/VistaCab.tsx` | Consola CAB | 100% avanzado | Panel de votación colegiada del Change Advisory Board con registro de quórum. |
-| `src/modules/cambios/views/VistaCalendarioCambios.tsx` | Vista Calendario | 100% avanzado | Calendario visual interactivo con ventanas de mantenimiento y marcas de congelamiento. |
+| `src/modules/cambios/views/VistaCalendarioCambios.tsx` | Vista Calendario | 100% avanzado | Calendario visual interactivo de cambios con marcas de cruce sobre un mismo CI. |
 | `src/modules/cambios/views/VistaCambios.tsx` | Vista Master | 100% avanzado | Listado integral de cambios con filtros facetados por tipo, estado y riesgo. |
 
 ### 2.2 Módulo: Gestión de Configuración (CMDB) — `src/modules/cmdb`
@@ -73,14 +70,14 @@ La dupla Cambios-CMDB es el núcleo de estabilidad tecnológica de la empresa:
 
 ---
 
-## Matriz Canónica de Historias de Usuario Asignadas (41 HUs)
+## Matriz Canónica de Historias de Usuario Asignadas
 
-> Asignación formal y vinculante correspondiente a las **41 Historias de Usuario atómicas** definidas en [HISTORIAS_DE_USUARIO.md](./HISTORIAS_DE_USUARIO.md).
+> Asignación formal y vinculante de las Historias de Usuario definidas en [HISTORIAS_DE_USUARIO.md](./HISTORIAS_DE_USUARIO.md).
 
-| ID | Título de la Historia de Usuario | Fase de Dominio | Estado | Rol / Especialidad |
+| ID | Título de la Historia de Usuario | Requerimiento de origen | Estado | Rol / Especialidad |
 | :---: | :--- | :--- | :---: | :--- |
-| **HU-37** | [Registro de Solicitud de Cambio (RFC)](./HISTORIAS_DE_USUARIO.md#hu-37-registro-de-solicitud-de-cambio-rfc-) | Fases Futuras: Cambios RFC | **HECHO** | Cambios / Registro RFC |
-| **HU-38** | [Evaluación de Impacto por Comité de Cambios (CAB)](./HISTORIAS_DE_USUARIO.md#hu-38-evaluaci-n-de-impacto-por-comit-de-cambios-cab-) | Fases Futuras: Cambios RFC | **PRODUCT BACKLOG** | Cambios / Quórum CAB |
-| **HU-39** | [Inventario Maestro de Elementos de Configuración en CMDB](./HISTORIAS_DE_USUARIO.md#hu-39-inventario-maestro-de-elementos-de-configuraci-n-en-cmdb) | Fases Futuras: Activos y CMDB | **HECHO** | CMDB / Relaciones y Topología |
+| **HU-41** | [Registro de Solicitud de Cambio (RFC)](./HISTORIAS_DE_USUARIO.md#hu-41-registro-de-solicitud-de-cambio-rfc) | RF-30: Registro y Formulacion de Solicitudes RFC | **HECHO** | Cambios / Registro RFC |
+| **HU-42** | [Evaluación de Impacto por Comité de Cambios (CAB)](./HISTORIAS_DE_USUARIO.md#hu-42-evaluación-de-impacto-por-comité-de-cambios-cab) | RF-31: Mesa de Evaluacion y Votacion Colegiada CAB | **HECHO** | Cambios / Quórum CAB |
+| **HU-49** | [Inventario Maestro de Elementos de Configuración en CMDB](./HISTORIAS_DE_USUARIO.md#hu-49-inventario-maestro-de-elementos-de-configuración-en-cmdb) | RF-38: Topologia de Servicios y Mapa de Elementos de Configuracion (CMDB) | **HECHO** | CMDB / Relaciones y Topología |
 
-**Total Asignado:** 3 Historias (2 HECHO, 1 PRODUCT BACKLOG).
+**Total Asignado:** 3 Historias (3 HECHO).

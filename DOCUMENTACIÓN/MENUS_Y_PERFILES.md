@@ -190,8 +190,8 @@ Las **388 visibilidades** se descomponen en **260 asignaciones de pantalla + 128
 | 8 | **Operación** | Carpeta | Eventos, alertas, disponibilidad, capacidad y continuidad. | 1, 4 |
 | 9 | **Reportes** | Carpeta | Los 9 reportes corporativos. | 1, 4, 5, 6, 7, 8, 9, 10 |
 | 10 | **Organización** | Carpeta | Departamentos, grupos resolutores, supervisores y técnicos. | 1 |
-| 11 | **Plataforma** | Carpeta | Identidades, menú, notificaciones, auditoría, seguridad, retención, salud y cumplimiento. | 1, 6 |
-| 12 | **Mi cuenta** | Carpeta | Perfil, seguridad y preferencias de notificación. | 1–10 |
+| 11 | **Plataforma** | Carpeta | Identidades, menú, auditoría, seguridad, salud y cumplimiento. | 1, 6 |
+| 12 | **Mi cuenta** | Carpeta | Perfil y seguridad. | 1–10 |
 
 > “Perfiles con algún descendiente visible” incluye casos en que la raíz se colapsa y aparece como su hijo. Por eso un perfil puede no ver literalmente el rótulo “Mi trabajo” y sí ver “Panel del técnico”.
 
@@ -244,7 +244,6 @@ Las **388 visibilidades** se descomponen en **260 asignaciones de pantalla + 128
   - Configuración de formulario — `/plataforma/admin/procesos/cambios/formulario`
   - Flujo de evaluación, autorización y revisión posterior — `/plataforma/admin/procesos/cambios/flujo-evaluacion`
   - Tipos de cambio y requisitos — `/plataforma/admin/procesos/cambios/tipos-requisitos`
-  - Notificaciones de cambios — `/plataforma/admin/procesos/cambios/notificaciones-calendario`
 - Problemas
   - Registro de problemas — `/plataforma/problemas`
   - Configuración de formulario — `/plataforma/admin/procesos/problemas/formulario`
@@ -283,13 +282,10 @@ Las **388 visibilidades** se descomponen en **260 asignaciones de pantalla + 128
   - Identidades
     - Gestión de usuarios — `/plataforma/admin/usuarios`
     - Perfiles y permisos — `/plataforma/admin/perfiles`
-  - Menú y notificaciones
-    - Configuración de contacto — `/plataforma/admin/notificaciones?seccion=contacto`
+  - Menú
     - Estructura del menú — `/plataforma/admin/menu`
-    - Plantillas de correo y otros canales — `/plataforma/admin/notificaciones?seccion=plantillas`
 - Mi cuenta
   - Mi perfil y seguridad — `/plataforma/mi-cuenta`
-  - Preferencias de notificación — `/plataforma/mi-cuenta/notificaciones`
 
 ### PERFIL 2 — Tecnico
 
@@ -346,7 +342,6 @@ Las **388 visibilidades** se descomponen en **260 asignaciones de pantalla + 128
   - Catálogo de servicios — `/plataforma/servicios/catalogo`
 - Mi cuenta
   - Mi perfil y seguridad — `/plataforma/mi-cuenta`
-  - Preferencias de notificación — `/plataforma/mi-cuenta/notificaciones`
 
 ### PERFIL 3 — Solicitante
 
@@ -368,7 +363,6 @@ Las **388 visibilidades** se descomponen en **260 asignaciones de pantalla + 128
   - Base de conocimiento — `/plataforma/conocimiento`
 - Mi cuenta
   - Mi perfil y seguridad — `/plataforma/mi-cuenta`
-  - Preferencias de notificación — `/plataforma/mi-cuenta/notificaciones`
 
 ### PERFIL 4 — Supervisor
 
@@ -424,13 +418,11 @@ Las **388 visibilidades** se descomponen en **260 asignaciones de pantalla + 128
   - Productividad individual — `/plataforma/reportes/productividad`
 - Mi cuenta
   - Mi perfil y seguridad — `/plataforma/mi-cuenta`
-  - Preferencias de notificación — `/plataforma/mi-cuenta/notificaciones`
 
 ### PERFIL 5 — Gestor de Area
 
 - Mi trabajo
   - Aprobaciones
-    - Delegación de aprobaciones — `/plataforma/perfiles/gestor-area/aprobaciones/delegacion`
     - Historial de aprobaciones de mi área — `/plataforma/perfiles/gestor-area/aprobaciones/historial`
   - Panel del área — `/plataforma/operacion/paneles/gestor-area`
 - Mesa de Servicio
@@ -460,7 +452,6 @@ Las **388 visibilidades** se descomponen en **260 asignaciones de pantalla + 128
   - Reportes del área — `/plataforma/reportes/area`
 - Mi cuenta
   - Mi perfil y seguridad — `/plataforma/mi-cuenta`
-  - Preferencias de notificación — `/plataforma/mi-cuenta/notificaciones`
 
 ### PERFIL 6 — Auditor
 
@@ -502,13 +493,11 @@ Las **388 visibilidades** se descomponen en **260 asignaciones de pantalla + 128
   - Perfiles y permisos — `/plataforma/admin/perfiles`
 - Mi cuenta
   - Mi perfil y seguridad — `/plataforma/mi-cuenta`
-  - Preferencias de notificación — `/plataforma/mi-cuenta/notificaciones`
 
 ### PERFIL 7 — Aprobador
 
 - Mi trabajo
   - Aprobaciones
-    - Delegaciones — `/plataforma/perfiles/aprobador/delegaciones`
     - Historial de aprobaciones y dictámenes — `/plataforma/perfiles/aprobador/historial`
   - Panel del aprobador — `/plataforma/operacion/paneles/aprobador`
 - Mesa de Servicio
@@ -530,7 +519,6 @@ Las **388 visibilidades** se descomponen en **260 asignaciones de pantalla + 128
   - Reportes de decisiones — `/plataforma/reportes/decisiones`
 - Mi cuenta
   - Mi perfil y seguridad — `/plataforma/mi-cuenta`
-  - Preferencias de notificación — `/plataforma/mi-cuenta/notificaciones`
 
 ### PERFIL 8 — Gestor de Cambios
 
@@ -551,14 +539,10 @@ Las **388 visibilidades** se descomponen en **260 asignaciones de pantalla + 128
     - Convocatoria, agenda y actas — `/plataforma/perfiles/gestor-cambios/cab/agenda`
     - Dictamen colegiado (CAB) — `/plataforma/cambios/gestion/cab`
   - Solicitar un cambio — `/plataforma/cambios/gestion/crear`
-  - Feriados — `/plataforma/admin/procesos/cambios/notificaciones-calendario?vista=feriados`
-  - Períodos de congelamiento — `/plataforma/admin/procesos/cambios/notificaciones-calendario?vista=congelamiento`
-  - Ventanas de mantenimiento — `/plataforma/admin/procesos/cambios/notificaciones-calendario?vista=ventanas`
 - Reportes
   - Reportes de cambios — `/plataforma/reportes/cambios`
 - Mi cuenta
   - Mi perfil y seguridad — `/plataforma/mi-cuenta`
-  - Preferencias de notificación — `/plataforma/mi-cuenta/notificaciones`
 
 ### PERFIL 9 — Gestor de Activos y Configuracion
 
@@ -596,7 +580,6 @@ Las **388 visibilidades** se descomponen en **260 asignaciones de pantalla + 128
   - Reportes de activos — `/plataforma/reportes/activos`
 - Mi cuenta
   - Mi perfil y seguridad — `/plataforma/mi-cuenta`
-  - Preferencias de notificación — `/plataforma/mi-cuenta/notificaciones`
 
 ### PERFIL 10 — Gestor de Problemas
 
@@ -617,7 +600,6 @@ Las **388 visibilidades** se descomponen en **260 asignaciones de pantalla + 128
   - Reportes de problemas — `/plataforma/reportes/problemas`
 - Mi cuenta
   - Mi perfil y seguridad — `/plataforma/mi-cuenta`
-  - Preferencias de notificación — `/plataforma/mi-cuenta/notificaciones`
 
 
 ### 5.1 Observaciones del árbol
@@ -629,7 +611,7 @@ Las **388 visibilidades** se descomponen en **260 asignaciones de pantalla + 128
 5. **Perfil 5 (Gestor de Área):** Enfoque departamental: gestión de solicitudes del área, aprobaciones de negocio y de compras, y reportes analíticos del área.
 6. **Perfil 6 (Auditor):** Lectura e inspección integral sin capacidad de mutación operativa: pistas de auditoría de tickets, tableros, seguridad, salud de plataforma y cumplimiento SoD.
 7. **Perfil 7 (Aprobador):** Segregación SoD estricta (no recibe incidentes operativos): gestión de solicitudes pendientes de firma, evaluación colegiada en CAB, dictamen de problemas mayores, aprobación de bajas patrimoniales y reportes de decisiones.
-8. **Perfil 8 (Gestor de Cambios):** Consola especializada de gobernanza: flujo de evaluación, autorización, ejecución, revisión post-implementación (PIR), secretaría del CAB, ventanas de mantenimiento y congelamientos.
+8. **Perfil 8 (Gestor de Cambios):** Consola especializada de gobernanza: flujo de evaluación, autorización, ejecución, revisión post-implementación (PIR), secretaría del CAB y calendario de cambios.
 9. **Perfil 9 (Gestor de Activos y Configuración):** Gestión del ciclo de vida de hardware/software, CMDB, topología, auditoría de configuración, contratos, garantías y catálogo de software autorizado.
 10. **Perfil 10 (Gestor de Problemas):** Gestión integral del ciclo de vida de problemas: candidatos, incidentes recurrentes, RCA, errores conocidos (KEDB), conocimiento derivado y RFCs correctivos.
 
@@ -652,8 +634,8 @@ Las **388 visibilidades** se descomponen en **260 asignaciones de pantalla + 128
 | Operación | `src/modules/operacion` | `/plataforma/operacion`, `/operacion/eventos`, `/operacion/resiliencia` | `/operacion/...` | 1, 4 |
 | Reportes | `src/modules/reportes` | `/plataforma/reportes/{operativos,auditoria,productividad,activos,cambios,decisiones,problemas,area,tableros}` | varias rutas antiguas (ver 6.3) | 1, 4, 5, 6, 7, 8, 9, 10 |
 | Organización | `src/modules/organizacion` | `/plataforma/admin/departamentos-empresa`, `/departamentos`, `/tecnicos` | `/admin/...` | 1 |
-| Plataforma | `src/modules/plataforma`, `identidades`, `seguridad` | `/plataforma/admin/{auditoria-sistema,seguridad-logs,mantenimiento-datos,salud-sistema,menu,notificaciones,usuarios,perfiles}` | `/admin/...` | 1, 6 |
-| Mi cuenta | `src/modules/identidades` | `/plataforma/mi-cuenta`, `/mi-cuenta/notificaciones` | `/mi-cuenta/...` | 1–10 |
+| Plataforma | `src/modules/plataforma`, `identidades`, `seguridad` | `/plataforma/admin/{auditoria-sistema,seguridad-logs,salud-sistema,menu,usuarios,perfiles}` | `/admin/...` | 1, 6 |
+| Mi cuenta | `src/modules/identidades` | `/plataforma/mi-cuenta` | `/mi-cuenta/...` | 1–10 |
 
 ### 6.2 Fases de cambio de rutas
 

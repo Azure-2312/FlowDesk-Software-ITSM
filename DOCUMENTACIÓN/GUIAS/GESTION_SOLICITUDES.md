@@ -62,8 +62,8 @@ El usuario elige un **servicio del catálogo** y completa su formulario. `crearT
 ### 3.2 Aprobación (compuerta de negocio)
 - La resuelve el **Gestor de Área** (jefe del área del solicitante), que tiene la capacidad `SOLICITUDES_APROBAR`, desde su **bandeja de aprobaciones** o desde el detalle del ticket.
 - **Controles de segregación de funciones (SoD):**
-  - El solicitante **no puede aprobar su propia solicitud** (RN-32).
-  - El Gestor de Área **solo aprueba solicitudes de su propia área** (RN-33).
+  - El solicitante **no puede aprobar su propia solicitud** (RN-04).
+  - El Gestor de Área **solo aprueba solicitudes de su propia área** (RN-14).
   - Para **rechazar** hay que dar un motivo de al menos 5 caracteres.
 - La decisión se ejecuta de forma **atómica**:
   - registro en `ticket_aprobacion` (quién, cuándo, en qué paso y por qué);
@@ -82,7 +82,7 @@ Esta regla es la misma en todos los perfiles (`ticketEsperaAprobacion` / `sqlEsp
 A partir de aquí es igual que un incidente:
 - El técnico **toma** la solicitud o el Supervisor la **asigna**, respetando la carga máxima del técnico.
 - Pasa a **En proceso** (se marca la primera respuesta), y puede ir a **En espera** con un motivo, lo que pausa el SLA.
-- El Supervisor puede mover la solicitud por los **pasos del workflow** del servicio.
+- La solicitud nace en el **primer paso** de su servicio. La ficha muestra los pasos con el actual resaltado y el Supervisor o el Administrador la avanzan con **Avanzar al siguiente paso** mientras está aprobada y en atención; cada avance queda en la bitácora (HU-13).
 
 ### 3.4 Resolución y cierre
 - **Resuelto:** el técnico registra lo entregado.

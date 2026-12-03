@@ -20,7 +20,7 @@ src/modules/cambios/services/
 ├── conflictosService.ts         ← choques de ventanas y capacidad
 └── cuestionarioRiesgoService.ts ← cuestionario de riesgo
 src/modules/cambios/gestion/     ← pantallas: crear, todos, CAB, calendario, detalle
-src/modules/cambios/config/      ← formulario, tipos, matriz de autoridad, calendario (feriados, congelamientos, ventanas)
+src/modules/cambios/config/      ← formulario, tipos, matriz de autoridad y campos personalizados
 ```
 
 **Tablas:** `cambio` (`tipo_cambio`, ventana, planes, `id_ci_afectado`, `id_problema_origen`, `id_incidente_origen`, `id_solicitud_origen`, `resultado_pir`, `incidentes_inducidos`), `cambio_aprobacion` (votos y decisiones), `ecab_decision`, `cambio_modelo_estandar`, `cambio_enterado`.
@@ -94,7 +94,7 @@ Hay varios caminos según el tipo de cambio y a quién afecta:
 `programarCambio` (Aprobado → **En planificación**): se fija la ventana definitiva y el **responsable de implementación**.
 
 - El **calendario de cambios** muestra los cambios aprobados, programados y en ejecución.
-- La configuración del calendario controla **feriados**, **periodos de congelamiento** (no se hacen cambios, por ejemplo, en el cierre contable), **ventanas de mantenimiento** y **conflictos de capacidad**.
+- El calendario **marca los cruces** entre cambios sobre un mismo CI y los de alto impacto; las fechas las decide quien programa.
 - Los técnicos afectados confirman que están **enterados** del cambio (`cambio_enterado`), y se pueden publicar **avisos de mantenimiento** a los usuarios.
 
 ### 4.5 Ejecución

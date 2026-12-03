@@ -20,6 +20,8 @@ Esa credencial **no sirve para pedir datos**. Solo sirve para obtener un **token
 
 ### Paso 1: pedir el token
 
+**Qué es:** su servidor demuestra quién es con la credencial y recibe a cambio un permiso temporal. Este paso no devuelve ningún solicitante.
+
 ```http
 POST /api/v1/auth/token
 Content-Type: application/json
@@ -27,7 +29,24 @@ Content-Type: application/json
 { "client_id": "fdc_xxxxxxxxxxxxxxxxxx", "client_secret": "fds_xxxxxxxx..." }
 ```
 
-Respuesta `200`:
+| Parte de la petición | Para qué sirve |
+|---|---|
+| `POST` | La credencial viaja en el cuerpo y nunca en la URL, porque las URL quedan en historiales y registros. Con `GET` responde `405` |
+| `Content-Type: application/json` | Indica que el cuerpo es JSON |
+| `client_id` | Identifica a su equipo. No es secreto por sí solo |
+| `client_secret` | Demuestra que son ustedes. **Es secreto** |
+
+También pueden enviar la credencial con `Authorization: Basic base64(client_id:client_secret)`. Si llega ese encabezado, se usa en lugar del cuerpo.
+
+**Qué revisa FlowDesk, en este orden:**
+
+1. Que la API esté habilitada (`503`) y que la conexión sea HTTPS (`400`).
+2. Que no haya un bloqueo por intentos fallidos (`429 bloqueo_temporal`).
+3. Que el secreto sea correcto y que la credencial no esté revocada ni vencida (`401`).
+4. Que la IP esté permitida, si la credencial tiene lista de IPs (`403`).
+5. Que no se haya superado el límite por minuto (`429 limite_excedido`).
+
+Si todo está bien, crea un token aleatorio, guarda **solo su huella** y responde `200`:
 
 ```json
 {
@@ -38,16 +57,67 @@ Respuesta `200`:
 }
 ```
 
-*(También se acepta `Authorization: Basic base64(client_id:client_secret)`.)*
+| Campo | Significado |
+|---|---|
+| `access_token` | El token. Guárdenlo **en memoria** del servidor, no en el navegador |
+| `token_type` | `Bearer`: "quien lo lleva, entra". Por eso no debe compartirse |
+| `expires_in` | Segundos de vida: 900 = 15 minutos |
+| `alcance` | Lo que permite hacer: solo leer solicitantes |
+
+**Recomendaciones:**
+
+- Pidan **un token y reutilícenlo** durante sus 15 minutos. Pedir uno por consulta gasta el límite por minuto, porque cada petición de token también cuenta.
+- Renuévenlo un poco antes de que venza, por ejemplo a los 14 minutos.
+- Pedir un token nuevo no anula el anterior. Revocar la credencial o cambiar su secreto sí anula todos.
 
 ### Paso 2: consultar con el token
+
+**Qué es:** con el token se piden los datos. Aquí ya no se envían ni el `client_id` ni el `client_secret`.
 
 ```http
 GET /api/v1/solicitantes?pagina=1&por_pagina=50
 Authorization: Bearer fdt_Qm9mT2xx...
 ```
 
-Cuando el token vence (respuesta `401`), se pide otro con el paso 1.
+| Parte de la petición | Para qué sirve |
+|---|---|
+| `GET` | Solo lectura. `POST`, `PUT`, `PATCH` y `DELETE` responden `405` |
+| `pagina` y `por_pagina` | Qué parte de la lista se pide (hasta 100 por página) |
+| `correo` | Opcional: busca un solicitante por su correo corporativo exacto. Debe ir codificado en la URL |
+| `Authorization: Bearer <token>` | El token del paso 1, con un espacio después de `Bearer` |
+
+**Qué revisa FlowDesk, en este orden:**
+
+1. Que la API esté habilitada (`503`) y que la conexión sea HTTPS (`400`).
+2. Que la IP no esté bloqueada por intentos fallidos (`429 bloqueo_temporal`).
+3. Que el token tenga el formato correcto, exista, no haya vencido ni se haya anulado, y que su credencial siga vigente (`401`).
+4. Que la IP esté permitida (`403 ip_no_permitida`) y que el token tenga el permiso `solicitantes:leer` (`403 permiso_insuficiente`).
+5. Que no se haya superado el límite por minuto (`429 limite_excedido`).
+6. Que los parámetros sean válidos (`400 parametro_invalido`).
+
+Después busca los solicitantes, oculta parte del DNI y responde `200` con la página pedida. La respuesta trae dos encabezados útiles:
+
+| Encabezado | Significado |
+|---|---|
+| `X-RateLimit-Limit` | Peticiones por minuto que permite la credencial |
+| `X-RateLimit-Remaining` | Cuántas quedan en este minuto |
+
+**Cómo traer toda la lista:**
+
+1. Pidan `pagina=1` y lean `total_paginas`.
+2. Pidan las páginas siguientes hasta llegar a ese número, **con el mismo token**.
+3. Si no hay coincidencias, o la página no existe, la respuesta es `200` con la lista vacía: no es un error.
+
+**Qué hacer según la respuesta:**
+
+| Respuesta | Qué hacer |
+|---|---|
+| `401` | Pedir **un** token nuevo (paso 1) y repetir **una** vez. Si vuelve a fallar, detenerse y avisarnos |
+| `403` | No reintentar: falta un permiso o la IP no está autorizada |
+| `429` | Esperar los segundos de `Retry-After` y después reintentar |
+| `500` o `503` | Reintentar más tarde |
+
+> **Cuidado con repetir el mismo token vencido:** cada `401` cuenta como intento fallido. Con 10 desde la misma IP en 15 minutos, esa IP queda bloqueada temporalmente, incluso para tokens válidos.
 
 ## 2. Paginación y filtros
 

@@ -32,10 +32,10 @@ El núcleo de la plataforma debe garantizar que cualquier cambio administrativo 
    - La pantalla del **Solicitante** (`/solicitante/crear`) renderiza dinámicamente el nuevo campo con sus reglas de validación en cliente.
    - La pantalla del **Técnico** (`/tecnico/mesa/asignados`) actualiza de inmediato el detalle del ticket con el nuevo campo visible.
 2. **Segregación de Funciones (SoD) en Backend:**
-   - La regla **RN-32** (el solicitante no puede ser su propio aprobador) se valida de forma bloqueante en el endpoint `/api/aprobaciones`.
-   - La regla **RN-16** (máximo 5 tickets activos simultáneos por técnico) se valida en `/api/mesa/tomar` y en la reasignación de supervisores.
-   - La regla **RN-10** (cálculo de SLA en horario hábil) descuenta fines de semana y feriados oficiales en `src/shared/lib/slaCalculator.ts`.
-   - La regla **RN-27** (validación de magic bytes) inspecciona el encabezado binario de archivos subidos al servidor.
+   - La regla **RN-04** (el solicitante no puede ser su propio aprobador) se valida de forma bloqueante en el endpoint `/api/aprobaciones`.
+   - La regla **RN-16** (tope de tickets activos de la ficha de cada técnico, 8 por defecto) se valida en `/api/mesa/tomar` y en la reasignación de supervisores.
+   - La regla **RN-10** (cálculo de SLA) cuenta horas corridas y descuenta solo el tiempo En espera.
+   - La regla **RN-28** (validación de magic bytes) inspecciona el encabezado binario de archivos subidos al servidor.
 
 ---
 
@@ -48,11 +48,11 @@ El núcleo de la plataforma debe garantizar que cualquier cambio administrativo 
 | `src/modules/tickets/api/admin/adminFormulariosTicketsController.ts` | API Controller | Bien avanzado | Gestión de esquemas de formularios. Requiere desacoplar lógica propia de incidentes o solicitudes. |
 | `src/modules/tickets/api/admin/adminTicketsController.ts` | API Controller | Bien avanzado | Operaciones de administración masiva de tickets con auditoría completa de cambios de estado. |
 | `src/modules/tickets/api/catalogosController.ts` | API Controller | Bien avanzado | Provee catálogos de prioridades, impactos y urgencias según matriz ITIL. |
-| `src/modules/tickets/api/mesaTomaController.ts` | API Controller | Avanzado pero falta revisar | Implementa la autoasignación ("tomar ticket"). Requiere aplicar validación estricta de carga máxima (RN-16: máx 5 tickets activos). |
+| `src/modules/tickets/api/mesaTomaController.ts` | API Controller | Avanzado pero falta revisar | Implementa la autoasignación ("tomar ticket"). Requiere aplicar validación estricta de carga máxima (RN-16: tope de tickets activos de la ficha). |
 | `src/modules/tickets/api/tecnicoCargaController.ts` | API Controller | Bien avanzado | Calcula la saturación operativa de los especialistas de soporte. |
 | `src/modules/tickets/api/ticketComentariosController.ts` | API Controller | 100% avanzado | Separa comentarios públicos (visibles por solicitante) de notas internas técnicas. |
 | `src/modules/tickets/api/ticketDetalleController.ts` | API Controller | Bien avanzado | Carga el agregado completo del ticket con historial y SLA. |
-| `src/modules/tickets/api/ticketsController.ts` | API Controller | Bien avanzado | CRUD transaccional base. Requiere asegurar magic bytes en subida de adjuntos (RN-27). |
+| `src/modules/tickets/api/ticketsController.ts` | API Controller | Bien avanzado | CRUD transaccional base. Requiere asegurar magic bytes en subida de adjuntos (RN-28). |
 | `src/modules/tickets/components/ConfiguracionFormulariosTickets.tsx` | Componente | Monolítico / Requiere refactorización | Archivo monolítico de 1200+ líneas que mezcla configuración de incidentes y solicitudes. Debe fragmentarse en submódulos especializados. |
 | `src/modules/tickets/components/DisenadorFormulariosModal.tsx` | Componente | Bien avanzado | Modal visual para previsualizar campos dinámicos. |
 | `src/modules/tickets/components/ModalReasignarTicket.tsx` | Componente | Bien avanzado | Reasignación entre técnicos con validación de carga laboral. |
@@ -94,7 +94,7 @@ El núcleo de la plataforma debe garantizar que cualquier cambio administrativo 
 
 | Ruta del Archivo / Carpeta | Tipo de Elemento | Estado Actual | Evaluación Técnica frente a ITIL 4 |
 | :--- | :--- | :--- | :--- |
-| `src/modules/solicitudes/api/aprobacionesController.ts` | API Controller | Avanzado pero falta revisar | Flujo de aprobación multinivel. Requiere blindaje SoD bloqueante en backend (RN-32). |
+| `src/modules/solicitudes/api/aprobacionesController.ts` | API Controller | Avanzado pero falta revisar | Flujo de aprobación multinivel. Requiere blindaje SoD bloqueante en backend (RN-04). |
 | `src/modules/solicitudes/api/solicitudComentariosController.ts` | API Controller | Bien avanzado | Hilo conversacional con el solicitante. |
 | `src/modules/solicitudes/api/solicitudDetalleController.ts` | API Controller | Bien avanzado | Recupera detalles de la solicitud y sus tareas de cumplimiento (Fulfillment). |
 | `src/modules/solicitudes/api/solicitudesController.ts` | API Controller | Bien avanzado | CRUD de solicitudes y despacho automático según catálogo. |
@@ -146,7 +146,6 @@ El núcleo de la plataforma debe garantizar que cualquier cambio administrativo 
 | `src/modules/plataforma/config/auditoria-sistema/VistaAuditoriaSistema.tsx` | Vista | 100% avanzado | Log general de cambios en parámetros de configuración. |
 | `src/modules/plataforma/config/mantenimiento-datos/VistaMantenimientoDatos.tsx` | Vista | Bien avanzado | Políticas de archivado, retención y depuración de registros históricos. |
 | `src/modules/plataforma/config/menu/VistaMenu.tsx` | Vista | 100% avanzado | Gestión del catálogo unificado `opciones_menu` y visibilidad `opciones_menu_perfiles`. |
-| `src/modules/plataforma/config/notificaciones/VistaNotificaciones.tsx` | Vista | Bien avanzado | Plantillas y canales de notificación (Email, Webhook, Push). |
 | `src/modules/plataforma/config/salud/VistaSaludSistema.tsx` | Vista | 100% avanzado | Cockpit de salud de servicios, base de datos y latencia. |
 | `src/modules/plataforma/config/seguridad-logs/VistaSeguridadLogs.tsx` | Vista | 100% avanzado | Logs de eventos de seguridad y anomalías de plataforma. |
 | `src/modules/plataforma/services/*` (9 servicios) | Servicios | 100% avanzado | Soporte integral de administración del sistema y observabilidad. |
@@ -171,9 +170,9 @@ El núcleo de la plataforma debe garantizar que cualquier cambio administrativo 
 
 ### 2.8 Consolas de Perfiles Centralizadas — `src/modules/perfiles/*`
 Todas las consolas de perfiles son gestionadas e integradas por Miguel:
-1. `src/modules/perfiles/tecnico`: Consola resolutora N1/N2/N3 (bandeja de asignados con límite de 5 tickets activos RN-16, colas de grupo, historial, semáforo SLA).
+1. `src/modules/perfiles/tecnico`: Consola resolutora N1/N2/N3 (bandeja de asignados con el tope de tickets activos de su ficha RN-16, colas de grupo, historial, semáforo SLA).
 2. `src/modules/perfiles/solicitante`: Portal de autoservicio (mis tickets con timeline amigable, encuestas CSAT, mis activos en custodia).
-3. `src/modules/perfiles/gestor-area`: Consola de jefatura de negocio (aprobaciones departamentales, activos del área, cambios con impacto, delegación).
+3. `src/modules/perfiles/gestor-area`: Consola de jefatura de negocio (aprobaciones departamentales, activos del área, cambios con impacto).
 4. `src/modules/perfiles/auditor`: Consola de aseguramiento y cumplimiento de **Lectura Estricta (Read-Only)** (muestreo estadístico, cambios irregulares, matriz de violaciones SoD en tiempo real, recertificación).
 5. `src/modules/perfiles/supervisor`: Consola de supervisión de mesa (balanceo de colas, monitoreo de SLA en riesgo, calidad CSAT).
 6. `src/modules/perfiles/aprobador`: Bandeja centralizada de dictamen de solicitudes y votación CAB/ECAB.
@@ -200,13 +199,13 @@ Todas las consolas de perfiles son gestionadas e integradas por Miguel:
    - `VistaConfigFlujoAprobaciones.tsx`: Diseñador visual de niveles de aprobación (Jefatura -> Finanzas -> TI) con validaciones SoD. Mapeada a `/plataforma/solicitudes/config/flujo-aprobaciones`.
 
 ### 3.3 Blindajes Críticos de Backend Transversal
-1. **Blindaje SoD en `/api/aprobaciones` (RN-32):**
+1. **Blindaje SoD en `/api/aprobaciones` (RN-04):**
    - Asegurar que si `usuario_id === solicitante_id`, la solicitud sea rechazada de inmediato con HTTP 403 Forbidden y se registre un intento no autorizado en la tabla de auditoría.
-2. **Cálculo de SLA en Horario Hábil (RN-10):**
-   - Refinar el motor de SLA en `src/shared/lib/slaCalculator.ts` para descontar fines de semana y feriados oficiales.
+2. **Cálculo de SLA (RN-10):**
+   - Contar el plazo en horas corridas y sumar al vencimiento el tiempo En espera.
 3. **Validación de Carga Técnica (RN-16):**
-   - Bloquear a nivel de backend que un técnico tome o se le asigne un sexto ticket activo simultáneo.
-4. **Verificación de Adjuntos por Magic Bytes (RN-27):**
+   - Bloquear a nivel de backend que un técnico tome o se le asigne un ticket más cuando ya alcanzó el tope de su ficha.
+4. **Verificación de Adjuntos por Magic Bytes (RN-28):**
    - Inspeccionar el buffer binario inicial de cada archivo subido al servidor (PDF: `%PDF-`, PNG: `\x89PNG`, JPG: `\xFF\xD8\xFF`) rechazando ejecutables disfrazados.
 
 ---
@@ -215,7 +214,7 @@ Todas las consolas de perfiles son gestionadas e integradas por Miguel:
 
 ```mermaid
 flowchart TD
-    A["1. Blindaje Backend SoD RN-32, RN-16, RN-10, RN-27"] --> B["2. Desacoplar ConfiguracionFormulariosTickets en incidentes y solicitudes"]
+    A["1. Blindaje Backend SoD RN-04, RN-16, RN-10, RN-28"] --> B["2. Desacoplar ConfiguracionFormulariosTickets en incidentes y solicitudes"]
     B --> C["3. Crear Subcarpetas Modulares config/ en incidentes y solicitudes"]
     C --> D["4. Consolidar los 9 Reportes Unificados y Exportación CSV/PDF"]
     D --> E["5. Integrar Consolas de Perfiles (tecnico, solicitante, auditor, supervisor)"]
@@ -231,30 +230,29 @@ flowchart TD
 
 ---
 
-## Matriz Canónica de Historias de Usuario Asignadas (41 HUs)
+## Matriz Canónica de Historias de Usuario Asignadas
 
-> Asignación formal y vinculante correspondiente a las **41 Historias de Usuario atómicas** definidas en [HISTORIAS_DE_USUARIO.md](./HISTORIAS_DE_USUARIO.md).
+> Asignación formal y vinculante de las Historias de Usuario definidas en [HISTORIAS_DE_USUARIO.md](./HISTORIAS_DE_USUARIO.md).
 
-| ID | Título de la Historia de Usuario | Fase de Dominio | Estado | Rol / Especialidad |
+| ID | Título de la Historia de Usuario | Requerimiento de origen | Estado | Rol / Especialidad |
 | :---: | :--- | :--- | :---: | :--- |
-| **HU-01** | [Autenticación Segura de Usuarios](./HISTORIAS_DE_USUARIO.md#hu-01-autenticaci-n-segura-de-usuarios) | Fase 1: Seguridad y Cuentas | **HECHO** | Seguridad / Login |
-| **HU-02** | [Recuperación Autónoma de Contraseña](./HISTORIAS_DE_USUARIO.md#hu-02-recuperaci-n-aut-noma-de-contrase-a) | Fase 1: Seguridad y Cuentas | **HECHO** | Seguridad / Auth |
-| **HU-03** | [Actualización de Perfil de Usuario](./HISTORIAS_DE_USUARIO.md#hu-03-actualizaci-n-de-perfil-de-usuario) | Fase 1: Seguridad y Cuentas | **HECHO** | Cuenta / Perfil |
-| **HU-05** | [Provisión Segura de Credenciales Temporales](./HISTORIAS_DE_USUARIO.md#hu-05-provisi-n-segura-de-credenciales-temporales) | Fase 1: Seguridad y Cuentas | **HECHO** | Seguridad / Credenciales |
-| **HU-08** | [Navegación Segura según Matriz de Privilegios](./HISTORIAS_DE_USUARIO.md#hu-08-navegaci-n-segura-seg-n-matriz-de-privilegios) | Fase 2: Gobernanza RBAC | **HECHO** | Middleware / RBAC |
-| **HU-09** | [Catálogo Maestro de Opciones de Menú](./HISTORIAS_DE_USUARIO.md#hu-09-cat-logo-maestro-de-opciones-de-men-) | Fase 2: Gobernanza RBAC | **HECHO** | Menú / Navegación |
-| **HU-21** | [Reporte Asistido de Incidente Operativo](./HISTORIAS_DE_USUARIO.md#hu-21-reporte-asistido-de-incidente-operativo) | Fase 5: Incidentes y Mesa | **HECHO** | Tickets Core / Mesa |
-| **HU-22** | [Consola Técnica de Incidentes con Indicadores SLA](./HISTORIAS_DE_USUARIO.md#hu-22-consola-t-cnica-de-incidentes-con-indicadores-sla) | Fase 5: Incidentes y Mesa | **HECHO** | Tickets Core / Técnico |
-| **HU-23** | [Autoasignación de Incidentes en Mesa](./HISTORIAS_DE_USUARIO.md#hu-23-autoasignaci-n-de-incidentes-en-mesa) | Fase 5: Incidentes y Mesa | **HECHO** | Tickets Core / Despacho |
-| **HU-24** | [Bitácora Técnica de Comentarios Operativos](./HISTORIAS_DE_USUARIO.md#hu-24-bit-cora-t-cnica-de-comentarios-operativos) | Fase 5: Incidentes y Mesa | **HECHO** | Tickets Core / Bitácora |
-| **HU-25** | [Protocolo de Gestión de Incidentes Mayores P1](./HISTORIAS_DE_USUARIO.md#hu-25-protocolo-de-gesti-n-de-incidentes-mayores-p1) | Fase 5: Incidentes y Mesa | **HECHO** | Incidentes Mayores ITIL |
-| **HU-26** | [Escalamiento Jerárquico por Incumplimiento de SLA](./HISTORIAS_DE_USUARIO.md#hu-26-escalamiento-jer-rquico-por-incumplimiento-de-sla) | Fase 5: Incidentes y Mesa | **HECHO** | Incidentes / Daemon SLA |
-| **HU-27** | [Catálogo de Autoservicio de Solicitudes Institucionales](./HISTORIAS_DE_USUARIO.md#hu-27-cat-logo-de-autoservicio-de-solicitudes-institucionales) | Fase 6: Solicitudes de Servicio | **HECHO** | Solicitudes / Autoservicio |
-| **HU-28** | [Captura de Solicitud con Justificación de Negocio](./HISTORIAS_DE_USUARIO.md#hu-28-captura-de-solicitud-con-justificaci-n-de-negocio) | Fase 6: Solicitudes de Servicio | **HECHO** | Solicitudes / Formulario |
-| **HU-29** | [Bandeja Jurisdiccional de Aprobaciones de Área](./HISTORIAS_DE_USUARIO.md#hu-29-bandeja-jurisdiccional-de-aprobaciones-de-rea) | Fase 6: Solicitudes de Servicio | **HECHO** | Aprobaciones / Gestor Área |
-| **HU-30** | [Blindaje de Segregación de Funciones en Aprobaciones](./HISTORIAS_DE_USUARIO.md#hu-30-blindaje-de-segregaci-n-de-funciones-en-aprobaciones) | Fase 6: Solicitudes de Servicio | **HECHO** | Seguridad / Regla SoD RN-32 |
-| **HU-31** | [Delegación Temporal de Autoridad de Aprobación](./HISTORIAS_DE_USUARIO.md#hu-31-delegaci-n-temporal-de-autoridad-de-aprobaci-n) | Fase 6: Solicitudes de Servicio | **HECHO** | Aprobaciones / Delegaciones |
-| **HU-40** | [Auditoría Forense de Segregación de Funciones (SoD)](./HISTORIAS_DE_USUARIO.md#hu-40-auditor-a-forense-de-segregaci-n-de-funciones-sod-) | Fases Futuras: Auditoría | **HECHO** | Seguridad / Matriz SoD |
-| **HU-41** | [Tablero de Indicadores Gerenciales de Cumplimiento SLA](./HISTORIAS_DE_USUARIO.md#hu-41-tablero-de-indicadores-gerenciales-de-cumplimiento-sla) | Fases Futuras: Reportes | **PRODUCT BACKLOG** | Reportes / SLA Ejecutivo |
+| **HU-01** | [Autenticación Segura de Usuarios](./HISTORIAS_DE_USUARIO.md#hu-01-autenticación-segura-de-usuarios) | RF-01: Acceso e Identificacion en el Portal | **HECHO** | Seguridad / Login |
+| **HU-03** | [Restablecimiento Asistido de Contraseña](./HISTORIAS_DE_USUARIO.md#hu-03-restablecimiento-asistido-de-contraseña) | RF-02: Restablecimiento Asistido de Acceso | **HECHO** | Seguridad / Auth |
+| **HU-04** | [Provisión Segura de Credenciales Temporales](./HISTORIAS_DE_USUARIO.md#hu-04-provisión-segura-de-credenciales-temporales) | RF-02: Restablecimiento Asistido de Acceso | **HECHO** | Seguridad / Credenciales |
+| **HU-05** | [Actualización de Perfil de Usuario](./HISTORIAS_DE_USUARIO.md#hu-05-actualización-de-perfil-de-usuario) | RF-03: Gestion de Perfil y Preferencias | **HECHO** | Cuenta / Perfil |
+| **HU-06** | [Auditoría Forense de Segregación de Funciones (SoD)](./HISTORIAS_DE_USUARIO.md#hu-06-auditoría-forense-de-segregación-de-funciones-sod) | RF-04: Trazabilidad y Consulta de Auditoria Operativa | **HECHO** | Seguridad / Matriz SoD |
+| **HU-09** | [Navegación Segura y Cambio de Perfil Activo](./HISTORIAS_DE_USUARIO.md#hu-09-navegación-segura-y-cambio-de-perfil-activo) | RF-06: Vistas por Perfil y Cambio de Perfil Activo | **HECHO** | Middleware / RBAC |
+| **HU-12** | [Catálogo de Autoservicio de Solicitudes Institucionales](./HISTORIAS_DE_USUARIO.md#hu-12-catálogo-de-autoservicio-de-solicitudes-institucionales) | RF-08: Portal de Solicitudes Asistido | **HECHO** | Solicitudes / Autoservicio |
+| **HU-19** | [Reporte Asistido de Incidente Operativo](./HISTORIAS_DE_USUARIO.md#hu-19-reporte-asistido-de-incidente-operativo) | RF-14: Registro Integral de Incidentes y Solicitudes con Evidencias | **HECHO** | Tickets Core / Mesa |
+| **HU-20** | [Captura de Solicitud con Formulario del Servicio](./HISTORIAS_DE_USUARIO.md#hu-20-captura-de-solicitud-con-formulario-del-servicio) | RF-14: Registro Integral de Incidentes y Solicitudes con Evidencias | **HECHO** | Solicitudes / Formulario |
+| **HU-22** | [Bandeja Jurisdiccional de Aprobaciones de Área](./HISTORIAS_DE_USUARIO.md#hu-22-bandeja-jurisdiccional-de-aprobaciones-de-área) | RF-16: Flujo de Aprobacion de Requerimientos Criticos | **HECHO** | Aprobaciones / Gestor Área |
+| **HU-23** | [Blindaje de Segregación de Funciones en Aprobaciones](./HISTORIAS_DE_USUARIO.md#hu-23-blindaje-de-segregación-de-funciones-en-aprobaciones) | RF-16: Flujo de Aprobacion de Requerimientos Criticos | **HECHO** | Seguridad / Regla SoD RN-04 |
+| **HU-24** | [Autoasignación de Incidentes en Mesa](./HISTORIAS_DE_USUARIO.md#hu-24-autoasignación-de-incidentes-en-mesa) | RF-17: Asignacion y Autoasignacion de Casos | **HECHO** | Tickets Core / Despacho |
+| **HU-26** | [Bitácora Técnica de Comentarios Operativos](./HISTORIAS_DE_USUARIO.md#hu-26-bitácora-técnica-de-comentarios-operativos) | RF-19: Comunicacion Publica y Notas Tecnicas Privadas | **HECHO** | Tickets Core / Bitácora |
+| **HU-30** | [Consola Técnica de Incidentes con Indicadores SLA](./HISTORIAS_DE_USUARIO.md#hu-30-consola-técnica-de-incidentes-con-indicadores-sla) | RF-23: Alerta Preventiva por Riesgo de SLA | **HECHO** | Tickets Core / Técnico |
+| **HU-31** | [Escalamiento Funcional y Jerárquico por Riesgo de SLA](./HISTORIAS_DE_USUARIO.md#hu-31-escalamiento-funcional-y-jerárquico-por-riesgo-de-sla) | RF-23: Alerta Preventiva por Riesgo de SLA | **HECHO** | Incidentes / Daemon SLA |
+| **HU-32** | [Tablero de Indicadores Operativos y de Cumplimiento SLA](./HISTORIAS_DE_USUARIO.md#hu-32-tablero-de-indicadores-operativos-y-de-cumplimiento-sla) | RF-24: Reportes Gerenciales por Proceso | **HECHO** | Reportes / SLA Ejecutivo |
+| **HU-37** | [Protocolo de Gestión de Incidentes Mayores](./HISTORIAS_DE_USUARIO.md#hu-37-protocolo-de-gestión-de-incidentes-mayores) | RF-26: Incidentes Mayores y Sala de Crisis | **HECHO** | Incidentes Mayores ITIL |
+| **HU-58** | [Consulta de la Matriz de Opciones de Menú por Perfil](./HISTORIAS_DE_USUARIO.md#hu-58-consulta-de-la-matriz-de-opciones-de-menú-por-perfil) | RF-46: Consulta de la Matriz de Menu y Permisos por Perfil | **HECHO** | Menú / Navegación |
 
-**Total Asignado:** 19 Historias (18 HECHO, 1 PRODUCT BACKLOG).
+**Total Asignado:** 18 Historias (18 HECHO).

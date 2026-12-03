@@ -12,14 +12,14 @@
 ```
 src/modules/problemas/services/
 ├── problemaService.ts          ← crear, listar, actualizar, vincular incidentes, publicar en KEDB
-├── gestionProblemasService.ts  ← panel, asignación, candidatos, análisis RCA, mayores, RFC y artículos derivados, OLA
+├── gestionProblemasService.ts  ← panel, recurrencias, asignación, análisis RCA, mayores, RFC y artículos derivados, OLA
 ├── cierreProblemaService.ts    ← autorización del cierre de problemas mayores (riesgo residual)
-├── relacionesUmbralService.ts  ← reglas de detección de candidatos (no crean problemas)
-└── relacionesService.ts        ← configuración de relaciones con incidentes, cambios, KEDB y CMDB
+├── configuracionProblemasService.ts ← catálogos y formulario de problemas
+└── camposPersonalizadosService.ts   ← campos personalizados del formulario
 src/modules/tickets/[id]/VistaTicketsDetalle.tsx ← botón "Escalar a Problema" en el incidente
 ```
 
-**Tablas:** `problema`, `problema_incidente` (incidentes vinculados), `problema_analisis` (5 porqués, Ishikawa, línea de tiempo), `error_conocido` (KEDB), `problema_cierre_aprobacion`, `problema_regla_umbral`. Los catálogos de métodos, orígenes y motivos se configuran.
+**Tablas:** `problema`, `problema_incidente` (incidentes vinculados), `problema_analisis` (5 porqués, Ishikawa, línea de tiempo), `error_conocido` (KEDB), `problema_cierre_aprobacion`, `problema_causa_raiz_categoria`. Los catálogos de métodos, orígenes y motivos se configuran.
 
 ---
 
@@ -50,29 +50,10 @@ En el detalle del incidente, el botón **"Escalar a Problema"** (ver Gestión de
 - El problema queda en el **mismo grupo resolutor** que el incidente; el sistema lo exige.
 - Vincula el incidente en `problema_incidente` y `ticket_incidente.id_problema`.
 
-### 3.2 Proactivo: candidatos por patrones
-**Gestión de Problemas → Candidatos** agrupa los incidentes recientes según las **reglas de detección** (Problemas → Configuración → Umbral de recurrencia). Cada regla define:
+### 3.2 Proactivo: análisis de recurrencias
+Los problemas los detectan y registran las personas, a partir de los servicios, categorías o CI con más incidentes.
 
-| Campo | Ejemplo |
-|---|---|
-| Agrupar por | Servicio, categoría, CI o código de resolución |
-| Umbral | 3 incidentes o más |
-| Ventana | En las últimas 24 horas |
-| Prioridad mínima | Solo P1, P2 o superior, o todas |
-
-Reglas de ejemplo:
-- 3 incidentes del mismo servicio en 24 h;
-- 5 incidentes del mismo CI en 7 días;
-- cualquier incidente crítico (P1) en un servicio.
-
-**Las reglas no crean problemas por sí solas.** El Gestor de Problemas revisa cada candidato y, si hay un patrón real, usa **"Convertir en problema"** (`convertirCandidato`): se crea el problema y se **vinculan todos esos incidentes** de una vez.
-
-Detalles de la detección:
-- Los incidentes **ya vinculados** a un problema no vuelven a proponerse.
-- Los incidentes **sin el dato** de agrupación (sin servicio, sin CI…) no forman candidato.
-- Ver las reglas exige `PROBLEMAS_CONFIG_VER`. Crearlas o modificarlas exige `PROBLEMAS_CONFIGURAR` (Administrador y Gestor de Problemas).
-
-Las pestañas **Recurrentes** muestran el ranking de servicios, categorías o CI con más incidentes.
+Como apoyo, el panel de Gestión de Problemas muestra los **servicios, categorías o CI con más incidentes** (`listarRecurrentes`). Si el Gestor de Problemas ve un patrón real, registra el problema (§3.3) y **vincula** esos incidentes desde la ficha del problema.
 
 ### 3.3 Registro directo
 El **Gestor de Problemas** (o el Administrador) lo registra al detectar un riesgo sin incidentes previos. Por ejemplo, un aviso de un fabricante sobre una falla en un firmware.

@@ -16,7 +16,7 @@
 
 ### 1.1 Principio de Correspondencia Menú-Directorio (Modularidad Estricta)
 Cada opción de menú en el árbol lateral del sistema debe nacer directamente de una subcarpeta o archivo dedicado dentro de su respectivo módulo:
-- En `src/modules/problemas`, gracias a la ejecución previa del Prompt 1, ya se cuenta con una segmentación modular limpia en `src/modules/problemas/config/` con 13 submódulos independientes (`acuerdos/`, `campos/`, `catalogos/`, `clasificacion/`, `estado/`, `fases/`, `flujo/`, `formulario/`, `gobernanza/`, `notificaciones/`, `rca/`, `roles/`, `sla/`).
+- En `src/modules/problemas`, gracias a la ejecución previa del Prompt 1, ya se cuenta con una segmentación modular limpia en `src/modules/problemas/config/` con 13 submódulos independientes (`acuerdos/`, `campos/`, `catalogos/`, `clasificacion/`, `estado/`, `fases/`, `flujo/`, `formulario/`, `gobernanza/`, `rca/`, `roles/`, `sla/`).
 - En `src/modules/conocimiento`, la pantalla de configuración monolítica `VistaConocimientoConfig.tsx` debe descomponerse en subcarpetas modulares dentro de `src/modules/conocimiento/config/`: `config/categorias/`, `config/workflow-editorial/` y `config/politicas-acceso/`.
 
 ### 1.2 Mecanismo de Sincronización Multi-Perfil en Tiempo Real
@@ -31,7 +31,7 @@ La sinergia entre Problemas y Conocimiento es un pilar fundamental de la estabil
      - Los **Técnicos** que atienden incidentes similares en su mesa de trabajo reciben una recomendación flotante contextual ("Solución temporal disponible en KEDB").
      - Si el artículo se publica para el cliente final, aparece automáticamente en el catálogo de autoservicio del **Solicitante**.
 3. **Segregación de Funciones (SoD) en Cierre de Problemas Mayores:**
-   - Según ITIL 4 y RN-35, el Gestor de Problemas coordina el análisis RCA, pero el cierre formal de un Problema Mayor o la aceptación de un riesgo residual requiere la aprobación del Aprobador de Gobernanza.
+   - Según ITIL 4 y RN-49, el Gestor de Problemas coordina el análisis RCA, pero el cierre formal de un Problema Mayor o la aceptación de un riesgo residual requiere la aprobación del Aprobador de Gobernanza.
 
 ---
 
@@ -52,7 +52,6 @@ La sinergia entre Problemas y Conocimiento es un pilar fundamental de la estabil
 | `src/modules/problemas/config/estado/VistaEstado.tsx` | Vista Config | 100% avanzado | Parámetros de estados de la investigación. |
 | `src/modules/problemas/config/formulario/VistaFormularioProblemas.tsx` | Vista Config | 100% avanzado | Formulario maestro de captura de problemas. |
 | `src/modules/problemas/config/gobernanza/VistaGobernanza.tsx` | Vista Config | 100% avanzado | Políticas de riesgo aceptado y roles con autoridad de dictamen. |
-| `src/modules/problemas/config/notificaciones/VistaNotificacionesProblemas.tsx` | Vista Config | 100% avanzado | Alertas automáticas ante activación de problemas mayores. |
 | `src/modules/problemas/config/roles/VistaRoles.tsx` | Vista Config | 100% avanzado | Matriz de permisos RBAC específicos para la gestión de problemas. |
 | `src/modules/problemas/api/admin/*` (14 controladores) | API Controllers | 100% avanzado | Endpoints de backend completos para todas las pantallas de parametrización. |
 | `src/modules/problemas/api/analisisController.ts` | API Controller | Bien avanzado | Captura y almacenamiento de hallazgos del análisis de causa raíz. |
@@ -132,16 +131,16 @@ flowchart TD
 
 ---
 
-## Matriz Canónica de Historias de Usuario Asignadas (41 HUs)
+## Matriz Canónica de Historias de Usuario Asignadas
 
-> Asignación formal y vinculante correspondiente a las **41 Historias de Usuario atómicas** definidas en [HISTORIAS_DE_USUARIO.md](./HISTORIAS_DE_USUARIO.md).
+> Asignación formal y vinculante de las Historias de Usuario definidas en [HISTORIAS_DE_USUARIO.md](./HISTORIAS_DE_USUARIO.md).
 
-| ID | Título de la Historia de Usuario | Fase de Dominio | Estado | Rol / Especialidad |
+| ID | Título de la Historia de Usuario | Requerimiento de origen | Estado | Rol / Especialidad |
 | :---: | :--- | :--- | :---: | :--- |
-| **HU-32** | [Formalización de Expediente de Problema Operativo](./HISTORIAS_DE_USUARIO.md#hu-32-formalizaci-n-de-expediente-de-problema-operativo) | Fase 7: Problemas y KEDB | **HECHO** | Problemas / Expediente |
-| **HU-33** | [Vinculación de Incidentes Recurrentes a un Problema](./HISTORIAS_DE_USUARIO.md#hu-33-vinculaci-n-de-incidentes-recurrentes-a-un-problema) | Fase 7: Problemas y KEDB | **HECHO** | Problemas / Incidentes Hijos |
-| **HU-34** | [Repositorio de Errores Conocidos (KEDB)](./HISTORIAS_DE_USUARIO.md#hu-34-repositorio-de-errores-conocidos-kedb-) | Fase 7: Problemas y KEDB | **HECHO** | KEDB / Base Conocimiento |
-| **HU-35** | [Análisis Estructurado de Causa Raíz (RCA)](./HISTORIAS_DE_USUARIO.md#hu-35-an-lisis-estructurado-de-causa-ra-z-rca-) | Fase 7: Problemas y KEDB | **HECHO** | Problemas / Ishikawa - 5 Porqués |
-| **HU-36** | [Cierre Definitivo de Problema con Validación de Eficacia](./HISTORIAS_DE_USUARIO.md#hu-36-cierre-definitivo-de-problema-con-validaci-n-de-eficacia) | Fase 7: Problemas y KEDB | **HECHO** | Problemas / Validación Cierre |
+| **HU-61** | [Formalización de Expediente de Problema Operativo](./HISTORIAS_DE_USUARIO.md#hu-61-formalización-de-expediente-de-problema-operativo) | RF-49: Gestion de Problemas y Base de Errores Conocidos (KEDB) | **HECHO** | Problemas / Expediente |
+| **HU-62** | [Vinculación de Incidentes Recurrentes a un Problema](./HISTORIAS_DE_USUARIO.md#hu-62-vinculación-de-incidentes-recurrentes-a-un-problema) | RF-49: Gestion de Problemas y Base de Errores Conocidos (KEDB) | **HECHO** | Problemas / Incidentes Hijos |
+| **HU-63** | [Repositorio de Errores Conocidos (KEDB)](./HISTORIAS_DE_USUARIO.md#hu-63-repositorio-de-errores-conocidos-kedb) | RF-49: Gestion de Problemas y Base de Errores Conocidos (KEDB) | **HECHO** | KEDB / Base Conocimiento |
+| **HU-64** | [Análisis Estructurado de Causa Raíz (RCA)](./HISTORIAS_DE_USUARIO.md#hu-64-análisis-estructurado-de-causa-raíz-rca) | RF-49: Gestion de Problemas y Base de Errores Conocidos (KEDB) | **HECHO** | Problemas / Ishikawa - 5 Porqués |
+| **HU-66** | [Cierre de Problema Mayor con Aceptación de Riesgo Residual](./HISTORIAS_DE_USUARIO.md#hu-66-cierre-de-problema-mayor-con-aceptación-de-riesgo-residual) | RF-50: Cierre de Problemas Mayores con Riesgo Residual | **HECHO** | Problemas / Validación Cierre |
 
-**Total Asignado:** 5 Historias (5 HECHO, 0 PRODUCT BACKLOG).
+**Total Asignado:** 5 Historias (5 HECHO).

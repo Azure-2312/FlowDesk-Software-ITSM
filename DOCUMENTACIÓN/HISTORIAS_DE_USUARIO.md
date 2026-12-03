@@ -1,6 +1,6 @@
 # Historias de Usuario — FlowDesk ITSM
 
-> **Versión:** 5.0 (Reestructuración Ágil Colaborativa) · **Fecha:** 2026-10-27  
+> **Versión:** 7.0 · **Fecha:** 2026-12-03  
 > **Metodología:** Scrum / ITIL v4 · **Modalidad:** Trabajo en Equipo Multidisciplinario (Swarming)  
 > **Equipo Scrum:**
 > - **Junior:** Arquitectura de Datos y Persistencia (PostgreSQL / Migraciones)
@@ -14,834 +14,2048 @@
 ## 1. Lineamientos Metodológicos y Reglas de Calidad
 
 Siguiendo las directrices formales de evaluación académica y metodológica Scrum:
-1. **Atomicidad estricta:** Ningún título contiene la conjunción copulativa "y" que denote funcionalidades divisibles. Las operaciones maestras de ciclo de vida se formulan como capacidades globales de negocio (*Gestión Integral de...* o *CRUD de...*).
-2. **Sin microfuncionalidades:** No existen historias para botones o elementos aislados de interfaz.
-3. **Lenguaje comprensible de negocio:** La redacción evita tecnicismos de bajo nivel (nombres de tablas, sentencias SQL o scripts) y se enfoca en el valor percibido por el rol de negocio.
-4. **Criterios de Aceptación estándar (Gherkin):**
-   - El contexto inicial **Dado que** formula obligatoriamente el rol: *`Dado que ingreso al sistema como [Rol específico de negocio]...`*.
-   - Toda historia contiene un **mínimo de 2 escenarios** (camino feliz y control de excepciones o reglas de negocio).
-5. **Alcance Progresivo:** Incluye tanto las capacidades actualmente construidas y validadas (`HECHO`) como las capacidades y mejoras pendientes planificadas para siguientes iteraciones (`PRODUCT BACKLOG`), reconociendo la naturaleza evolutiva del proyecto.
+1. **Las historias salen de los requerimientos:** cada historia de usuario deriva de un único requerimiento funcional (RF) del documento `REQUERIMIENTOS.md`, y cada requerimiento se descompone en una o más historias. El índice y la especificación se ordenan por dominio y, dentro de él, por requerimiento.
+2. **Atomicidad estricta:** cada historia describe una sola capacidad de negocio. Las operaciones de ciclo de vida se formulan como capacidades globales (*Gestión de...*).
+3. **Sin microfuncionalidades:** no existen historias para botones o elementos aislados de interfaz.
+4. **Lenguaje de negocio:** la redacción se centra en el valor para el rol. Los nombres técnicos solo aparecen en la matriz de cobertura.
+5. **Criterios de Aceptación (Gherkin):**
+   - El contexto **Dado que** formula siempre el rol: *`Dado que ingreso al sistema como [Rol]...`*.
+   - Toda historia tiene **al menos 2 escenarios** (camino feliz y control de excepciones o reglas de negocio).
+6. **Verificación contra el sistema:** cada historia y cada escenario se contrastó con el código, el menú vigente en la base de datos y sus migraciones. Todas las historias están **HECHAS**: el sistema cumple todos sus escenarios.
 
 ---
 
-## 2. Índice General de Historias de Usuario por Fases
+## 2. Resumen
 
-| ID | Título de la Historia de Usuario | Fase de Dominio | Estado en Backlog | Complejidad |
-| :---: | :--- | :--- | :---: | :---: |
-| **HU-01** | [Autenticación Segura de Usuarios](#hu-01-autenticación-segura-de-usuarios) | Fase 1: Seguridad y Cuentas | **HECHO** | Media (M) |
-| **HU-02** | [Recuperación Autónoma de Contraseña](#hu-02-recuperación-autónoma-de-contraseña) | Fase 1: Seguridad y Cuentas | **HECHO** | Media (M) |
-| **HU-03** | [Actualización de Perfil de Usuario](#hu-03-actualización-de-perfil-de-usuario) | Fase 1: Seguridad y Cuentas | **HECHO** | Baja (S) |
-| **HU-04** | [Administración Centralizada de Cuentas de Usuario](#hu-04-administración-centralizada-de-cuentas-de-usuario) | Fase 1: Seguridad y Cuentas | **HECHO** | Alta (L) |
-| **HU-05** | [Provisión Segura de Credenciales Temporales](#hu-05-provisión-segura-de-credenciales-temporales) | Fase 1: Seguridad y Cuentas | **HECHO** | Media (M) |
-| **HU-06** | [Bloqueo Preventivo de Cuentas Comprometidas](#hu-06-bloqueo-preventivo-de-cuentas-comprometidas) | Fase 1: Seguridad y Cuentas | **HECHO** | Media (M) |
-| **HU-07** | [Asignación de Perfiles RBAC Institucionales](#hu-07-asignación-de-perfiles-rbac-institucionales) | Fase 2: Gobernanza RBAC | **HECHO** | Media (M) |
-| **HU-08** | [Navegación Segura según Matriz de Privilegios](#hu-08-navegación-segura-según-matriz-de-privilegios) | Fase 2: Gobernanza RBAC | **HECHO** | Alta (L) |
-| **HU-09** | [Catálogo Maestro de Opciones de Menú](#hu-09-catálogo-maestro-de-opciones-de-menú) | Fase 2: Gobernanza RBAC | **HECHO** | Media (M) |
-| **HU-10** | [Auditoría Forense de Sesiones de Usuario](#hu-10-auditoría-forense-de-sesiones-de-usuario) | Fase 2: Gobernanza RBAC | **HECHO** | Media (M) |
-| **HU-11** | [Estructura de Departamentos Empresariales](#hu-11-estructura-de-departamentos-empresariales) | Fase 3: Organización TI | **HECHO** | Media (M) |
-| **HU-12** | [Configuración de Grupos Resolutores de TI](#hu-12-configuración-de-grupos-resolutores-de-ti) | Fase 3: Organización TI | **HECHO** | Media (M) |
-| **HU-13** | [Planificación de Turnos de Soporte Técnico](#hu-13-planificación-de-turnos-de-soporte-técnico) | Fase 3: Organización TI | **HECHO** | Media (M) |
-| **HU-14** | [Control de Ausencias en Mesa de Ayuda](#hu-14-control-de-ausencias-en-mesa-de-ayuda) | Fase 3: Organización TI | **HECHO** | Media (M) |
-| **HU-15** | [Balanceo Automático de Carga de Técnicos](#hu-15-balanceo-automático-de-carga-de-técnicos) | Fase 3: Organización TI | **HECHO** | Alta (L) |
-| **HU-16** | [Clasificación de Categorías de Servicio](#hu-16-clasificación-de-categorías-de-servicio) | Fase 4: Catálogo y SLA | **HECHO** | Media (M) |
-| **HU-17** | [Ficha Técnica de Servicios Corporativos](#hu-17-ficha-técnica-de-servicios-corporativos) | Fase 4: Catálogo y SLA | **HECHO** | Alta (L) |
-| **HU-18** | [Parametrización de Acuerdos de Nivel de Servicio (SLA)](#hu-18-parametrización-de-acuerdos-de-nivel-de-servicio-sla) | Fase 4: Catálogo y SLA | **HECHO** | Alta (L) |
-| **HU-19** | [Priorización ITIL según Matriz Impacto-Urgencia](#hu-19-priorización-itil-según-matriz-impacto-urgencia) | Fase 4: Catálogo y SLA | **HECHO** | Media (M) |
-| **HU-20** | [Calendario Laboral de Feriados Corporativos](#hu-20-calendario-laboral-de-feriados-corporativos) | Fase 4: Catálogo y SLA | **HECHO** | Media (M) |
-| **HU-21** | [Reporte Asistido de Incidente Operativo](#hu-21-reporte-asistido-de-incidente-operativo) | Fase 5: Incidentes y Mesa | **HECHO** | Alta (L) |
-| **HU-22** | [Consola Técnica de Incidentes con Indicadores SLA](#hu-22-consola-técnica-de-incidentes-con-indicadores-sla) | Fase 5: Incidentes y Mesa | **HECHO** | Alta (L) |
-| **HU-23** | [Autoasignación de Incidentes en Mesa](#hu-23-autoasignación-de-incidentes-en-mesa) | Fase 5: Incidentes y Mesa | **HECHO** | Media (M) |
-| **HU-24** | [Bitácora Técnica de Comentarios Operativos](#hu-24-bitácora-técnica-de-comentarios-operativos) | Fase 5: Incidentes y Mesa | **HECHO** | Media (M) |
-| **HU-25** | [Protocolo de Gestión de Incidentes Mayores P1](#hu-25-protocolo-de-gestión-de-incidentes-mayores-p1) | Fase 5: Incidentes y Mesa | **HECHO** | Alta (L) |
-| **HU-26** | [Escalamiento Jerárquico por Incumplimiento de SLA](#hu-26-escalamiento-jerárquico-por-incumplimiento-de-sla) | Fase 5: Incidentes y Mesa | **HECHO** | Media (M) |
-| **HU-27** | [Catálogo de Autoservicio de Solicitudes Institucionales](#hu-27-catálogo-de-autoservicio-de-solicitudes-institucionales) | Fase 6: Solicitudes de Servicio | **HECHO** | Media (M) |
-| **HU-28** | [Captura de Solicitud con Justificación de Negocio](#hu-28-captura-de-solicitud-con-justificación-de-negocio) | Fase 6: Solicitudes de Servicio | **HECHO** | Alta (L) |
-| **HU-29** | [Bandeja Jurisdiccional de Aprobaciones de Área](#hu-29-bandeja-jurisdiccional-de-aprobaciones-de-área) | Fase 6: Solicitudes de Servicio | **HECHO** | Media (M) |
-| **HU-30** | [Blindaje de Segregación de Funciones en Aprobaciones](#hu-30-blindaje-de-segregación-de-funciones-en-aprobaciones) | Fase 6: Solicitudes de Servicio | **HECHO** | Media (M) |
-| **HU-31** | [Delegación Temporal de Autoridad de Aprobación](#hu-31-delegación-temporal-de-autoridad-de-aprobación) | Fase 6: Solicitudes de Servicio | **HECHO** | Media (M) |
-| **HU-32** | [Formalización de Expediente de Problema Operativo](#hu-32-formalización-de-expediente-de-problema-operativo) | Fase 7: Problemas y KEDB | **HECHO** | Alta (L) |
-| **HU-33** | [Vinculación de Incidentes Recurrentes a un Problema](#hu-33-vinculación-de-incidentes-recurrentes-a-un-problema) | Fase 7: Problemas y KEDB | **HECHO** | Media (M) |
-| **HU-34** | [Repositorio de Errores Conocidos (KEDB)](#hu-34-repositorio-de-errores-conocidos-kedb) | Fase 7: Problemas y KEDB | **HECHO** | Media (M) |
-| **HU-35** | [Análisis Estructurado de Causa Raíz (RCA)](#hu-35-análisis-estructurado-de-causa-raíz-rca) | Fase 7: Problemas y KEDB | **HECHO** | Alta (L) |
-| **HU-36** | [Cierre Definitivo de Problema con Validación de Eficacia](#hu-36-cierre-definitivo-de-problema-con-validación-de-eficacia) | Fase 7: Problemas y KEDB | **HECHO** | Media (M) |
-| **HU-37** | [Registro de Solicitud de Cambio (RFC)](#hu-37-registro-de-solicitud-de-cambio-rfc) | Fases Futuras: Cambios RFC | **HECHO** | Alta (L) |
-| **HU-38** | [Evaluación de Impacto por Comité de Cambios (CAB)](#hu-38-evaluación-de-impacto-por-comité-de-cambios-cab) | Fases Futuras: Cambios RFC | **PRODUCT BACKLOG** | Alta (L) |
-| **HU-39** | [Inventario Maestro de Elementos de Configuración en CMDB](#hu-39-inventario-maestro-de-elementos-de-configuración-en-cmdb) | Fases Futuras: Activos y CMDB | **HECHO** | Alta (L) |
-| **HU-40** | [Auditoría Forense de Segregación de Funciones (SoD)](#hu-40-auditoría-forense-de-segregación-de-funciones-sod) | Fases Futuras: Auditoría | **HECHO** | Media (M) |
-| **HU-41** | [Tablero de Indicadores Gerenciales de Cumplimiento SLA](#hu-41-tablero-de-indicadores-gerenciales-de-cumplimiento-sla) | Fases Futuras: Reportes | **PRODUCT BACKLOG** | Alta (L) |
+El sistema tiene **81 historias de usuario**, todas en estado **HECHO**, derivadas de **62 requerimientos funcionales** agrupados en 11 dominios:
+
+| Dominio | Requerimientos | Historias |
+| :--- | :---: | :---: |
+| Dominio 1: Gobernanza y Acceso al Servicio | RF-01 a RF-04 (4) | HU-01 a HU-06 (6) |
+| Dominio 2: Usuarios y Roles Organizacionales | RF-05 a RF-06 (2) | HU-07 a HU-09 (3) |
+| Dominio 3: Catálogo de Servicios y SLA | RF-07 a RF-09 (3) | HU-10 a HU-13 (4) |
+| Dominio 4: Departamentos Técnicos y Capacidad Operativa | RF-10 a RF-13 (4) | HU-14 a HU-18 (5) |
+| Dominio 5: Ciclo de Vida de Tickets, Calidad y Cierre | RF-14 a RF-29 (16) | HU-19 a HU-40 (22) |
+| Dominio 6: Gestión de Cambios | RF-30 a RF-36 (7) | HU-41 a HU-47 (7) |
+| Dominio 7: Gestión de Activos y Configuración | RF-37 a RF-44 (8) | HU-48 a HU-56 (9) |
+| Dominio 8: Configuración de la Plataforma | RF-45 a RF-48 (4) | HU-57 a HU-60 (4) |
+| Dominio 9: Gestión de Problemas y KEDB | RF-49 a RF-50 (2) | HU-61 a HU-66 (6) |
+| Dominio 10: Conocimiento, Paneles y Reportes | RF-51 a RF-52 (2) | HU-67 a HU-70 (4) |
+| Dominio 11: Integraciones Externas (SUNAT / Nubefact y Equipo 10) | RF-53 a RF-62 (10) | HU-71 a HU-81 (11) |
+
+Las integraciones externas (dominio 11) cubren la facturación electrónica ante la SUNAT mediante Nubefact y el intercambio de datos con el Equipo 10 (consulta e importación de sus clientes, y la API de solicitantes que FlowDesk les ofrece).
 
 ---
 
-## 3. Especificación Detallada de Historias de Usuario
+## 3. Índice General de Historias de Usuario
 
-### Fase 1: Seguridad, Autenticación y Cuentas (Cimientos I)
+| ID | Título de la Historia de Usuario | Requerimiento | Estado | Complejidad | Prioridad |
+| :---: | :--- | :--- | :---: | :---: | :---: |
+| | **Dominio 1: Gobernanza y Acceso al Servicio** | | | | |
+| **HU-01** | [Autenticación Segura de Usuarios](#hu-01-autenticación-segura-de-usuarios) | RF-01 | **HECHO** | Media (M) | Crítica |
+| **HU-02** | [Bloqueo Preventivo de Cuentas Comprometidas](#hu-02-bloqueo-preventivo-de-cuentas-comprometidas) | RF-01 | **HECHO** | Media (M) | Alta |
+| **HU-03** | [Restablecimiento Asistido de Contraseña](#hu-03-restablecimiento-asistido-de-contraseña) | RF-02 | **HECHO** | Baja (S) | Alta |
+| **HU-04** | [Provisión Segura de Credenciales Temporales](#hu-04-provisión-segura-de-credenciales-temporales) | RF-02 | **HECHO** | Media (M) | Alta |
+| **HU-05** | [Actualización de Perfil de Usuario](#hu-05-actualización-de-perfil-de-usuario) | RF-03 | **HECHO** | Baja (S) | Media |
+| **HU-06** | [Auditoría Forense de Segregación de Funciones (SoD)](#hu-06-auditoría-forense-de-segregación-de-funciones-sod) | RF-04 | **HECHO** | Media (M) | Crítica |
+| | **Dominio 2: Usuarios y Roles Organizacionales** | | | | |
+| **HU-07** | [Administración Centralizada de Cuentas de Usuario](#hu-07-administración-centralizada-de-cuentas-de-usuario) | RF-05 | **HECHO** | Alta (L) | Alta |
+| **HU-08** | [Asignación de Perfiles RBAC Institucionales](#hu-08-asignación-de-perfiles-rbac-institucionales) | RF-05 | **HECHO** | Media (M) | Crítica |
+| **HU-09** | [Navegación Segura y Cambio de Perfil Activo](#hu-09-navegación-segura-y-cambio-de-perfil-activo) | RF-06 | **HECHO** | Alta (L) | Crítica |
+| | **Dominio 3: Catálogo de Servicios y SLA** | | | | |
+| **HU-10** | [Clasificación de Categorías de Servicio](#hu-10-clasificación-de-categorías-de-servicio) | RF-07 | **HECHO** | Media (M) | Alta |
+| **HU-11** | [Parametrización de Acuerdos de Nivel de Servicio (SLA)](#hu-11-parametrización-de-acuerdos-de-nivel-de-servicio-sla) | RF-07 | **HECHO** | Alta (L) | Crítica |
+| **HU-12** | [Catálogo de Autoservicio de Solicitudes Institucionales](#hu-12-catálogo-de-autoservicio-de-solicitudes-institucionales) | RF-08 | **HECHO** | Media (M) | Alta |
+| **HU-13** | [Pasos de Atención por Servicio en las Solicitudes](#hu-13-pasos-de-atención-por-servicio-en-las-solicitudes) | RF-09 | **HECHO** | Media (M) | Media |
+| | **Dominio 4: Departamentos Técnicos y Capacidad Operativa** | | | | |
+| **HU-14** | [Estructura de Departamentos Empresariales](#hu-14-estructura-de-departamentos-empresariales) | RF-10 | **HECHO** | Media (M) | Alta |
+| **HU-15** | [Configuración de Grupos Resolutores de TI](#hu-15-configuración-de-grupos-resolutores-de-ti) | RF-10 | **HECHO** | Media (M) | Alta |
+| **HU-16** | [Ficha del Técnico con Nivel, Tope de Carga y Disponibilidad](#hu-16-ficha-del-técnico-con-nivel-tope-de-carga-y-disponibilidad) | RF-11 | **HECHO** | Media (M) | Alta |
+| **HU-17** | [Centro de Asignación con Control de Carga](#hu-17-centro-de-asignación-con-control-de-carga) | RF-12 | **HECHO** | Alta (L) | Media |
+| **HU-18** | [Control de Ausencias en Mesa de Ayuda](#hu-18-control-de-ausencias-en-mesa-de-ayuda) | RF-13 | **HECHO** | Media (M) | Media |
+| | **Dominio 5: Ciclo de Vida de Tickets, Calidad y Cierre** | | | | |
+| **HU-19** | [Reporte Asistido de Incidente Operativo](#hu-19-reporte-asistido-de-incidente-operativo) | RF-14 | **HECHO** | Alta (L) | Crítica |
+| **HU-20** | [Captura de Solicitud con Formulario del Servicio](#hu-20-captura-de-solicitud-con-formulario-del-servicio) | RF-14 | **HECHO** | Alta (L) | Alta |
+| **HU-21** | [Priorización ITIL según Matriz Impacto-Urgencia](#hu-21-priorización-itil-según-matriz-impacto-urgencia) | RF-15 | **HECHO** | Media (M) | Crítica |
+| **HU-22** | [Bandeja Jurisdiccional de Aprobaciones de Área](#hu-22-bandeja-jurisdiccional-de-aprobaciones-de-área) | RF-16 | **HECHO** | Media (M) | Crítica |
+| **HU-23** | [Blindaje de Segregación de Funciones en Aprobaciones](#hu-23-blindaje-de-segregación-de-funciones-en-aprobaciones) | RF-16 | **HECHO** | Media (M) | Crítica |
+| **HU-24** | [Autoasignación de Incidentes en Mesa](#hu-24-autoasignación-de-incidentes-en-mesa) | RF-17 | **HECHO** | Media (M) | Alta |
+| **HU-25** | [Pausa del SLA por Espera](#hu-25-pausa-del-sla-por-espera) | RF-18 | **HECHO** | Media (M) | Alta |
+| **HU-26** | [Bitácora Técnica de Comentarios Operativos](#hu-26-bitácora-técnica-de-comentarios-operativos) | RF-19 | **HECHO** | Media (M) | Alta |
+| **HU-27** | [Resolución Documentada del Ticket](#hu-27-resolución-documentada-del-ticket) | RF-20 | **HECHO** | Media (M) | Crítica |
+| **HU-28** | [Calificación de Satisfacción del Servicio](#hu-28-calificación-de-satisfacción-del-servicio) | RF-21 | **HECHO** | Media (M) | Media |
+| **HU-29** | [Cierre Formal y Tácito del Ticket](#hu-29-cierre-formal-y-tácito-del-ticket) | RF-22 | **HECHO** | Media (M) | Alta |
+| **HU-30** | [Consola Técnica de Incidentes con Indicadores SLA](#hu-30-consola-técnica-de-incidentes-con-indicadores-sla) | RF-23 | **HECHO** | Alta (L) | Alta |
+| **HU-31** | [Escalamiento Funcional y Jerárquico por Riesgo de SLA](#hu-31-escalamiento-funcional-y-jerárquico-por-riesgo-de-sla) | RF-23 | **HECHO** | Media (M) | Alta |
+| **HU-32** | [Tablero de Indicadores Operativos y de Cumplimiento SLA](#hu-32-tablero-de-indicadores-operativos-y-de-cumplimiento-sla) | RF-24 | **HECHO** | Alta (L) | Alta |
+| **HU-33** | [Reportes de Cambios y Problemas](#hu-33-reportes-de-cambios-y-problemas) | RF-24 | **HECHO** | Media (M) | Media |
+| **HU-34** | [Reportes de Activos](#hu-34-reportes-de-activos) | RF-24 | **HECHO** | Baja (S) | Media |
+| **HU-35** | [Productividad Individual de Técnicos](#hu-35-productividad-individual-de-técnicos) | RF-24 | **HECHO** | Baja (S) | Media |
+| **HU-36** | [Reapertura Acotada del Ticket](#hu-36-reapertura-acotada-del-ticket) | RF-25 | **HECHO** | Media (M) | Alta |
+| **HU-37** | [Protocolo de Gestión de Incidentes Mayores](#hu-37-protocolo-de-gestión-de-incidentes-mayores) | RF-26 | **HECHO** | Alta (L) | Crítica |
+| **HU-38** | [Registro de Tickets a Nombre de Otra Persona](#hu-38-registro-de-tickets-a-nombre-de-otra-persona) | RF-27 | **HECHO** | Media (M) | Alta |
+| **HU-39** | [Plantillas de Servicio y Activo Afectado en el Formulario](#hu-39-plantillas-de-servicio-y-activo-afectado-en-el-formulario) | RF-28 | **HECHO** | Media (M) | Media |
+| **HU-40** | [Centro de Aprobaciones de Cambios](#hu-40-centro-de-aprobaciones-de-cambios) | RF-29 | **HECHO** | Media (M) | Alta |
+| | **Dominio 6: Gestión de Cambios** | | | | |
+| **HU-41** | [Registro de Solicitud de Cambio (RFC)](#hu-41-registro-de-solicitud-de-cambio-rfc) | RF-30 | **HECHO** | Alta (L) | Alta |
+| **HU-42** | [Evaluación de Impacto por Comité de Cambios (CAB)](#hu-42-evaluación-de-impacto-por-comité-de-cambios-cab) | RF-31 | **HECHO** | Alta (L) | Alta |
+| **HU-43** | [Calendario de Cambios con Detección de Cruces](#hu-43-calendario-de-cambios-con-detección-de-cruces) | RF-32 | **HECHO** | Media (M) | Media |
+| **HU-44** | [Ejecución y Revisión Post-Implementación (PIR)](#hu-44-ejecución-y-revisión-post-implementación-pir) | RF-33 | **HECHO** | Media (M) | Media |
+| **HU-45** | [Solicitud de Cambio desde una Solicitud de Servicio](#hu-45-solicitud-de-cambio-desde-una-solicitud-de-servicio) | RF-34 | **HECHO** | Media (M) | Media |
+| **HU-46** | [Cambio Estándar desde Modelo Preautorizado](#hu-46-cambio-estándar-desde-modelo-preautorizado) | RF-35 | **HECHO** | Media (M) | Media |
+| **HU-47** | [Cambio de Emergencia Evaluado por el ECAB](#hu-47-cambio-de-emergencia-evaluado-por-el-ecab) | RF-36 | **HECHO** | Media (M) | Alta |
+| | **Dominio 7: Gestión de Activos y Configuración** | | | | |
+| **HU-48** | [Inventario de Activos con Ciclo de Vida](#hu-48-inventario-de-activos-con-ciclo-de-vida) | RF-37 | **HECHO** | Alta (L) | Alta |
+| **HU-49** | [Inventario Maestro de Elementos de Configuración en CMDB](#hu-49-inventario-maestro-de-elementos-de-configuración-en-cmdb) | RF-38 | **HECHO** | Alta (L) | Alta |
+| **HU-50** | [Licencias de Software y Cumplimiento SAM](#hu-50-licencias-de-software-y-cumplimiento-sam) | RF-39 | **HECHO** | Media (M) | Alta |
+| **HU-51** | [Baja de Activos con Aprobación por Monto](#hu-51-baja-de-activos-con-aprobación-por-monto) | RF-40 | **HECHO** | Media (M) | Alta |
+| **HU-52** | [Renovación de Licencias Aprobada por Monto](#hu-52-renovación-de-licencias-aprobada-por-monto) | RF-40 | **HECHO** | Baja (S) | Media |
+| **HU-53** | [Contratos de Proveedores y Renovaciones](#hu-53-contratos-de-proveedores-y-renovaciones) | RF-41 | **HECHO** | Media (M) | Media |
+| **HU-54** | [Importación Masiva de Activos](#hu-54-importación-masiva-de-activos) | RF-42 | **HECHO** | Media (M) | Media |
+| **HU-55** | [Asignación de Custodia con Acta de Entrega](#hu-55-asignación-de-custodia-con-acta-de-entrega) | RF-43 | **HECHO** | Media (M) | Alta |
+| **HU-56** | [Mantenimiento y Garantías de Activos](#hu-56-mantenimiento-y-garantías-de-activos) | RF-44 | **HECHO** | Media (M) | Media |
+| | **Dominio 8: Configuración de la Plataforma** | | | | |
+| **HU-57** | [Campos Personalizados en los Formularios](#hu-57-campos-personalizados-en-los-formularios) | RF-45 | **HECHO** | Media (M) | Media |
+| **HU-58** | [Consulta de la Matriz de Opciones de Menú por Perfil](#hu-58-consulta-de-la-matriz-de-opciones-de-menú-por-perfil) | RF-46 | **HECHO** | Media (M) | Alta |
+| **HU-59** | [Auditoría Forense de Sesiones de Usuario](#hu-59-auditoría-forense-de-sesiones-de-usuario) | RF-47 | **HECHO** | Media (M) | Media |
+| **HU-60** | [Ficha Técnica de Servicios Corporativos](#hu-60-ficha-técnica-de-servicios-corporativos) | RF-48 | **HECHO** | Alta (L) | Alta |
+| | **Dominio 9: Gestión de Problemas y KEDB** | | | | |
+| **HU-61** | [Formalización de Expediente de Problema Operativo](#hu-61-formalización-de-expediente-de-problema-operativo) | RF-49 | **HECHO** | Alta (L) | Alta |
+| **HU-62** | [Vinculación de Incidentes Recurrentes a un Problema](#hu-62-vinculación-de-incidentes-recurrentes-a-un-problema) | RF-49 | **HECHO** | Media (M) | Alta |
+| **HU-63** | [Repositorio de Errores Conocidos (KEDB)](#hu-63-repositorio-de-errores-conocidos-kedb) | RF-49 | **HECHO** | Media (M) | Crítica |
+| **HU-64** | [Análisis Estructurado de Causa Raíz (RCA)](#hu-64-análisis-estructurado-de-causa-raíz-rca) | RF-49 | **HECHO** | Alta (L) | Media |
+| **HU-65** | [Cambio y Artículo Derivados de un Problema](#hu-65-cambio-y-artículo-derivados-de-un-problema) | RF-49 | **HECHO** | Media (M) | Media |
+| **HU-66** | [Cierre de Problema Mayor con Aceptación de Riesgo Residual](#hu-66-cierre-de-problema-mayor-con-aceptación-de-riesgo-residual) | RF-50 | **HECHO** | Media (M) | Media |
+| | **Dominio 10: Conocimiento, Paneles y Reportes** | | | | |
+| **HU-67** | [Redacción de Artículos de Conocimiento](#hu-67-redacción-de-artículos-de-conocimiento) | RF-51 | **HECHO** | Media (M) | Media |
+| **HU-68** | [Revisión y Publicación de Artículos](#hu-68-revisión-y-publicación-de-artículos) | RF-51 | **HECHO** | Media (M) | Media |
+| **HU-69** | [Consulta y Valoración de la Base de Conocimiento](#hu-69-consulta-y-valoración-de-la-base-de-conocimiento) | RF-51 | **HECHO** | Baja (S) | Media |
+| **HU-70** | [Panel de Inicio según el Perfil](#hu-70-panel-de-inicio-según-el-perfil) | RF-52 | **HECHO** | Media (M) | Alta |
+| | **Dominio 11: Integraciones Externas (SUNAT / Nubefact y Equipo 10)** | | | | |
+| **HU-71** | [Registro de Comprobantes Electrónicos de Proveedores](#hu-71-registro-de-comprobantes-electrónicos-de-proveedores) | RF-53 | **HECHO** | Alta (L) | Alta |
+| **HU-72** | [Emisión de Comprobantes ante SUNAT mediante Nubefact](#hu-72-emisión-de-comprobantes-ante-sunat-mediante-nubefact) | RF-53 | **HECHO** | Alta (L) | Alta |
+| **HU-73** | [Custodia Íntegra de XML, PDF y CDR](#hu-73-custodia-íntegra-de-xml-pdf-y-cdr) | RF-54 | **HECHO** | Media (M) | Alta |
+| **HU-74** | [Conformidad del Área Usuaria sobre Comprobantes](#hu-74-conformidad-del-área-usuaria-sobre-comprobantes) | RF-55 | **HECHO** | Media (M) | Media |
+| **HU-75** | [Configuración de la Facturación Electrónica](#hu-75-configuración-de-la-facturación-electrónica) | RF-56 | **HECHO** | Media (M) | Alta |
+| **HU-76** | [Registro de Proveedores con RUC Validado](#hu-76-registro-de-proveedores-con-ruc-validado) | RF-57 | **HECHO** | Baja (S) | Alta |
+| **HU-77** | [Consulta de Clientes del Equipo 10](#hu-77-consulta-de-clientes-del-equipo-10) | RF-58 | **HECHO** | Media (M) | Alta |
+| **HU-78** | [Importación de Clientes del Equipo 10 como Solicitantes](#hu-78-importación-de-clientes-del-equipo-10-como-solicitantes) | RF-59 | **HECHO** | Alta (L) | Alta |
+| **HU-79** | [Credenciales de API para Otros Equipos](#hu-79-credenciales-de-api-para-otros-equipos) | RF-60 | **HECHO** | Media (M) | Alta |
+| **HU-80** | [Consulta de Solicitantes por API con Token Temporal](#hu-80-consulta-de-solicitantes-por-api-con-token-temporal) | RF-61 | **HECHO** | Alta (L) | Alta |
+| **HU-81** | [Bitácora Inmutable de Integraciones](#hu-81-bitácora-inmutable-de-integraciones) | RF-62 | **HECHO** | Media (M) | Alta |
 
-#### HU-01: Autenticación Segura de Usuarios
-- **Identificador:** `HU-01` · **Fase:** Seguridad y Cuentas
+---
+
+## 4. Especificación Detallada de Historias de Usuario
+
+### Dominio 1: Gobernanza y Acceso al Servicio
+
+#### RF-01: Acceso e Identificacion en el Portal
+
+> Historias que derivan de este requerimiento: HU-01, HU-02.
+
+##### HU-01: Autenticación Segura de Usuarios
+- **Identificador:** `HU-01` · **Requerimiento de origen:** RF-01 (Acceso e Identificacion en el Portal)
 - **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
 - **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Crítica
+- **Perfiles:** Todos
+- **Reglas de negocio:** RN-01, RN-08
 - **Definición:**
   - **Como:** Colaborador de la organización.
-  - **Deseo:** Iniciar sesión con mi correo corporativo, contraseña cifrada y validación de seguridad visual CAPTCHA.
-  - **Para:** Acceder a la plataforma de servicios garantizando la protección de mi identidad laboral.
+  - **Deseo:** Iniciar sesión con mi correo corporativo, mi contraseña y un código CAPTCHA.
+  - **Para:** Acceder a la plataforma de servicios protegiendo mi identidad laboral.
 - **Criterios de Aceptación:**
   - **Escenario 1: Autenticación exitosa con credenciales válidas**
     - **Dado que** ingreso al sistema como *Colaborador institucional* en el formulario de inicio de sesión.
-    - **Cuando** ingreso mi correo corporativo activo, mi contraseña correcta y digito el código CAPTCHA mostrado.
-    - **Entonces** el sistema valida mis credenciales, establece una cookie de sesión cifrada HTTP-Only y me redirige a la consola correspondiente a mi perfil principal.
-  - **Escenario 2: Notificación defensiva ante credenciales erróneas**
+    - **Cuando** ingreso mi correo corporativo activo, mi contraseña correcta y el código CAPTCHA mostrado.
+    - **Entonces** el sistema valida mis credenciales, crea una cookie de sesión HttpOnly firmada y me lleva al inicio de mi perfil (si tengo varios perfiles, primero me pide elegir con cuál trabajar).
+  - **Escenario 2: Rechazo y bloqueo por intentos fallidos**
     - **Dado que** ingreso al sistema como *Colaborador institucional* en el formulario de inicio de sesión.
-    - **Cuando** ingreso una contraseña que no coincide con los registros oficiales.
-    - **Entonces** el sistema deniega el acceso, incrementa el contador de intentos fallidos y muestra un mensaje genérico de error sin revelar si el correo existe.
+    - **Cuando** ingreso una contraseña incorrecta por tercera vez consecutiva.
+    - **Entonces** el sistema deniega el acceso con un mensaje genérico, bloquea la cuenta y deja el intento en el registro de accesos y en la auditoría.
 
-#### HU-02: Recuperación Autónoma de Contraseña
-- **Identificador:** `HU-02` · **Fase:** Seguridad y Cuentas
-- **Equipo Responsable:** Equipo Scrum FlowDesk
+##### HU-02: Bloqueo Preventivo de Cuentas Comprometidas
+- **Identificador:** `HU-02` · **Requerimiento de origen:** RF-01 (Acceso e Identificacion en el Portal)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
 - **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador; todos (bloqueo)
+- **Reglas de negocio:** RN-03, RN-46
 - **Definición:**
-  - **Como:** Colaborador que ha olvidado su clave de acceso.
-  - **Deseo:** Solicitar un código temporal de verificación despachado a mi buzón institucional.
-  - **Para:** Restablecer mi contraseña de forma autónoma sin depender de la atención manual del equipo de soporte.
+  - **Como:** Administrador del sistema.
+  - **Deseo:** Que las cuentas se bloqueen solas ante intentos repetidos de acceso fallido y poder desbloquearlas tras verificar a la persona.
+  - **Para:** Impedir ataques de fuerza bruta sin dejar sin acceso indefinido a un colaborador legítimo.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Generación y canje de código temporal válido**
-    - **Dado que** ingreso al sistema como *Colaborador institucional* en la vista de recuperación de credenciales.
-    - **Cuando** solicito el restablecimiento para mi correo institucional e ingreso el código de 6 dígitos recibido dentro de los 15 minutos de vigencia.
-    - **Entonces** el sistema autoriza la definición de una nueva contraseña y actualiza el registro en la base de datos de forma segura.
-  - **Escenario 2: Rechazo de código temporal vencido**
-    - **Dado que** ingreso al sistema como *Colaborador institucional* con un código de recuperación emitido hace más de 15 minutos.
-    - **Cuando** intento confirmar el cambio de contraseña con dicho código.
-    - **Entonces** el sistema bloquea la operación, declara el código como expirado y exige una nueva solicitud.
+  - **Escenario 1: Bloqueo automático al tercer intento fallido**
+    - **Dado que** ingreso al sistema como *Colaborador institucional* en el inicio de sesión.
+    - **Cuando** fallo la contraseña por tercera vez.
+    - **Entonces** la cuenta queda bloqueada, se me indica acudir a soporte y el evento queda en el registro de accesos.
+  - **Escenario 2: Desbloqueo verificado por el Administrador**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en Gestión de usuarios.
+    - **Cuando** desbloqueo una cuenta bloqueada.
+    - **Entonces** el sistema reinicia el contador de intentos, reactiva el acceso y registra quién hizo el desbloqueo en la auditoría.
 
-#### HU-03: Actualización de Perfil de Usuario
-- **Identificador:** `HU-03` · **Fase:** Seguridad y Cuentas
-- **Equipo Responsable:** Equipo Scrum FlowDesk
+#### RF-02: Restablecimiento Asistido de Acceso
+
+> Historias que derivan de este requerimiento: HU-03, HU-04.
+
+##### HU-03: Restablecimiento Asistido de Contraseña
+- **Identificador:** `HU-03` · **Requerimiento de origen:** RF-02 (Restablecimiento Asistido de Acceso)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Baja (S) · **Prioridad:** Alta
+- **Perfiles:** Todos (consulta); Administrador (emite la temporal)
+- **Reglas de negocio:** RN-01
+- **Definición:**
+  - **Como:** Colaborador que olvidó su contraseña.
+  - **Deseo:** Saber desde la pantalla de inicio de sesión cómo recuperar el acceso y recibir del Administrador una contraseña temporal.
+  - **Para:** Volver a trabajar sin que la contraseña viaje por correo externo.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Orientación desde el inicio de sesión**
+    - **Dado que** ingreso al sistema como *Colaborador institucional* en el formulario de inicio de sesión.
+    - **Cuando** pulso «¿Olvidaste tu contraseña?».
+    - **Entonces** el sistema me explica que las contraseñas no se envían por correo externo y que debo pedir al Administrador o a la Mesa de Ayuda una contraseña temporal.
+  - **Escenario 2: Cambio de la contraseña temporal por una propia**
+    - **Dado que** ingreso al sistema como *Colaborador institucional* que inició sesión con una contraseña temporal.
+    - **Cuando** ingreso en Mi cuenta la contraseña actual y una nueva que cumple la política de fortaleza.
+    - **Entonces** el sistema guarda la nueva contraseña cifrada; si la actual no coincide o la nueva es igual a la anterior, rechaza el cambio.
+
+##### HU-04: Provisión Segura de Credenciales Temporales
+- **Identificador:** `HU-04` · **Requerimiento de origen:** RF-02 (Restablecimiento Asistido de Acceso)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador
+- **Reglas de negocio:** RN-01
+- **Definición:**
+  - **Como:** Administrador del sistema.
+  - **Deseo:** Generar una contraseña temporal que cumpla la política de fortaleza y copiarla para entregarla en privado.
+  - **Para:** Dar acceso a colaboradores nuevos o que olvidaron su clave sin enviarla por correo.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Generación de contraseña temporal**
+    - **Dado que** ingreso al sistema como *Administrador institucional* al crear o editar una cuenta.
+    - **Cuando** pulso generar contraseña.
+    - **Entonces** el sistema propone una contraseña que cumple la política de fortaleza y la guarda solo como hash.
+  - **Escenario 2: Copiado seguro al portapapeles**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en el diálogo de la cuenta.
+    - **Cuando** pulso copiar.
+    - **Entonces** el sistema copia la contraseña y me confirma la acción en pantalla; la contraseña no vuelve a mostrarse después.
+
+#### RF-03: Gestion de Perfil y Preferencias
+
+> Historias que derivan de este requerimiento: HU-05.
+
+##### HU-05: Actualización de Perfil de Usuario
+- **Identificador:** `HU-05` · **Requerimiento de origen:** RF-03 (Gestion de Perfil y Preferencias)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
 - **Estado:** **HECHO** · **Complejidad:** Baja (S) · **Prioridad:** Media
+- **Perfiles:** Todos
+- **Reglas de negocio:** RN-08
 - **Definición:**
   - **Como:** Colaborador autenticado en la plataforma.
-  - **Deseo:** Actualizar mi número telefónico institucional, correo de contacto y preferencias de notificación.
-  - **Para:** Mantener mis canales de contacto actualizados para la atención de mis requerimientos de TI.
+  - **Deseo:** Ver mis datos personales y empresariales, cambiar mi foto de perfil y mi contraseña.
+  - **Para:** Mantener mi cuenta al día sin alterar los datos oficiales de identidad.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Actualización válida de número celular y canal de contacto**
-    - **Dado que** ingreso al sistema como *Colaborador institucional* en el módulo de configuración de mi cuenta.
-    - **Cuando** modifico mi número de celular de contacto y guardo los cambios.
-    - **Entonces** el sistema valida el formato numérico, guarda la información y despliega una notificación de confirmación de datos guardados.
-  - **Escenario 2: Restricción de modificación de nombres y DNI**
-    - **Dado que** ingreso al sistema como *Colaborador institucional* en la vista de edición de perfil.
-    - **Cuando** reviso los campos de nombres oficiales, apellidos y número de documento de identidad (DNI).
-    - **Entonces** estos campos se encuentran en modo de solo lectura, indicando que cualquier corrección de identidad debe ser gestionada por Recursos Humanos.
+  - **Escenario 1: Cambio de foto de perfil**
+    - **Dado que** ingreso al sistema como *Colaborador institucional* en Mi cuenta.
+    - **Cuando** subo una imagen de hasta 5 MB y guardo.
+    - **Entonces** el sistema actualiza mi foto y la muestra en el encabezado.
+  - **Escenario 2: Datos de identidad en solo lectura**
+    - **Dado que** ingreso al sistema como *Colaborador institucional* en Mi cuenta.
+    - **Cuando** reviso mis nombres, apellidos, DNI, departamento y, según mi perfil activo, mi nivel de prioridad (Solicitante) o mi nivel de soporte N1/N2/N3 (Técnico).
+    - **Entonces** esos campos se muestran en modo de solo lectura porque solo el Administrador puede corregirlos.
 
-#### HU-04: Administración Centralizada de Cuentas de Usuario
-- **Identificador:** `HU-04` · **Fase:** Seguridad y Cuentas
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
-- **Definición:**
-  - **Como:** Administrador del sistema.
-  - **Deseo:** Gestionar el ciclo de vida de los colaboradores en la plataforma mediante un catálogo centralizado de usuarios.
-  - **Para:** Registrar altas, consultar personal activo y desactivar cuentas ante desvinculaciones laborales.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Alta exitosa de nuevo colaborador con validación de documento único**
-    - **Dado que** ingreso al sistema como *Administrador institucional* en el catálogo maestro de usuarios.
-    - **Cuando** registro un nuevo usuario con nombres, DNI único, departamento empresarial y correo corporativo.
-    - **Entonces** el sistema crea la cuenta en estado activo y le asigna el perfil base de Solicitante.
-  - **Escenario 2: Control de duplicidad de documento de identidad**
-    - **Dado que** ingreso al sistema como *Administrador institucional* en el formulario de registro de usuario.
-    - **Cuando** intento registrar un colaborador con un DNI o correo que ya pertenece a otro usuario activo.
-    - **Entonces** el sistema detiene el guardado y resalta el campo en conflicto con una alerta de duplicidad.
+#### RF-04: Trazabilidad y Consulta de Auditoria Operativa
 
-#### HU-05: Provisión Segura de Credenciales Temporales
-- **Identificador:** `HU-05` · **Fase:** Seguridad y Cuentas
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
-- **Definición:**
-  - **Como:** Administrador del sistema.
-  - **Deseo:** Generar contraseñas temporales complejas con opción de despacho por correo institucional y copiado al portapapeles.
-  - **Para:** Entregar credenciales seguras a los usuarios recién contratados sin exponer contraseñas en texto plano.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Despacho automático de credenciales vía servicio de correo**
-    - **Dado que** ingreso al sistema como *Administrador institucional* tras crear la cuenta de un nuevo colaborador.
-    - **Cuando** ejecuto la acción de emisión de credenciales temporales.
-    - **Entonces** el servidor genera una clave aleatoria que cumple la política de complejidad y despacha la notificación con el enlace de inicio de sesión.
-  - **Escenario 2: Copiado seguro de clave temporal en consola**
-    - **Dado que** ingreso al sistema como *Administrador institucional* en el diálogo de confirmación de cuenta.
-    - **Cuando** presiono el botón de copiar credencial.
-    - **Entonces** el sistema transfiere el valor al portapapeles local y presenta un mensaje visual confirmando la operación.
+> Historias que derivan de este requerimiento: HU-06.
 
-#### HU-06: Bloqueo Preventivo de Cuentas Comprometidas
-- **Identificador:** `HU-06` · **Fase:** Seguridad y Cuentas
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+##### HU-06: Auditoría Forense de Segregación de Funciones (SoD)
+- **Identificador:** `HU-06` · **Requerimiento de origen:** RF-04 (Trazabilidad y Consulta de Auditoria Operativa)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Crítica
+- **Perfiles:** Auditor, Administrador
+- **Reglas de negocio:** RN-04, RN-30
 - **Definición:**
-  - **Como:** Supervisor de seguridad de la información.
-  - **Deseo:** Suspender preventivamente cuentas de usuario con actividades anómalas o solicitudes urgentes de cese laboral.
-  - **Para:** Bloquear el acceso a los sistemas corporativos e impedir fugas de información.
+  - **Como:** Auditor de sistemas.
+  - **Deseo:** Ver en mi panel los hallazgos de segregación de funciones, como las autoaprobaciones, y los indicadores de auditoría.
+  - **Para:** Verificar que nadie actuó como juez y parte.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Inactivación inmediata de cuenta y revocación de sesión**
-    - **Dado que** ingreso al sistema como *Supervisor de seguridad* en el expediente de un colaborador en investigación.
-    - **Cuando** activo la casilla de bloqueo de cuenta por riesgo de seguridad.
-    - **Entonces** la cuenta cambia a estado bloqueado y cualquier sesión web activa del usuario se destruye inmediatamente.
-  - **Escenario 2: Bitácora obligatoria del motivo de bloqueo**
-    - **Dado que** ingreso al sistema como *Supervisor de seguridad* en el proceso de suspensión de una cuenta.
-    - **Cuando** confirmo el bloqueo en la plataforma.
-    - **Entonces** el sistema me exige registrar obligatoriamente una justificación técnica que queda guardada en los registros de auditoría.
+  - **Escenario 1: Hallazgos SoD**
+    - **Dado que** ingreso al sistema como *Auditor de sistemas* en mi Inicio.
+    - **Cuando** reviso los hallazgos.
+    - **Entonces** el panel lista las autoaprobaciones detectadas con su código de ticket; si no hay, lo indica.
+  - **Escenario 2: Consulta en solo lectura**
+    - **Dado que** ingreso al sistema como *Auditor de sistemas* en bandejas, cambios y bajas.
+    - **Cuando** abro cualquier expediente.
+    - **Entonces** puedo consultarlo pero no tengo acciones de modificación.
 
 ---
 
-### Fase 2: Gobernanza RBAC y Árbol de Navegación (Cimientos II)
+### Dominio 2: Usuarios y Roles Organizacionales
 
-#### HU-07: Asignación de Perfiles RBAC Institucionales
-- **Identificador:** `HU-07` · **Fase:** Gobernanza RBAC
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Crítica
+#### RF-05: Administracion de Personal y Colaboradores
+
+> Historias que derivan de este requerimiento: HU-07, HU-08.
+
+##### HU-07: Administración Centralizada de Cuentas de Usuario
+- **Identificador:** `HU-07` · **Requerimiento de origen:** RF-05 (Administracion de Personal y Colaboradores)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
+- **Perfiles:** Administrador
+- **Reglas de negocio:** RN-05, RN-08, RN-47
 - **Definición:**
   - **Como:** Administrador del sistema.
-  - **Deseo:** Vincular uno o múltiples perfiles de responsabilidad (Administrador, Técnico, Solicitante, Supervisor, Gestores) a una cuenta de usuario.
-  - **Para:** Conceder únicamente las capacidades operativas requeridas según el puesto de trabajo del colaborador.
+  - **Deseo:** Registrar, consultar, editar, activar y desactivar las cuentas de los colaboradores desde un catálogo central.
+  - **Para:** Controlar quién puede usar la plataforma y con qué datos.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Concesión exitosa de perfil técnico resolutor**
-    - **Dado que** ingreso al sistema como *Administrador institucional* en el panel de privilegios de un colaborador.
-    - **Cuando** selecciono el perfil 'Técnico de Soporte' y confirmo la asignación.
-    - **Entonces** la cuenta recibe inmediatamente las capacidades para visualizar tickets de la mesa y registrar comentarios técnicos.
-  - **Escenario 2: Restricción de autoeliminación de perfil administrativo**
-    - **Dado que** ingreso al sistema como *Administrador institucional* editando mi propio usuario.
-    - **Cuando** intento desmarcar mi propio perfil de Administrador dejándome sin acceso de gestión.
-    - **Entonces** el sistema bloquea la acción con una advertencia impidiendo que la plataforma quede sin administradores habilitados.
+  - **Escenario 1: Alta de un colaborador con datos únicos**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en Gestión de usuarios.
+    - **Cuando** registro nombres, apellidos, DNI, correo personal, departamento y perfiles.
+    - **Entonces** el sistema genera el correo corporativo, crea la cuenta activa y la muestra en el listado.
+  - **Escenario 2: Control de duplicidad**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en el formulario de usuario.
+    - **Cuando** intento registrar un DNI o un correo que ya pertenece a otra cuenta.
+    - **Entonces** el sistema no guarda y señala el campo en conflicto.
 
-#### HU-08: Navegación Segura según Matriz de Privilegios
-- **Identificador:** `HU-08` · **Fase:** Gobernanza RBAC
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Crítica
+##### HU-08: Asignación de Perfiles RBAC Institucionales
+- **Identificador:** `HU-08` · **Requerimiento de origen:** RF-05 (Administracion de Personal y Colaboradores)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Crítica
+- **Perfiles:** Administrador
+- **Reglas de negocio:** RN-05, RN-07, RN-47, RN-48
 - **Definición:**
-  - **Como:** Colaborador institucional con un perfil activo asignado.
-  - **Deseo:** Disponer de una barra de navegación que muestre únicamente los módulos autorizados para mi función.
-  - **Para:** Navegar con claridad sin toparme con accesos indebidos o secciones ajenas a mi labor diaria.
+  - **Como:** Administrador del sistema.
+  - **Deseo:** Asignar uno o varios de los 10 perfiles institucionales a una cuenta de usuario.
+  - **Para:** Conceder solo las capacidades que exige el puesto del colaborador.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Filtro dinámico de módulos para el perfil Solicitante**
+  - **Escenario 1: Concesión de un perfil**
+    - **Dado que** ingreso al sistema como *Administrador institucional* editando un usuario.
+    - **Cuando** marco el perfil Técnico y guardo.
+    - **Entonces** la cuenta recibe ese perfil y en su próxima sesión ve el menú del Técnico.
+  - **Escenario 2: Protección del último Administrador**
+    - **Dado que** ingreso al sistema como *Administrador institucional* editando el único administrador activo.
+    - **Cuando** intento quitarle el perfil de Administrador o desactivarlo.
+    - **Entonces** el sistema rechaza la operación para que la plataforma nunca quede sin administradores.
+
+#### RF-06: Vistas por Perfil y Cambio de Perfil Activo
+
+> Historias que derivan de este requerimiento: HU-09.
+
+##### HU-09: Navegación Segura y Cambio de Perfil Activo
+- **Identificador:** `HU-09` · **Requerimiento de origen:** RF-06 (Vistas por Perfil y Cambio de Perfil Activo)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Crítica
+- **Perfiles:** Todos
+- **Reglas de negocio:** RN-06, RN-07
+- **Definición:**
+  - **Como:** Colaborador con un perfil activo.
+  - **Deseo:** Ver en el menú y en cada pantalla solo las opciones, pestañas y acciones que mi perfil puede usar.
+  - **Para:** Trabajar sin toparme con accesos indebidos.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Menú filtrado para el Solicitante**
     - **Dado que** ingreso al sistema como *Solicitante de autoservicio*.
-    - **Cuando** se carga la barra lateral de opciones de navegación.
-    - **Entonces** únicamente visualizo las opciones de Catálogo de Servicios y Seguimiento de Tickets, permaneciendo ocultos los menús de configuración técnica y auditoría.
-  - **Escenario 2: Conmutación fluida entre perfiles asignados**
-    - **Dado que** ingreso al sistema como *Usuario con perfiles combinados de Técnico y Supervisor*.
-    - **Cuando** utilizo el selector de rol activo en el encabezado de la plataforma.
-    - **Entonces** el menú se reconstruye instantáneamente reflejando las opciones operativas del perfil conmutado sin cerrar mi sesión.
-
-#### HU-09: Catálogo Maestro de Opciones de Menú
-- **Identificador:** `HU-09` · **Fase:** Gobernanza RBAC
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
-- **Definición:**
-  - **Como:** Administrador del sistema.
-  - **Deseo:** Administrar el catálogo institucional de opciones de menú y sus rutas asociadas en el sistema.
-  - **Para:** Mantener organizada la estructura de navegación y enlazar nuevas funcionalidades conforme se incorporan a la plataforma.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Verificación de rutas activas contra archivos del sistema**
-    - **Dado que** ingreso al sistema como *Administrador institucional* en el visor de opciones de menú.
-    - **Cuando** consulto las opciones activas de la plataforma.
-    - **Entonces** cada entrada del árbol de menú corresponde exactamente con una ruta canónica y funcional del sistema.
-  - **Escenario 2: Inactivación de opción de menú obsoleta**
-    - **Dado que** ingreso al sistema como *Administrador institucional* en el mantenimiento del menú.
-    - **Cuando** desactivo una opción que se encuentra en desuso o en migración.
-    - **Entonces** desaparece de las barras de navegación de todos los roles sin afectar los datos históricos asociados.
-
-#### HU-10: Auditoría Forense de Sesiones de Usuario
-- **Identificador:** `HU-10` · **Fase:** Gobernanza RBAC
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
-- **Definición:**
-  - **Como:** Auditor de seguridad de la información.
-  - **Deseo:** Consultar un registro histórico de accesos con direcciones IP, fechas, navegadores utilizados y perfiles ejercidos.
-  - **Para:** Investigar accesos no autorizados o conexiones concurrentes desde ubicaciones geográficas incompatibles.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Búsqueda de accesos por rango de fechas e IP**
-    - **Dado que** ingreso al sistema como *Auditor de seguridad* en el visor de sesiones.
-    - **Cuando** filtro por la dirección IP de una sucursal remota durante los últimos 7 días.
-    - **Entonces** el sistema lista ordenadamente las sesiones iniciadas, los usuarios involucrados y el estado de la conexión.
-  - **Escenario 2: Alerta de conexiones concurrentes bajo una misma credencial**
-    - **Dado que** ingreso al sistema como *Auditor de seguridad* en el panel de auditoría en tiempo real.
-    - **Cuando** una misma cuenta inicia sesión desde dos direcciones IP de diferentes rangos en menos de 5 minutos.
-    - **Entonces** el sistema emite una alerta de bandera roja en la bitácora de eventos de seguridad.
+    - **Cuando** se carga el menú lateral.
+    - **Entonces** veo Inicio, Registrar incidente, Registrar solicitud, Mis incidentes, Mis solicitudes, Catálogo de servicios y Base de conocimiento, y no veo opciones de configuración ni auditoría.
+  - **Escenario 2: Cambio de perfil sin cerrar sesión**
+    - **Dado que** ingreso al sistema como *Usuario con los perfiles Técnico y Supervisor*.
+    - **Cuando** elijo otro perfil en el selector del encabezado.
+    - **Entonces** el menú y el inicio se reconstruyen con las opciones del perfil elegido, y una URL de otro perfil me lleva a la página 403.
 
 ---
 
-### Fase 3: Estructura Organizacional y Mesa de Trabajo
+### Dominio 3: Catálogo de Servicios y SLA
 
-#### HU-11: Estructura de Departamentos Empresariales
-- **Identificador:** `HU-11` · **Fase:** Organización TI
-- **Equipo Responsable:** Equipo Scrum FlowDesk
+#### RF-07: Lista Oficial de Servicios
+
+> Historias que derivan de este requerimiento: HU-10, HU-11.
+
+##### HU-10: Clasificación de Categorías de Servicio
+- **Identificador:** `HU-10` · **Requerimiento de origen:** RF-07 (Lista Oficial de Servicios)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
 - **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
-- **Definición:**
-  - **Como:** Administrador del sistema.
-  - **Deseo:** Gestionar el catálogo de áreas y departamentos de la empresa (Finanzas, Operaciones, Ventas, TI, Recursos Humanos).
-  - **Para:** Asignar los centros de costo correctos y definir a las jefaturas encargadas de autorizar solicitudes.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Registro de nuevo departamento empresarial con jefatura asignada**
-    - **Dado que** ingreso al sistema como *Administrador institucional* en el módulo de estructura organizativa.
-    - **Cuando** registro el departamento de 'Finanzas y Contabilidad' asignando a su respectivo gerente aprobador.
-    - **Entonces** el departamento queda registrado y disponible para la vinculación de colaboradores y solicitudes de compra.
-  - **Escenario 2: Bloqueo de eliminación de departamentos con personal activo**
-    - **Dado que** ingreso al sistema como *Administrador institucional* en la lista de áreas corporativas.
-    - **Cuando** intento eliminar un departamento que tiene colaboradores asignados.
-    - **Entonces** el sistema rechaza la eliminación e indica que se deben reubicar los usuarios antes de retirar el área.
-
-#### HU-12: Configuración de Grupos Resolutores de TI
-- **Identificador:** `HU-12` · **Fase:** Organización TI
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
-- **Definición:**
-  - **Como:** Supervisor de mesa de ayuda.
-  - **Deseo:** Organizar a los técnicos en grupos de especialidad (Mesa N1, Infraestructura, Redes, Aplicaciones, Ciberseguridad).
-  - **Para:** Enrutar los incidentes hacia el equipo de soporte capacitado para resolver cada tipo de falla.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Asignación de técnico a grupo resolutor de Redes**
-    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* en el gestor de grupos técnicos.
-    - **Cuando** incorporo a un técnico al grupo de 'Comunicaciones y Conectividad'.
-    - **Entonces** el técnico pasa a formar parte de la bandeja de entrada técnica de conectividad y puede autoasignarse casos de red.
-  - **Escenario 2: Asignación de supervisor responsable por grupo**
-    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* en la edición de un grupo resolutor.
-    - **Cuando** establezco al supervisor titular de la unidad de Soporte Nivel 1.
-    - **Entonces** las alertas por incidentes críticos y vencimientos de SLA de ese grupo se dirigen a dicho supervisor.
-
-#### HU-13: Planificación de Turnos de Soporte Técnico
-- **Identificador:** `HU-13` · **Fase:** Organización TI
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
-- **Definición:**
-  - **Como:** Supervisor de operaciones de TI.
-  - **Deseo:** Definir las franjas horarias y días de cobertura de los técnicos de soporte.
-  - **Para:** Garantizar la disponibilidad de personal técnico durante las horas laborales de la empresa.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Asignación de turno de guardia para técnico de mesa**
-    - **Dado que** ingreso al sistema como *Supervisor de operaciones* en el calendario de turnos.
-    - **Cuando** programo a un técnico para la franja diurna de lunes a viernes de 08:00 a 17:00.
-    - **Entonces** el sistema actualiza el horario hábil del técnico y habilita la recepción de tickets en su bandeja.
-  - **Escenario 2: Advertencia de descobertura en horario operativo**
-    - **Dado que** ingreso al sistema como *Supervisor de operaciones* planificando la semana laboral.
-    - **Cuando** un turno queda sin ningún técnico activo asignado.
-    - **Entonces** el sistema emite una alerta visual en el calendario señalando la franja descubierta.
-
-#### HU-14: Control de Ausencias en Mesa de Ayuda
-- **Identificador:** `HU-14` · **Fase:** Organización TI
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
-- **Definición:**
-  - **Como:** Técnico de soporte de mesa de ayuda.
-  - **Deseo:** Registrar permisos médicos, vacaciones o capacitaciones programadas en el sistema.
-  - **Para:** Evitar que me asignen incidentes mientras me encuentro ausente de mis labores operativas.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Registro formal de ausencia con fecha de inicio y fin**
-    - **Dado que** ingreso al sistema como *Técnico de soporte de mesa de ayuda* en la sección de mis ausencias.
-    - **Cuando** registro un periodo de vacaciones de 5 días con la debida justificación.
-    - **Entonces** el sistema marca mi estado como no disponible para esas fechas y excluye mi usuario de los repartos automáticos.
-  - **Escenario 2: Reasignación preventiva de tickets pendientes**
-    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* aprobando una ausencia de un técnico.
-    - **Cuando** confirmo la ausencia de un técnico que mantiene 3 tickets en proceso.
-    - **Entonces** la plataforma despliega una ventana de traspaso para reasignar dichos tickets a otro técnico en turno.
-
-#### HU-15: Balanceo Automático de Carga de Técnicos
-- **Identificador:** `HU-15` · **Fase:** Organización TI
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Media
-- **Definición:**
-  - **Como:** Supervisor de mesa de ayuda.
-  - **Deseo:** Configurar un motor de reparto equitativo que asigne tickets automáticamente al técnico con menor cantidad de casos en curso.
-  - **Para:** Prevenir la saturación de los resolutores y equilibrar los tiempos de atención en la mesa.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Reparto por menor carga de trabajo activa**
-    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* con el motor de asignación automática encendido.
-    - **Cuando** ingresa un nuevo ticket de soporte de ofimática al grupo de Mesa Nivel 1.
-    - **Entonces** el algoritmo selecciona al técnico que posea el menor número de tickets abiertos en ese instante y le asigna el caso.
-  - **Escenario 2: Exclusión automática de técnicos ausentes o fuera de turno**
-    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* durante la asignación automática.
-    - **Cuando** se evalúa la lista de técnicos del grupo resolutor.
-    - **Entonces** el motor descarta a los técnicos con ausencias aprobadas o fuera de su franja horaria activa.
-
----
-
-### Fase 4: Catálogo de Servicios y Acuerdos de Nivel de Servicio (SLA)
-
-#### HU-16: Clasificación de Categorías de Servicio
-- **Identificador:** `HU-16` · **Fase:** Catálogo y SLA
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Técnico
+- **Reglas de negocio:** RN-09
 - **Definición:**
   - **Como:** Administrador del catálogo de servicios.
-  - **Deseo:** Gestionar las categorías maestras de incidentes y solicitudes con sus tiempos base de atención y códigos normalizados.
-  - **Para:** Organizar las prestaciones de TI y estandarizar los compromisos de respuesta ante la empresa.
+  - **Deseo:** Gestionar las categorías del catálogo, indicar si son de incidentes o de solicitudes y asignar cada servicio a su categoría.
+  - **Para:** Ordenar el catálogo y aplicar a cada categoría su SLA base.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Consulta completa de categorías diferenciadas por tipo de servicio**
-    - **Dado que** ingreso al sistema como *Administrador del catálogo* en el módulo de categorías de servicio.
-    - **Cuando** accedo a la vista de configuración del catálogo.
-    - **Entonces** visualizo las 10 categorías maestras con sus insignias de Incidente o Solicitud, tiempos de SLA base y conteo de servicios asociados.
-  - **Escenario 2: Modificación de tiempos base de respuesta y resolución**
-    - **Dado que** ingreso al sistema como *Administrador del catálogo* editando la categoría de Seguridad de la Información.
-    - **Cuando** ajusto el SLA base a 1 hora de respuesta y 2 horas de resolución y guardo.
-    - **Entonces** el sistema actualiza la categoría y aplica los nuevos tiempos para los servicios que hereden dicha regla.
+  - **Escenario 1: Creación de categoría con tipo y SLA**
+    - **Dado que** ingreso al sistema como *Administrador del catálogo* en Categorías del catálogo.
+    - **Cuando** creo una categoría eligiendo el tipo de ticket y sus horas de respuesta y resolución.
+    - **Entonces** la categoría queda creada con ese tipo y ese SLA.
+  - **Escenario 2: Asignación de servicios a una categoría**
+    - **Dado que** ingreso al sistema como *Administrador del catálogo* en Asignaciones.
+    - **Cuando** asigno un servicio a una categoría del mismo tipo.
+    - **Entonces** el servicio se muestra en esa categoría del catálogo.
 
-#### HU-17: Ficha Técnica de Servicios Corporativos
-- **Identificador:** `HU-17` · **Fase:** Catálogo y SLA
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
-- **Definición:**
-  - **Como:** Administrador del catálogo de servicios.
-  - **Deseo:** Gestionar el catálogo corporativo de 23 servicios con su descripción comercial, entregable formal, costo referencial y requerimiento de aprobación.
-  - **Para:** Ofrecer a los colaboradores una guía clara de los servicios tecnológicos disponibles en la organización.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Consulta estructurada del catálogo de servicios activos**
-    - **Dado que** ingreso al sistema como *Colaborador institucional* en el portal del catálogo.
-    - **Cuando** filtro por la categoría de Usuarios y Accesos.
-    - **Entonces** visualizo los servicios disponibles (creación de cuentas, accesos temporales, buzones compartidos) con sus tiempos de entrega y condiciones.
-  - **Escenario 2: Configuración de servicio con aprobación obligatoria**
-    - **Dado que** ingreso al sistema como *Administrador del catálogo* editando la ficha del servicio de Asignación de Laptop Nueva.
-    - **Cuando** marco la opción de requerir aprobación de jefatura de área y guardo la ficha.
-    - **Entonces** cualquier requerimiento generado para este servicio se pondrá automáticamente en estado Pendiente de Aprobación.
-
-#### HU-18: Parametrización de Acuerdos de Nivel de Servicio (SLA)
-- **Identificador:** `HU-18` · **Fase:** Catálogo y SLA
-- **Equipo Responsable:** Equipo Scrum FlowDesk
+##### HU-11: Parametrización de Acuerdos de Nivel de Servicio (SLA)
+- **Identificador:** `HU-11` · **Requerimiento de origen:** RF-07 (Lista Oficial de Servicios)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
 - **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Crítica
+- **Perfiles:** Administrador
+- **Reglas de negocio:** RN-10, RN-29
 - **Definición:**
-  - **Como:** Gestor de niveles de servicio (SLA Manager).
-  - **Deseo:** Parametrizar las metas de tiempo máximo para la primera respuesta y la solución definitiva de cada servicio.
-  - **Para:** Medir la eficiencia operativa del área de TI y cumplir los acuerdos pactados con las áreas de negocio.
+  - **Como:** Administrador del sistema.
+  - **Deseo:** Fijar por prioridad las horas de primera respuesta y de resolución, los umbrales de alerta y los objetivos internos (OLA) de problemas.
+  - **Para:** Medir el cumplimiento con reglas iguales para todos.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Registro de matriz de SLA por prioridad de incidente**
-    - **Dado que** ingreso al sistema como *Gestor de niveles de servicio* en la matriz de compromisos SLA.
-    - **Cuando** defino que un incidente P1 Crítico tiene máximo 15 minutos de respuesta y 2 horas de resolución.
-    - **Entonces** el motor de cálculo de tiempos asume estos valores como límite para todos los incidentes clasificados en P1.
-  - **Escenario 2: Validación de coherencia entre tiempo de respuesta y resolución**
-    - **Dado que** ingreso al sistema como *Gestor de niveles de servicio* configurando los parámetros de un servicio.
-    - **Cuando** intento ingresar un tiempo de primera respuesta superior al tiempo de resolución total.
-    - **Entonces** el sistema rechaza el valor indicando que el tiempo de respuesta no puede exceder el límite de resolución.
+  - **Escenario 1: Registro de tiempos por prioridad**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en Objetivos SLA y matriz de prioridad.
+    - **Cuando** fijo P1 en 1 h de respuesta y 4 h de resolución.
+    - **Entonces** los tickets nuevos P1 toman esos límites, salvo que su servicio tenga SLA propio.
+  - **Escenario 2: Coherencia entre respuesta y resolución**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en los tiempos de una prioridad.
+    - **Cuando** ingreso una primera respuesta mayor que la resolución.
+    - **Entonces** el sistema rechaza el valor.
 
-#### HU-19: Priorización ITIL según Matriz Impacto-Urgencia
-- **Identificador:** `HU-19` · **Fase:** Catálogo y SLA
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Crítica
-- **Definición:**
-  - **Como:** Técnico o solicitante al reportar un problema técnico.
-  - **Deseo:** Que la prioridad del incidente (P1 Crítica, P2 Alta, P3 Media, P4 Baja) se calcule de forma automatizada combinando el impacto en el negocio y la urgencia operativa.
-  - **Para:** Evitar la sobredimensión subjetiva de casos y canalizar la atención técnica en función del impacto real de la organización.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Cálculo automático de Incidente Crítico P1**
-    - **Dado que** ingreso al sistema como *Técnico de soporte* registrando una falla en la plataforma principal de pagos.
-    - **Cuando** selecciono Impacto Alto (afecta a toda la empresa) y Urgencia Alta (el servicio está completamente detenido).
-    - **Entonces** el sistema clasifica de forma automática e inmediata el ticket con Prioridad P1 Crítica.
-  - **Escenario 2: Bloqueo de alteración manual injustificada de prioridad**
-    - **Dado que** ingreso al sistema como *Solicitante de autoservicio* creando un ticket para una consulta menor.
-    - **Cuando** selecciono Impacto Bajo y Urgencia Baja.
-    - **Entonces** el sistema fija la prioridad en P4 Baja sin permitir forzar un nivel superior sin elevar el impacto.
+#### RF-08: Portal de Solicitudes Asistido
 
-#### HU-20: Calendario Laboral de Feriados Corporativos
-- **Identificador:** `HU-20` · **Fase:** Catálogo y SLA
-- **Equipo Responsable:** Equipo Scrum FlowDesk
+> Historias que derivan de este requerimiento: HU-12.
+
+##### HU-12: Catálogo de Autoservicio de Solicitudes Institucionales
+- **Identificador:** `HU-12` · **Requerimiento de origen:** RF-08 (Portal de Solicitudes Asistido)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
 - **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
-- **Definición:**
-  - **Como:** Gestor de niveles de servicio.
-  - **Deseo:** Configurar el calendario corporativo con días feriados oficiales y horarios de atención institucional.
-  - **Para:** Asegurar que los cronómetros de SLA no descuenten horas durante fines de semana, noches o días festivos no laborables.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Pausa automática de cronómetro SLA fuera de horario hábil**
-    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* consultando un ticket P3 ingresado un viernes a las 17:50.
-    - **Cuando** llega el horario de cierre operativo a las 18:00.
-    - **Entonces** el cronómetro de SLA se congela y reanuda su conteo el lunes a las 08:00 sin incurrir en mora.
-  - **Escenario 2: Carga masiva de feriados nacionales en el calendario**
-    - **Dado que** ingreso al sistema como *Gestor de niveles de servicio* en la configuración del calendario anual.
-    - **Cuando** registro los feriados nacionales del calendario oficial.
-    - **Entonces** el sistema omite dichos días en los cálculos de vencimiento de todos los tickets activos.
-
----
-
-### Fase 5: Operación de Mesa de Ayuda y Gestión de Incidentes
-
-#### HU-21: Reporte Asistido de Incidente Operativo
-- **Identificador:** `HU-21` · **Fase:** Incidentes y Mesa
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Crítica
-- **Definición:**
-  - **Como:** Colaborador que sufre una interrupción en sus herramientas de trabajo.
-  - **Deseo:** Completar un formulario de reporte de incidente con selección de servicio afectado, descripción de la falla y subida de evidencias.
-  - **Para:** Poner en conocimiento de la mesa de TI el problema y obtener asistencia oportuna.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Registro exitoso de incidente con generación de código correlativo**
-    - **Dado que** ingreso al sistema como *Solicitante institucional* en el formulario de incidentes.
-    - **Cuando** selecciono el servicio de Conectividad VPN, detallo el mensaje de error y confirmo el envío.
-    - **Entonces** el sistema registra el incidente en estado Nuevo, genera un código correlativo único `INC-XXXX` y me envía confirmación al correo.
-  - **Escenario 2: Validación de adjunto de capturas en formato seguro**
-    - **Dado que** ingreso al sistema como *Solicitante institucional* adjuntando una captura de pantalla al reporte.
-    - **Cuando** subo un archivo en formato PNG o PDF de hasta 5 megabytes.
-    - **Entonces** el sistema valida la extensión y el contenido del archivo, vinculándolo de forma segura al ticket.
-
-#### HU-22: Consola Técnica de Incidentes con Indicadores SLA
-- **Identificador:** `HU-22` · **Fase:** Incidentes y Mesa
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
-- **Definición:**
-  - **Como:** Técnico de soporte de mesa de ayuda.
-  - **Deseo:** Disponer de una bandeja de entrada técnica con filtros por estado, prioridad y semáforos de tiempo restante de SLA.
-  - **Para:** Identificar a golpe de vista los casos más críticos y gestionar ordenadamente mi jornada de soporte.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Visualización semafórica de incidentes en riesgo de vencimiento**
-    - **Dado que** ingreso al sistema como *Técnico de soporte* en mi bandeja de trabajo técnico.
-    - **Cuando** un incidente asignado consume más del 75% del tiempo establecido por el SLA.
-    - **Entonces** el indicador de tiempo restante cambia a color naranja de advertencia y sitúa el ticket en los primeros lugares de la lista.
-  - **Escenario 2: Filtrado rápido por incidentes no asignados en mesa**
-    - **Dado que** ingreso al sistema como *Técnico de soporte* revisando los casos entrantes.
-    - **Cuando** aplico el filtro de 'Sin asignar' para mi grupo resolutor.
-    - **Entonces** la tabla muestra únicamente los tickets disponibles para ser tomados por los miembros del equipo.
-
-#### HU-23: Autoasignación de Incidentes en Mesa
-- **Identificador:** `HU-23` · **Fase:** Incidentes y Mesa
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
-- **Definición:**
-  - **Como:** Técnico de soporte de mesa de ayuda.
-  - **Deseo:** Tomar posesión operativa de un incidente no asignado de mi grupo con un solo clic.
-  - **Para:** Asumir formalmente la responsabilidad del diagnóstico y resolución del caso sin esperar una orden manual del supervisor.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Toma exitosa de ticket con transición a estado En Proceso**
-    - **Dado que** ingreso al sistema como *Técnico de soporte* visualizando un incidente en estado Nuevo.
-    - **Cuando** hago clic en el botón de acción 'Tomar Ticket'.
-    - **Entonces** mi nombre queda asignado como técnico responsable, el estado del ticket transiciona a En Proceso y se registra la traza de auditoría.
-  - **Escenario 2: Protección contra toma concurrente simultánea**
-    - **Dado que** ingreso al sistema como *Técnico de soporte* intentando tomar un ticket.
-    - **Cuando** otro técnico ha tomado exactamente el mismo ticket milisegundos antes.
-    - **Entonces** el sistema me avisa que el caso ya fue asignado al otro técnico y actualiza mi pantalla evitando la colisión.
-
-#### HU-24: Bitácora Técnica de Comentarios Operativos
-- **Identificador:** `HU-24` · **Fase:** Incidentes y Mesa
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
-- **Definición:**
-  - **Como:** Técnico de soporte asignado a un incidente.
-  - **Deseo:** Publicar notas técnicas privadas internas para otros técnicos y comentarios públicos visibles para el solicitante.
-  - **Para:** Documentar el procedimiento de diagnóstico manteniendo informado al usuario sobre el progreso de su caso.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Publicación de nota técnica confidencial entre resolutores**
-    - **Dado que** ingreso al sistema como *Técnico de soporte* en la bitácora de un incidente.
-    - **Cuando** publico un apunte marcándolo como 'Nota técnica interna'.
-    - **Entonces** el comentario es visible para los técnicos y supervisores, permaneciendo completamente oculto en la vista del solicitante.
-  - **Escenario 2: Notificación al usuario ante mensaje público de soporte**
-    - **Dado que** ingreso al sistema como *Técnico de soporte* escribiendo en la bitácora del ticket.
-    - **Cuando** registro una respuesta pública solicitando más detalles del error al colaborador.
-    - **Entonces** el comentario se publica en la línea de tiempo del ticket y el solicitante recibe un correo con el mensaje del técnico.
-
-#### HU-25: Protocolo de Gestión de Incidentes Mayores P1
-- **Identificador:** `HU-25` · **Fase:** Incidentes y Mesa
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Crítica
-- **Definición:**
-  - **Como:** Supervisor de operaciones de TI o Técnico líder.
-  - **Deseo:** Activar el protocolo de Incidente Mayor para fallas catastróficas P1 que detienen la operación de la empresa.
-  - **Para:** Abrir una sala de crisis colaborativa, alertar a la gerencia y movilizar recursos técnicos prioritarios.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Declaración formal de Incidente Mayor en la mesa**
-    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* frente a un incidente P1 que afecta al servidor ERP.
-    - **Cuando** presiono la acción de 'Declarar Incidente Mayor'.
-    - **Entonces** el sistema activa el encabezado de alerta de crisis, envía notificaciones prioritarias al comité operativo y abre la sala de seguimiento técnico.
-  - **Escenario 2: Publicación de comunicados de estado en sala de crisis**
-    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* liderando la sala de crisis.
-    - **Cuando** publico un boletín de actualización operacional cada 30 minutos.
-    - **Entonces** los directores y jefes de área suscritos visualizan el avance del restablecimiento en tiempo real.
-
-#### HU-26: Escalamiento Jerárquico por Incumplimiento de SLA
-- **Identificador:** `HU-26` · **Fase:** Incidentes y Mesa
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
-- **Definición:**
-  - **Como:** Supervisor de operaciones de TI.
-  - **Deseo:** Que el sistema escale automáticamente los tickets que alcancen el 90% de su tiempo límite de atención sin haber sido resueltos.
-  - **Para:** Intervenir oportunamente en los casos desatendidos antes de que se consume la penalización por quiebre de SLA.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Escalamiento funcional hacia técnico especialista de segundo nivel**
-    - **Dado que** ingreso al sistema como *Supervisor de operaciones* monitoreando la mesa.
-    - **Cuando** un ticket P2 en manos de Nivel 1 alcanza el 90% del tiempo de resolución sin avances.
-    - **Entonces** el sistema transfiere el ticket al grupo resolutor Nivel 2 y alerta con máxima prioridad al técnico de guardia.
-  - **Escenario 2: Notificación gerencial por ticket vencido**
-    - **Dado que** ingreso al sistema como *Supervisor de operaciones* en el seguimiento de compromisos.
-    - **Cuando** un incidente P1 agota el 100% del SLA de resolución sin cerrarse.
-    - **Entonces** la plataforma emite un reporte formal de incumplimiento a la Gerencia de TI detallando las causas del retraso.
-
----
-
-### Fase 6: Gestión de Solicitudes de Servicio y Flujo de Aprobaciones
-
-#### HU-27: Catálogo de Autoservicio de Solicitudes Institucionales
-- **Identificador:** `HU-27` · **Fase:** Solicitudes de Servicio
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Técnico, Solicitante
+- **Reglas de negocio:** RN-09, RN-12
 - **Definición:**
   - **Como:** Colaborador de la organización.
-  - **Deseo:** Explorar el catálogo de peticiones estándar (accesorios, nuevos accesos, licencias de software, buzones) organizadas por categorías con buscador predictivo.
-  - **Para:** Solicitar recursos informáticos formales sin requerir llamadas telefónicas ni correos informales.
+  - **Deseo:** Explorar el catálogo por categorías, buscar un servicio y abrir desde él mi incidente o solicitud.
+  - **Para:** Pedir lo que necesito por un canal formal.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Búsqueda rápida de servicio por palabras clave**
-    - **Dado que** ingreso al sistema como *Solicitante institucional* en el portal de autoservicio.
-    - **Cuando** escribo 'mouse' o 'laptop' en la barra de búsqueda de servicios.
-    - **Entonces** la interfaz me presenta de inmediato las fichas correspondientes con sus tiempos estimados de entrega y requisitos.
-  - **Escenario 2: Identificación de servicios que requieren aprobación previa**
-    - **Dado que** ingreso al sistema como *Solicitante institucional* explorando las opciones del catálogo.
-    - **Cuando** visualizo un servicio de alto costo o perfil sensible.
-    - **Entonces** la ficha muestra un distintivo ámbar indicando que la petición requerirá visto bueno de mi gerencia.
+  - **Escenario 1: Búsqueda de servicio**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* en Catálogo de servicios.
+    - **Cuando** escribo «laptop» en el buscador.
+    - **Entonces** se muestran los servicios que coinciden, con su descripción y tiempos.
+  - **Escenario 2: Servicio con aprobación**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* explorando el catálogo.
+    - **Cuando** veo un servicio que requiere aprobación.
+    - **Entonces** la ficha lo indica, y al registrarlo la solicitud queda pendiente de mi jefe de área.
 
-#### HU-28: Captura de Solicitud con Justificación de Negocio
-- **Identificador:** `HU-28` · **Fase:** Solicitudes de Servicio
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
-- **Definición:**
-  - **Como:** Colaborador que requiere un nuevo recurso tecnológico.
-  - **Deseo:** Completar el formulario de solicitud detallando la justificación de negocio, el centro de costos y los entregables requeridos.
-  - **Para:** Proporcionar la información necesaria para que mi jefatura evalúe y autorice el pedido.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Envío exitoso de solicitud con puesta en cola de aprobación**
-    - **Dado que** ingreso al sistema como *Solicitante institucional* solicitando una licencia de software de diseño.
-    - **Cuando** completo la justificación del proyecto, selecciono mi departamento y confirmo el envío.
-    - **Entonces** la solicitud queda registrada con el código `SOL-XXXX` en estado Pendiente de Aprobación y se notifica al aprobador del área.
-  - **Escenario 2: Validación de obligatoriedad en la justificación operativa**
-    - **Dado que** ingreso al sistema como *Solicitante institucional* en el formulario de pedido.
-    - **Cuando** intento enviar la solicitud dejando en blanco el campo de justificación de negocio.
-    - **Entonces** el sistema impide el envío y señala el campo en rojo exigiendo documentar el motivo de la petición.
+#### RF-09: Pasos de Atencion por Servicio
 
-#### HU-29: Bandeja Jurisdiccional de Aprobaciones de Área
-- **Identificador:** `HU-29` · **Fase:** Solicitudes de Servicio
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Crítica
-- **Definición:**
-  - **Como:** Gerente o Gestor de área aprobador.
-  - **Deseo:** Disponer de una bandeja de requerimientos pendientes de mi departamento con opción de aprobar o rechazar con dictamen fundamentado.
-  - **Para:** Controlar el gasto y verificar la pertinencia de los recursos de TI solicitados por mis colaboradores.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Aprobación formal de requerimiento y pase a atención técnica**
-    - **Dado que** ingreso al sistema como *Gestor de área aprobador* en mi bandeja de aprobaciones pendientes.
-    - **Cuando** reviso la justificación de compra de un monitor y pulso 'Aprobar Solicitud' agregando mi conformidad.
-    - **Entonces** la solicitud cambia de estado a Aprobado, pasa a la mesa de soporte para su adquisición y se registra mi firma digital en la traza.
-  - **Escenario 2: Rechazo fundamentado de requerimiento no justificado**
-    - **Dado que** ingreso al sistema como *Gestor de área aprobador* ante una solicitud no pertinente.
-    - **Cuando** selecciono la opción 'Rechazar' e ingreso el motivo del rechazo.
-    - **Entonces** la solicitud pasa a estado Rechazado, se cierra el flujo y el solicitante recibe la notificación con mis observaciones.
+> Historias que derivan de este requerimiento: HU-13.
 
-#### HU-30: Blindaje de Segregación de Funciones en Aprobaciones
-- **Identificador:** `HU-30` · **Fase:** Solicitudes de Servicio
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Crítica
-- **Definición:**
-  - **Como:** Auditor de cumplimiento normativo (SOX / ISO 27001).
-  - **Deseo:** Que el sistema impida estrictamente que un usuario que tiene perfil de aprobador pueda autorizar sus propias solicitudes de servicio.
-  - **Para:** Cumplir las políticas de Segregación de Funciones (SoD) y evitar conflictos de interés en el uso de recursos corporativos.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Bloqueo de autoaprobación de solicitud propia**
-    - **Dado que** ingreso al sistema como *Gestor de área con facultades de aprobación*.
-    - **Cuando** genero una solicitud de equipamiento nuevo a mi propio nombre e intento aprobarla desde mi bandeja.
-    - **Entonces** el sistema inhabilita los botones de decisión para ese ticket específico y despliega una advertencia de conflicto de interés SoD.
-  - **Escenario 2: Canalización obligatoria hacia jefatura superior o delegado**
-    - **Dado que** ingreso al sistema como *Gestor de área* con una solicitud propia que requiere visto bueno.
-    - **Cuando** el sistema procesa el flujo de autorización.
-    - **Entonces** el ticket se enruta automáticamente hacia la bandeja del superior jerárquico o al auditor designado.
-
-#### HU-31: Delegación Temporal de Autoridad de Aprobación
-- **Identificador:** `HU-31` · **Fase:** Solicitudes de Servicio
-- **Equipo Responsable:** Equipo Scrum FlowDesk
+##### HU-13: Pasos de Atención por Servicio en las Solicitudes
+- **Identificador:** `HU-13` · **Requerimiento de origen:** RF-09 (Pasos de Atencion por Servicio)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
 - **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador (configura), Supervisor y Administrador (avanzan), Solicitante (consulta)
+- **Reglas de negocio:** RN-11, RN-30
 - **Definición:**
-  - **Como:** Gerente o Gestor de área aprobador.
-  - **Deseo:** Delegar temporalmente mi potestad de aprobación a un suplente calificado durante mis vacaciones o viajes de trabajo.
-  - **Para:** Evitar que los colaboradores de mi equipo queden paralizados esperando autorizaciones durante mi ausencia.
+  - **Como:** Supervisor de mesa de ayuda.
+  - **Deseo:** Ver en qué paso de su servicio está cada solicitud y avanzarla al siguiente.
+  - **Para:** Atender los servicios siguiendo siempre las mismas etapas.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Alta de delegación con fecha de caducidad automática**
-    - **Dado que** ingreso al sistema como *Gestor de área aprobador* antes de iniciar un periodo de vacaciones de 10 días.
-    - **Cuando** elijo a mi coordinador adjunto como delegado temporal fijando la fecha de inicio y retorno.
-    - **Entonces** durante ese periodo las solicitudes de mi área llegan a la bandeja de mi delegado con plena facultad resolutiva.
-  - **Escenario 2: Restitución automática de autoridad al vencer la delegación**
-    - **Dado que** ingreso al sistema como *Gestor de área aprobador* al día siguiente de vencido el plazo de la delegación.
-    - **Cuando** se genera una nueva solicitud en mi departamento.
-    - **Entonces** la delegación se cancela de forma automática y las nuevas autorizaciones retornan exclusivamente a mi cuenta.
+  - **Escenario 1: Solicitud en el primer paso**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* registrando una solicitud de un servicio con pasos definidos.
+    - **Cuando** envío la solicitud.
+    - **Entonces** la solicitud nace en el primer paso del servicio y su ficha muestra la lista de pasos con el actual resaltado.
+  - **Escenario 2: Avance al siguiente paso**
+    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* en la ficha de una solicitud aprobada y en atención.
+    - **Cuando** pulso «Avanzar al siguiente paso».
+    - **Entonces** la solicitud pasa al paso siguiente y la bitácora lo registra; si espera la aprobación del jefe o ya terminó, el botón no aparece y el servidor rechaza el cambio.
 
 ---
 
-### Fase 7: Gestión de Problemas y Base de Errores Conocidos (KEDB)
+### Dominio 4: Departamentos Técnicos y Capacidad Operativa
 
-#### HU-32: Formalización de Expediente de Problema Operativo
-- **Identificador:** `HU-32` · **Fase:** Problemas y KEDB
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
-- **Definición:**
-  - **Como:** Gestor de problemas de TI (Problem Manager).
-  - **Deseo:** Registrar formalmente un expediente de Problema categorizado con su título, descripción del síntoma y especialista técnico asignado.
-  - **Para:** Conducir la investigación técnica que determine la falla de fondo que genera interrupciones operativas.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Creación de expediente con código correlativo PRB**
-    - **Dado que** ingreso al sistema como *Gestor de problemas de TI* en el módulo de registro de problemas.
-    - **Cuando** defino el título del expediente, la categoría tecnológica de infraestructura y asigno al especialista sénior.
-    - **Entonces** el sistema genera el código único `PRB-XXXX`, sitúa el expediente en estado 'En Investigación' y notifica al técnico encargado.
-  - **Escenario 2: Asignación de prioridad según impacto de recurrencia**
-    - **Dado que** ingreso al sistema como *Gestor de problemas de TI* evaluando un caso recurrente.
-    - **Cuando** establezco que la falla afecta a más de 3 servicios corporativos de forma simultánea.
-    - **Entonces** el sistema clasifica el problema con severidad de Problema Mayor y habilita seguimiento prioritario.
-  - **Escenario 3: Elevación y escalamiento directo de Incidente Operativo a Problema ITIL**
-    - **Dado que** ingreso al sistema como *Técnico de soporte* o *Supervisor de mesa* en la consola de atención de un incidente no resuelto (/plataforma/incidentes/[id]).
-    - **Cuando** hago clic en la acción **'Elevar a Problema ITIL'** en la barra de transiciones y confirmo la operación.
-    - **Entonces** el sistema genera automáticamente un nuevo expediente de Problema (PRB-XXXX) vinculado al incidente de origen (id_ticket_origen), transfiriendo su servicio afectado, impacto y urgencia para iniciar la investigación de causa raíz.
+#### RF-10: Estructura Departamental de TI y de Negocio
 
-#### HU-33: Vinculación de Incidentes Recurrentes a un Problema
-- **Identificador:** `HU-33` · **Fase:** Problemas y KEDB
-- **Equipo Responsable:** Equipo Scrum FlowDesk
+> Historias que derivan de este requerimiento: HU-14, HU-15.
+
+##### HU-14: Estructura de Departamentos Empresariales
+- **Identificador:** `HU-14` · **Requerimiento de origen:** RF-10 (Estructura Departamental de TI y de Negocio)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
 - **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador
+- **Reglas de negocio:** RN-14
 - **Definición:**
-  - **Como:** Gestor de problemas de TI.
-  - **Deseo:** Asociar múltiples incidentes cerrados o activos a un mismo expediente de problema.
-  - **Para:** Centralizar el historial de tickets repetitivos y medir el impacto cuantitativo de la falla en la organización.
+  - **Como:** Administrador del sistema.
+  - **Deseo:** Gestionar las áreas de negocio de la empresa con su código, nombre y responsable.
+  - **Para:** Vincular a los colaboradores con su área y saber qué Gestor de Área aprueba sus pedidos.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Asociación masiva de incidentes similares**
-    - **Dado que** ingreso al sistema como *Gestor de problemas de TI* en la pestaña de incidentes vinculados.
-    - **Cuando** busco y selecciono cuatro incidentes de corte de enlace de fibra óptica ocurridos en el último mes.
-    - **Entonces** los cuatro tickets quedan enlazados al expediente del problema y su contador de incidentes asociados sube a 4.
-  - **Escenario 2: Notificación masiva de estado a los incidentes vinculados**
-    - **Dado que** ingreso al sistema como *Gestor de problemas de TI* actualizando el estado de un problema en curso.
-    - **Cuando** agrego una nota de progreso sobre el diagnóstico del hardware defectuoso.
-    - **Entonces** la bitácora de cada incidente vinculado refleja el avance para que los técnicos informen a los usuarios afectados.
+  - **Escenario 1: Registro de un departamento**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en Departamentos empresariales.
+    - **Cuando** registro un departamento con código y nombre únicos.
+    - **Entonces** queda disponible para asignar usuarios.
+  - **Escenario 2: Inactivación bloqueada con personal activo**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en Departamentos empresariales.
+    - **Cuando** intento inactivar un departamento con usuarios activos.
+    - **Entonces** el sistema lo impide y pide reasignarlos primero.
 
-#### HU-34: Repositorio de Errores Conocidos (KEDB)
-- **Identificador:** `HU-34` · **Fase:** Problemas y KEDB
-- **Equipo Responsable:** Equipo Scrum FlowDesk
+##### HU-15: Configuración de Grupos Resolutores de TI
+- **Identificador:** `HU-15` · **Requerimiento de origen:** RF-10 (Estructura Departamental de TI y de Negocio)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Supervisor
+- **Reglas de negocio:** RN-14, RN-15
+- **Definición:**
+  - **Como:** Supervisor de mesa de ayuda.
+  - **Deseo:** Organizar a los técnicos en grupos resolutores y ver quién supervisa cada grupo.
+  - **Para:** Que cada ticket llegue al equipo capacitado para atenderlo.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Incorporación de un técnico a un grupo**
+    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* en Grupos y técnicos de TI.
+    - **Cuando** asigno un técnico a un grupo con su nivel de soporte.
+    - **Entonces** el técnico ve en su bandeja los tickets de ese grupo y puede tomarlos.
+  - **Escenario 2: Supervisor responsable por grupo**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en la pestaña Supervisores.
+    - **Cuando** designo al supervisor de un grupo.
+    - **Entonces** ese supervisor pasa a ver y asignar los tickets del grupo en su Centro de asignación.
+
+#### RF-11: Ficha del Tecnico: Nivel, Tope de Carga y Disponibilidad
+
+> Historias que derivan de este requerimiento: HU-16.
+
+##### HU-16: Ficha del Técnico con Nivel, Tope de Carga y Disponibilidad
+- **Identificador:** `HU-16` · **Requerimiento de origen:** RF-11 (Ficha del Tecnico: Nivel, Tope de Carga y Disponibilidad)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Supervisor; Técnico (su disponibilidad)
+- **Reglas de negocio:** RN-15, RN-16, RN-17
+- **Definición:**
+  - **Como:** Supervisor de mesa de ayuda.
+  - **Deseo:** Registrar el nivel de soporte, el tope de tickets activos y la disponibilidad de cada técnico.
+  - **Para:** Repartir el trabajo según la capacidad real de cada uno.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Registro del técnico**
+    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* en Grupos y técnicos de TI.
+    - **Cuando** registro a un técnico en mi grupo con su nivel (N1, N2 o N3) y su tope de tickets activos.
+    - **Entonces** el técnico queda en el listado con su nivel, su tope y su carga actual.
+  - **Escenario 2: Respeto del tope y la disponibilidad**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* con tantos tickets activos como su tope, o marcado de vacaciones.
+    - **Cuando** intento tomar otro ticket.
+    - **Entonces** el sistema lo rechaza e indica el motivo; cuando libero casos o vuelvo a estar disponible, puedo tomarlo.
+
+#### RF-12: Centro de Asignacion con Control de Carga
+
+> Historias que derivan de este requerimiento: HU-17.
+
+##### HU-17: Centro de Asignación con Control de Carga
+- **Identificador:** `HU-17` · **Requerimiento de origen:** RF-12 (Centro de Asignacion con Control de Carga)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Media
+- **Perfiles:** Supervisor (y Administrador desde el detalle)
+- **Reglas de negocio:** RN-16, RN-17
+- **Definición:**
+  - **Como:** Supervisor de mesa de ayuda.
+  - **Deseo:** Asignar y reasignar los tickets de mis grupos viendo la carga de cada técnico.
+  - **Para:** Repartir el trabajo sin saturar a nadie.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Asignación dentro del tope de carga**
+    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* en el Centro de asignación.
+    - **Cuando** asigno un ticket por asignar a un técnico disponible que está por debajo de su tope de tickets activos.
+    - **Entonces** el ticket pasa a Asignado y aparece en la bandeja del técnico.
+  - **Escenario 2: Técnico sin capacidad o ausente**
+    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* en el Centro de asignación.
+    - **Cuando** intento asignar un ticket a un técnico que alcanzó su tope, está de vacaciones o tiene una ausencia registrada para hoy.
+    - **Entonces** el sistema rechaza la asignación y me indica el motivo.
+
+#### RF-13: Ausencias de Tecnicos con Reemplazo
+
+> Historias que derivan de este requerimiento: HU-18.
+
+##### HU-18: Control de Ausencias en Mesa de Ayuda
+- **Identificador:** `HU-18` · **Requerimiento de origen:** RF-13 (Ausencias de Tecnicos con Reemplazo)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador, Supervisor
+- **Reglas de negocio:** RN-17, RN-18
+- **Definición:**
+  - **Como:** Supervisor de mesa de ayuda.
+  - **Deseo:** Registrar las ausencias de mis técnicos (vacaciones, licencias, capacitaciones) con su técnico de reemplazo.
+  - **Para:** Que la atención no se detenga mientras alguien falta.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Registro de ausencia con reemplazo**
+    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* en la ficha de un técnico de mis grupos.
+    - **Cuando** registro una ausencia con fechas, motivo y un reemplazo disponible.
+    - **Entonces** el sistema guarda la ausencia, la muestra en el listado del técnico y, mientras dure, no se le pueden asignar tickets.
+  - **Escenario 2: Validaciones de la ausencia**
+    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* registrando una ausencia.
+    - **Cuando** las fechas se cruzan con otra ausencia del técnico, el reemplazo es el mismo técnico o el reemplazo también está ausente.
+    - **Entonces** el sistema rechaza el registro e indica el motivo.
+
+---
+
+### Dominio 5: Ciclo de Vida de Tickets, Calidad y Cierre
+
+#### RF-14: Registro Integral de Incidentes y Solicitudes con Evidencias
+
+> Historias que derivan de este requerimiento: HU-19, HU-20.
+
+##### HU-19: Reporte Asistido de Incidente Operativo
+- **Identificador:** `HU-19` · **Requerimiento de origen:** RF-14 (Registro Integral de Incidentes y Solicitudes con Evidencias)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Crítica
+- **Perfiles:** Solicitante, Técnico
+- **Reglas de negocio:** RN-02, RN-19, RN-20, RN-28
+- **Definición:**
+  - **Como:** Colaborador que sufre una interrupción en sus herramientas de trabajo.
+  - **Deseo:** Registrar un incidente eligiendo el servicio afectado, describiendo la falla y adjuntando evidencias.
+  - **Para:** Que la mesa de TI lo atienda a tiempo.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Registro con código correlativo**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* en Registrar incidente.
+    - **Cuando** elijo el servicio, describo la falla (título de 5 a 150 caracteres y descripción de 15 a 5 000) y envío.
+    - **Entonces** el sistema crea el incidente con código INC-AAAA-NNNN, calcula su prioridad y lo envía al grupo resolutor del servicio.
+  - **Escenario 2: Adjuntos seguros**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* adjuntando una evidencia.
+    - **Cuando** subo un archivo de hasta 5 MB.
+    - **Entonces** el sistema lo acepta; si es ejecutable (.exe, .bat, .js, etc.) o supera el tamaño, lo rechaza.
+
+##### HU-20: Captura de Solicitud con Formulario del Servicio
+- **Identificador:** `HU-20` · **Requerimiento de origen:** RF-14 (Registro Integral de Incidentes y Solicitudes con Evidencias)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
+- **Perfiles:** Solicitante, Técnico
+- **Reglas de negocio:** RN-02, RN-12, RN-19, RN-20
+- **Definición:**
+  - **Como:** Colaborador que necesita un recurso de TI.
+  - **Deseo:** Completar el formulario propio del servicio, incluidos sus campos obligatorios.
+  - **Para:** Dar a TI y a mi jefe la información necesaria para decidir y atender.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Envío exitoso**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* en Registrar solicitud.
+    - **Cuando** completo los campos y envío una solicitud de un servicio con aprobación.
+    - **Entonces** se crea la solicitud REQ-AAAA-NNNN pendiente de aprobación, en el primer paso del flujo del servicio.
+  - **Escenario 2: Campos obligatorios**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* en el formulario.
+    - **Cuando** dejo vacío un campo obligatorio del servicio.
+    - **Entonces** el sistema no envía la solicitud y señala el campo.
+
+#### RF-15: Priorizacion Automatizada por Matriz de Impacto y Urgencia
+
+> Historias que derivan de este requerimiento: HU-21.
+
+##### HU-21: Priorización ITIL según Matriz Impacto-Urgencia
+- **Identificador:** `HU-21` · **Requerimiento de origen:** RF-15 (Priorizacion Automatizada por Matriz de Impacto y Urgencia)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
 - **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Crítica
+- **Perfiles:** Administrador (configura); quien registra el ticket
+- **Reglas de negocio:** RN-21
+- **Definición:**
+  - **Como:** Administrador del sistema y colaborador que registra un ticket.
+  - **Deseo:** Que la prioridad se calcule con la matriz Impacto × Urgencia que configura la institución.
+  - **Para:** Atender primero lo que más afecta al negocio, sin prioridades a criterio de cada persona.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Cálculo automático**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* registrando un incidente.
+    - **Cuando** elijo impacto alto y urgencia alta.
+    - **Entonces** el ticket nace con prioridad P1 Crítica.
+  - **Escenario 2: Matriz institucional configurable**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en la pestaña Matriz.
+    - **Cuando** cambio la celda Impacto medio × Urgencia alta.
+    - **Entonces** los tickets nuevos con esa combinación toman la prioridad configurada; el usuario no puede elegir la prioridad a mano.
+
+#### RF-16: Flujo de Aprobacion de Requerimientos Criticos
+
+> Historias que derivan de este requerimiento: HU-22, HU-23.
+
+##### HU-22: Bandeja Jurisdiccional de Aprobaciones de Área
+- **Identificador:** `HU-22` · **Requerimiento de origen:** RF-16 (Flujo de Aprobacion de Requerimientos Criticos)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Crítica
+- **Perfiles:** Administrador, Gestor de Área
+- **Reglas de negocio:** RN-12, RN-22, RN-33
+- **Definición:**
+  - **Como:** Gestor de Área.
+  - **Deseo:** Aprobar o rechazar con motivo las solicitudes de mi área desde un centro de aprobaciones.
+  - **Para:** Controlar el gasto y la pertinencia de los pedidos.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Aprobación**
+    - **Dado que** ingreso al sistema como *Gestor de Área* en Centro de aprobaciones de solicitudes.
+    - **Cuando** apruebo una solicitud pendiente de mi área.
+    - **Entonces** la solicitud pasa a Asignado (lista para TI), la decisión queda en ticket_aprobacion y en la bitácora.
+  - **Escenario 2: Rechazo fundamentado**
+    - **Dado que** ingreso al sistema como *Gestor de Área* ante una solicitud no pertinente.
+    - **Cuando** la rechazo con un motivo de al menos 5 caracteres.
+    - **Entonces** la solicitud pasa a Cancelado con el motivo visible para el solicitante.
+
+##### HU-23: Blindaje de Segregación de Funciones en Aprobaciones
+- **Identificador:** `HU-23` · **Requerimiento de origen:** RF-16 (Flujo de Aprobacion de Requerimientos Criticos)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Crítica
+- **Perfiles:** Gestor de Área, Auditor
+- **Reglas de negocio:** RN-04
+- **Definición:**
+  - **Como:** Auditor de cumplimiento normativo.
+  - **Deseo:** Que nadie apruebe su propia solicitud y que el Gestor de Área solo apruebe las de su área.
+  - **Para:** Evitar conflictos de interés.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Bloqueo de autoaprobación**
+    - **Dado que** ingreso al sistema como *Gestor de Área* con una solicitud propia pendiente.
+    - **Cuando** intento aprobarla.
+    - **Entonces** el sistema rechaza la decisión por segregación de funciones.
+  - **Escenario 2: Aprobación fuera de mi área**
+    - **Dado que** ingreso al sistema como *Gestor de Área* ante una solicitud de otro departamento.
+    - **Cuando** intento aprobarla.
+    - **Entonces** el sistema la rechaza porque no pertenece a mi área.
+
+#### RF-17: Asignacion y Autoasignacion de Casos
+
+> Historias que derivan de este requerimiento: HU-24.
+
+##### HU-24: Autoasignación de Incidentes en Mesa
+- **Identificador:** `HU-24` · **Requerimiento de origen:** RF-17 (Asignacion y Autoasignacion de Casos)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Técnico
+- **Reglas de negocio:** RN-16
 - **Definición:**
   - **Como:** Técnico de soporte de mesa de ayuda.
-  - **Deseo:** Consultar la base de datos de errores conocidos (KEDB) buscando por síntomas o mensajes de error.
-  - **Para:** Aplicar soluciones temporales comprobadas (workarounds) de inmediato sin perder tiempo rediagnosticando problemas ya conocidos.
+  - **Deseo:** Tomar con un clic un ticket sin asignar de mi grupo.
+  - **Para:** Empezar a atenderlo sin esperar al supervisor.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Localización y aplicación de workaround oficial**
-    - **Dado que** ingreso al sistema como *Técnico de soporte* atendiendo un incidente con error de conexión en base de datos.
-    - **Cuando** busco en la KEDB por el código de error numérico.
-    - **Entonces** el sistema me presenta el artículo de Error Conocido con el procedimiento paso a paso para reiniciar el servicio de forma segura.
-  - **Escenario 2: Publicación autorizada de nuevo Error Conocido desde un problema**
-    - **Dado que** ingreso al sistema como *Gestor de problemas de TI* habiendo validado una solución temporal.
-    - **Cuando** activo la casilla de 'Publicar en KEDB' con el detalle del método de mitigación.
-    - **Entonces** el registro pasa a ser accesible para todos los técnicos resolutores de la organización.
+  - **Escenario 1: Toma de un ticket**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* viendo un ticket por asignar de mi grupo.
+    - **Cuando** pulso Tomar.
+    - **Entonces** quedo como responsable, el ticket pasa a Asignado y la bitácora lo registra.
+  - **Escenario 2: Toma simultánea**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* intentando tomar un ticket.
+    - **Cuando** otro técnico lo tomó un instante antes.
+    - **Entonces** la operación atómica solo la gana uno y a mí se me informa que ya fue asignado.
 
-#### HU-35: Análisis Estructurado de Causa Raíz (RCA)
-- **Identificador:** `HU-35` · **Fase:** Problemas y KEDB
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Media
+#### RF-18: Suspension Operativa del Tiempo de SLA
+
+> Historias que derivan de este requerimiento: HU-25.
+
+##### HU-25: Pausa del SLA por Espera
+- **Identificador:** `HU-25` · **Requerimiento de origen:** RF-18 (Suspension Operativa del Tiempo de SLA)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Técnico, Supervisor
+- **Reglas de negocio:** RN-23
 - **Definición:**
-  - **Como:** Gestor de problemas de TI.
-  - **Deseo:** Utilizar herramientas metodológicas estructuradas (técnica de los 5 Porqués y Diagrama de Ishikawa de Causa-Efecto) dentro del expediente del problema.
-  - **Para:** Llegar sistemáticamente al origen fundamental de la falla evitando deducciones precipitadas o soluciones superficiales.
+  - **Como:** Técnico de soporte asignado a un ticket.
+  - **Deseo:** Poner el ticket En espera cuando depende del solicitante, de un proveedor, de un repuesto o de una autorización.
+  - **Para:** Que el tiempo que no depende de TI no cuente contra el SLA.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Construcción guiada de la secuencia de 5 Porqués**
-    - **Dado que** ingreso al sistema como *Gestor de problemas de TI* en la sección de análisis metodológico.
-    - **Cuando** completo los 5 niveles correlativos de causa y efecto documentando cada respuesta técnica.
-    - **Entonces** la plataforma genera un diagrama visual de la cadena causal y extrae la conclusión final de la causa raíz.
-  - **Escenario 2: Clasificación de causas en las 6M del Diagrama de Ishikawa**
-    - **Dado que** ingreso al sistema como *Gestor de problemas de TI* analizando un incidente de infraestructura.
-    - **Cuando** clasifico los factores contribuyentes en Método, Mano de obra, Maquinaria y Materiales.
-    - **Entonces** el sistema genera el gráfico de espina de pescado para el informe técnico de gerencia.
+  - **Escenario 1: Pausa con motivo**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* en un ticket En proceso.
+    - **Cuando** lo paso a En espera eligiendo el motivo.
+    - **Entonces** el reloj del SLA se detiene y la bitácora registra la pausa.
+  - **Escenario 2: Reanudación**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* en un ticket En espera.
+    - **Cuando** lo vuelvo a En proceso.
+    - **Entonces** el tiempo pausado se suma al límite del SLA; sin motivo de espera el sistema no acepta la pausa.
 
-#### HU-36: Cierre Definitivo de Problema con Validación de Eficacia
-- **Identificador:** `HU-36` · **Fase:** Problemas y KEDB
-- **Equipo Responsable:** Equipo Scrum FlowDesk
+#### RF-19: Comunicacion Publica y Notas Tecnicas Privadas
+
+> Historias que derivan de este requerimiento: HU-26.
+
+##### HU-26: Bitácora Técnica de Comentarios Operativos
+- **Identificador:** `HU-26` · **Requerimiento de origen:** RF-19 (Comunicacion Publica y Notas Tecnicas Privadas)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Técnico, Supervisor, Solicitante (públicos)
+- **Reglas de negocio:** RN-24
+- **Definición:**
+  - **Como:** Técnico de soporte asignado a un ticket.
+  - **Deseo:** Publicar notas internas para el equipo y comentarios públicos para el solicitante.
+  - **Para:** Documentar el diagnóstico y mantener informado al usuario.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Nota interna**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* en la bitácora de un ticket.
+    - **Cuando** publico una nota marcada como interna.
+    - **Entonces** la ven técnicos y supervisores; el solicitante no la ve.
+  - **Escenario 2: Comentario público**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* en la bitácora de un ticket.
+    - **Cuando** publico una respuesta pública.
+    - **Entonces** aparece en la línea de tiempo que ve el solicitante en Mis incidentes o Mis solicitudes.
+
+#### RF-20: Documentacion Obligatoria de Solucion
+
+> Historias que derivan de este requerimiento: HU-27.
+
+##### HU-27: Resolución Documentada del Ticket
+- **Identificador:** `HU-27` · **Requerimiento de origen:** RF-20 (Documentacion Obligatoria de Solucion)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Crítica
+- **Perfiles:** Técnico, Supervisor
+- **Reglas de negocio:** RN-25
+- **Definición:**
+  - **Como:** Técnico de soporte asignado a un ticket.
+  - **Deseo:** Registrar la solución aplicada y su categoría al resolver.
+  - **Para:** Dejar sustento verificable del trabajo.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Resolución completa**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* en un ticket en atención.
+    - **Cuando** lo marco Resuelto con la solución y la categoría de resolución.
+    - **Entonces** pasa a Resuelto, se calcula si cumplió el SLA y la bitácora lo registra.
+  - **Escenario 2: Resolución sin sustento**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* en un ticket en atención.
+    - **Cuando** intento resolverlo sin escribir la solución o sin categoría.
+    - **Entonces** el sistema lo rechaza.
+
+#### RF-21: Evaluacion de Satisfaccion del Servicio
+
+> Historias que derivan de este requerimiento: HU-28.
+
+##### HU-28: Calificación de Satisfacción del Servicio
+- **Identificador:** `HU-28` · **Requerimiento de origen:** RF-21 (Evaluacion de Satisfaccion del Servicio)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
 - **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Solicitante
+- **Reglas de negocio:** RN-26
 - **Definición:**
-  - **Como:** Gestor de problemas de TI.
-  - **Deseo:** Someter los problemas con solución definitiva a un periodo de observación de 30 días antes del cierre final.
-  - **Para:** Confirmar fehacientemente que la tasa de recurrencia bajó a cero y que la solución aplicada fue verdaderamente eficaz.
+  - **Como:** Solicitante de un ticket resuelto.
+  - **Deseo:** Calificar la atención de 1 a 5 estrellas con un comentario.
+  - **Para:** Que la mesa de ayuda mida la percepción del usuario.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Conclusión exitosa de periodo de observación sin reincidencias**
-    - **Dado que** ingreso al sistema como *Gestor de problemas de TI* evaluando un problema resuelto hace 30 días.
-    - **Cuando** verifico que no ha ingresado ningún nuevo incidente vinculado al síntoma en dicho lapso.
-    - **Entonces** el sistema autoriza el cierre formal definitivo del expediente y archiva el caso en los registros históricos de calidad.
-  - **Escenario 2: Reapertura automática ante aparición de incidente reincidente**
-    - **Dado que** ingreso al sistema como *Gestor de problemas de TI* con un expediente en periodo de observación.
-    - **Cuando** un técnico vincula un nuevo incidente idéntico ocurrido dentro de la ventana de prueba.
-    - **Entonces** la plataforma cancela la pre-resolución, devuelve el problema a estado 'En Investigación' y alerta al equipo técnico.
+  - **Escenario 1: Calificación del titular**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* titular de un ticket resuelto.
+    - **Cuando** lo califico con estrellas y un comentario.
+    - **Entonces** la calificación se guarda una sola vez y alimenta los indicadores de satisfacción.
+  - **Escenario 2: Calificación de un tercero**
+    - **Dado que** ingreso al sistema como *Usuario que no es el solicitante* del ticket.
+    - **Cuando** abro el ticket resuelto.
+    - **Entonces** no veo la encuesta y el servidor rechaza una calificación.
+
+#### RF-22: Cierre Formal y Tacito de Tickets
+
+> Historias que derivan de este requerimiento: HU-29.
+
+##### HU-29: Cierre Formal y Tácito del Ticket
+- **Identificador:** `HU-29` · **Requerimiento de origen:** RF-22 (Cierre Formal y Tacito de Tickets)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Solicitante; Administrador (configura el plazo)
+- **Reglas de negocio:** RN-27
+- **Definición:**
+  - **Como:** Solicitante de un ticket resuelto.
+  - **Deseo:** Confirmar el cierre, o que se cierre solo si no respondo dentro del plazo.
+  - **Para:** Que ningún caso quede indefinidamente pendiente de cierre.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Cierre confirmado**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* titular de un ticket Resuelto.
+    - **Cuando** confirmo el cierre.
+    - **Entonces** el ticket pasa a Cerrado con fecha de cierre.
+  - **Escenario 2: Cierre tácito**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* que no confirmó ni reabrió un ticket Resuelto.
+    - **Cuando** pasa el plazo configurado (48 h por defecto).
+    - **Entonces** el sistema cierra el ticket y anota en la bitácora que fue por aceptación tácita.
+
+#### RF-23: Alerta Preventiva por Riesgo de SLA
+
+> Historias que derivan de este requerimiento: HU-30, HU-31.
+
+##### HU-30: Consola Técnica de Incidentes con Indicadores SLA
+- **Identificador:** `HU-30` · **Requerimiento de origen:** RF-23 (Alerta Preventiva por Riesgo de SLA)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Técnico, Supervisor, Gestor de Área, Auditor
+- **Reglas de negocio:** RN-10, RN-29
+- **Definición:**
+  - **Como:** Técnico de soporte de mesa de ayuda.
+  - **Deseo:** Trabajar con una bandeja por pestañas (asignados, por asignar, departamento, en atención, resueltos, todos) con el semáforo de SLA.
+  - **Para:** Ver de un vistazo los casos más urgentes.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Semáforo de vencimiento**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* en la Bandeja de incidentes.
+    - **Cuando** a un ticket le queda menos del 25 % de su tiempo.
+    - **Entonces** se marca como por vencer; si superó su límite (más el tiempo en pausa), como vencido.
+  - **Escenario 2: Pestaña En atención**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* en la Bandeja de incidentes.
+    - **Cuando** abro la pestaña En atención.
+    - **Entonces** veo los tickets abiertos, asignados, en proceso o en espera de mi área técnica, de cualquier técnico.
+
+##### HU-31: Escalamiento Funcional y Jerárquico por Riesgo de SLA
+- **Identificador:** `HU-31` · **Requerimiento de origen:** RF-23 (Alerta Preventiva por Riesgo de SLA)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Técnico (mi cola), Supervisor, Gestor de Problemas
+- **Reglas de negocio:** RN-29
+- **Definición:**
+  - **Como:** Supervisor de operaciones de TI.
+  - **Deseo:** Ver los tickets vencidos o por vencer de mis grupos y moverlos al grupo o técnico adecuado.
+  - **Para:** Intervenir antes de incumplir el SLA.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Panel de riesgo e incumplimientos**
+    - **Dado que** ingreso al sistema como *Supervisor de operaciones* en el Monitor de SLA.
+    - **Cuando** abro las pestañas En riesgo e Incumplimientos.
+    - **Entonces** veo los tickets por vencer y vencidos, por servicio y por técnico.
+  - **Escenario 2: Escalamiento funcional**
+    - **Dado que** ingreso al sistema como *Supervisor de operaciones* en el detalle de un ticket.
+    - **Cuando** lo cambio a otro grupo resolutor (por ejemplo, de N1 a Redes).
+    - **Entonces** el ticket pasa a la cola de ese grupo y la bitácora registra el cambio.
+
+#### RF-24: Reportes Gerenciales por Proceso
+
+> Historias que derivan de este requerimiento: HU-32, HU-33, HU-34, HU-35.
+
+##### HU-32: Tablero de Indicadores Operativos y de Cumplimiento SLA
+- **Identificador:** `HU-32` · **Requerimiento de origen:** RF-24 (Reportes Gerenciales por Proceso)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Supervisor, Gestor de Área, Auditor
+- **Reglas de negocio:** RN-31, RN-51
+- **Definición:**
+  - **Como:** Supervisor, Gestor de Área o Administrador.
+  - **Deseo:** Consultar los indicadores de volumen y cumplimiento del SLA según mi alcance y exportarlos.
+  - **Para:** Decidir con datos.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Indicadores por alcance**
+    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* en Indicadores operativos y SLA.
+    - **Cuando** abro la pestaña Supervisión.
+    - **Entonces** veo el cumplimiento del SLA y el volumen de mis grupos; el Gestor de Área ve los de su área.
+  - **Escenario 2: Exportación**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en Indicadores operativos y SLA.
+    - **Cuando** pulso Exportar CSV.
+    - **Entonces** descargo los indicadores en un archivo CSV.
+
+##### HU-33: Reportes de Cambios y Problemas
+- **Identificador:** `HU-33` · **Requerimiento de origen:** RF-24 (Reportes Gerenciales por Proceso)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador, Gestor de Cambios, Gestor de Problemas
+- **Reglas de negocio:** RN-31
+- **Definición:**
+  - **Como:** Gestor de Cambios o Gestor de Problemas.
+  - **Deseo:** Ver los reportes de mi proceso.
+  - **Para:** Medir la tasa de éxito de los cambios y la recurrencia de los problemas.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Reporte de cambios**
+    - **Dado que** ingreso al sistema como *Gestor de Cambios* en Reportes de cambios y problemas.
+    - **Cuando** abro la pestaña Cambios.
+    - **Entonces** veo la tasa de éxito, las emergencias, el tiempo de ciclo, los incidentes inducidos y el cumplimiento de la ventana.
+  - **Escenario 2: Reporte de problemas**
+    - **Dado que** ingreso al sistema como *Gestor de Problemas* en la pestaña Problemas.
+    - **Cuando** consulto el reporte.
+    - **Entonces** veo el volumen por estado y prioridad, el tiempo medio de cierre, los errores conocidos y la recurrencia por servicio.
+
+##### HU-34: Reportes de Activos
+- **Identificador:** `HU-34` · **Requerimiento de origen:** RF-24 (Reportes Gerenciales por Proceso)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Baja (S) · **Prioridad:** Media
+- **Perfiles:** Administrador, Gestor de Activos
+- **Reglas de negocio:** RN-31
+- **Definición:**
+  - **Como:** Gestor de Activos y Configuración.
+  - **Deseo:** Consultar los reportes del inventario, la CMDB y las licencias.
+  - **Para:** Planificar compras, renovaciones y auditorías de inventario.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Reporte de inventario**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* en Reportes de activos.
+    - **Cuando** abro el reporte.
+    - **Entonces** veo la distribución por estado y tipo, la antigüedad, los costos y las garantías.
+  - **Escenario 2: Exactitud de la CMDB**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* en Reportes de activos.
+    - **Cuando** reviso la sección de la CMDB.
+    - **Entonces** veo el indicador de exactitud de la CMDB con las inexactitudes registradas.
+
+##### HU-35: Productividad Individual de Técnicos
+- **Identificador:** `HU-35` · **Requerimiento de origen:** RF-24 (Reportes Gerenciales por Proceso)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Baja (S) · **Prioridad:** Media
+- **Perfiles:** Administrador, Supervisor
+- **Reglas de negocio:** RN-31
+- **Definición:**
+  - **Como:** Supervisor de mesa de ayuda.
+  - **Deseo:** Ver la productividad de cada técnico de mis grupos.
+  - **Para:** Reconocer el buen desempeño y detectar sobrecargas.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Productividad por técnico**
+    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* en Productividad individual.
+    - **Cuando** abro el reporte.
+    - **Entonces** veo por técnico los resueltos, los tiempos, el cumplimiento del SLA y la satisfacción.
+  - **Escenario 2: Alcance del supervisor**
+    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* en el reporte.
+    - **Cuando** busco técnicos de otros grupos.
+    - **Entonces** solo veo los de los grupos que supervisa.
+
+#### RF-25: Reclamacion y Reapertura Justificada de Tickets
+
+> Historias que derivan de este requerimiento: HU-36.
+
+##### HU-36: Reapertura Acotada del Ticket
+- **Identificador:** `HU-36` · **Requerimiento de origen:** RF-25 (Reclamacion y Reapertura Justificada de Tickets)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Solicitante
+- **Reglas de negocio:** RN-34
+- **Definición:**
+  - **Como:** Solicitante de un ticket resuelto.
+  - **Deseo:** Reabrirlo con un motivo si la falla vuelve poco después de resolverse.
+  - **Para:** Obtener una solución definitiva sin duplicar el registro.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Reapertura dentro del plazo**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* titular de un ticket Resuelto hace menos de 48 horas.
+    - **Cuando** lo reabro con un motivo de al menos 8 caracteres.
+    - **Entonces** vuelve a En proceso, suma una reapertura y la bitácora registra el motivo.
+  - **Escenario 2: Reapertura fuera del plazo**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* con un ticket Cerrado o resuelto hace más de 48 horas.
+    - **Cuando** intento reabrirlo.
+    - **Entonces** el sistema lo rechaza y me indica registrar un ticket nuevo.
+
+#### RF-26: Incidentes Mayores y Sala de Crisis
+
+> Historias que derivan de este requerimiento: HU-37.
+
+##### HU-37: Protocolo de Gestión de Incidentes Mayores
+- **Identificador:** `HU-37` · **Requerimiento de origen:** RF-26 (Incidentes Mayores y Sala de Crisis)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Crítica
+- **Perfiles:** Administrador, Técnico (comunicados), Supervisor
+- **Reglas de negocio:** RN-03
+- **Definición:**
+  - **Como:** Supervisor de operaciones de TI.
+  - **Deseo:** Declarar un incidente mayor, coordinarlo en una sala de crisis y publicar comunicados.
+  - **Para:** Concentrar esfuerzos cuando una falla detiene la operación.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Declaración de incidente mayor**
+    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* en el detalle de un incidente en atención.
+    - **Cuando** pulso Declarar incidente mayor con severidad P1 o P2.
+    - **Entonces** se crea el expediente IM-AAAA-NNNN en estado Abierto, el incidente de origen queda marcado y su bitácora lo registra.
+  - **Escenario 2: Comunicados y estados**
+    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* en la sala de crisis.
+    - **Cuando** publico un comunicado y paso el incidente a Mitigado.
+    - **Entonces** el comunicado queda con fecha y autor; desde Mitigado puedo cerrarlo o volver a Abierto, y uno Cerrado ya no se modifica.
+
+#### RF-27: Registro de Tickets a Nombre de Otra Persona
+
+> Historias que derivan de este requerimiento: HU-38.
+
+##### HU-38: Registro de Tickets a Nombre de Otra Persona
+- **Identificador:** `HU-38` · **Requerimiento de origen:** RF-27 (Registro de Tickets a Nombre de Otra Persona)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Técnico, Supervisor, Gestor de Cambios; Solicitante (niveles 1 a 4)
+- **Reglas de negocio:** RN-01, RN-32
+- **Definición:**
+  - **Como:** Personal de soporte o colaborador con nivel de prioridad Operativa o superior.
+  - **Deseo:** Registrar un incidente o una solicitud a nombre de otro colaborador.
+  - **Para:** Atender pedidos recibidos por teléfono o en persona, o los de mi equipo.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Registro por personal de soporte**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* en Registrar incidente.
+    - **Cuando** elijo al solicitante real y completo el formulario.
+    - **Entonces** el ticket queda a nombre de ese colaborador y yo figuro como quien lo registró.
+  - **Escenario 2: Restricción por nivel de prioridad**
+    - **Dado que** ingreso al sistema como *Solicitante con nivel Estándar (5)* en el formulario.
+    - **Cuando** busco la opción de registrar a nombre de otro.
+    - **Entonces** la opción no se muestra y el servidor rechaza el dato si se envía; los niveles VIP a Operativa (1 a 4) sí la tienen.
+
+#### RF-28: Plantillas de Servicio y Activo Afectado
+
+> Historias que derivan de este requerimiento: HU-39.
+
+##### HU-39: Plantillas de Servicio y Activo Afectado en el Formulario
+- **Identificador:** `HU-39` · **Requerimiento de origen:** RF-28 (Plantillas de Servicio y Activo Afectado)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Solicitante, Técnico; Administrador (edita la plantilla)
+- **Reglas de negocio:** RN-09
+- **Definición:**
+  - **Como:** Colaborador que registra un ticket.
+  - **Deseo:** Que al elegir un servicio el formulario se complete con su plantilla y poder indicar el equipo afectado.
+  - **Para:** Registrar más rápido y con datos que el técnico pueda usar.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Formulario completado por la plantilla**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* en Registrar incidente.
+    - **Cuando** elijo un servicio con plantilla.
+    - **Entonces** el formulario se llena con la descripción guía, el impacto, la urgencia y el CI por defecto, que puedo corregir.
+  - **Escenario 2: Indicación del activo afectado**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* en el formulario.
+    - **Cuando** abro la lista de activos afectados.
+    - **Entonces** veo solo mis equipos asignados y los compartidos (como impresoras) de los tipos que admite el servicio.
+
+#### RF-29: Centros de Aprobaciones
+
+> Historias que derivan de este requerimiento: HU-40.
+
+##### HU-40: Centro de Aprobaciones de Cambios
+- **Identificador:** `HU-40` · **Requerimiento de origen:** RF-29 (Centros de Aprobaciones)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Gestor de Área, Aprobador, Gestor de Cambios
+- **Reglas de negocio:** RN-04, RN-36
+- **Definición:**
+  - **Como:** Aprobador o Gestor de Área afectado.
+  - **Deseo:** Decidir las RFC que me corresponden: aprobar, aprobar con condiciones, observar o rechazar.
+  - **Para:** Que cada cambio tenga la autorización técnica y de negocio que necesita.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Decisión con comentario**
+    - **Dado que** ingreso al sistema como *Aprobador* en el Centro de aprobaciones de cambios.
+    - **Cuando** apruebo con condiciones escribiendo el comentario obligatorio.
+    - **Entonces** la RFC pasa a Aprobado y la decisión queda en el historial.
+  - **Escenario 2: Aprobación de negocio**
+    - **Dado que** ingreso al sistema como *Gestor de Área* cuya área se ve afectada por un cambio.
+    - **Cuando** rechazo la RFC.
+    - **Entonces** la RFC pasa a Cancelado; quien la solicitó o es responsable no puede aprobarla.
 
 ---
 
-### Fases Futuras en Product Backlog (Fases 8 a 10)
+### Dominio 6: Gestión de Cambios
 
-#### HU-37: Registro de Solicitud de Cambio (RFC)
-- **Identificador:** `HU-37` · **Fase:** Fases Futuras (Cambios RFC)
-- **Equipo Responsable:** Equipo Scrum FlowDesk
+#### RF-30: Registro y Formulacion de Solicitudes RFC
+
+> Historias que derivan de este requerimiento: HU-41.
+
+##### HU-41: Registro de Solicitud de Cambio (RFC)
+- **Identificador:** `HU-41` · **Requerimiento de origen:** RF-30 (Registro y Formulacion de Solicitudes RFC)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
 - **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Técnico, Gestor de Área, Gestor de Cambios
+- **Reglas de negocio:** RN-37, RN-38, RN-39
 - **Definición:**
-  - **Como:** Gestor de cambios de TI (Change Manager).
-  - **Deseo:** Registrar una Solicitud de Cambio formal (RFC) vinculada a un Problema con plan de implementación, plan de pruebas y plan de reversa (rollback).
-  - **Para:** Controlar las modificaciones en los sistemas de producción minimizando los riesgos de interrupción no planificada.
+  - **Como:** Gestor de Cambios.
+  - **Deseo:** Registrar una RFC Estándar, Normal o de Emergencia con su CI afectado, ventana y planes de implementación, pruebas y reversa.
+  - **Para:** Controlar los cambios en producción.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Registro formal de cambio normal con matriz de riesgos**
-    - **Dado que** ingreso al sistema como *Gestor de cambios de TI* en el formulario de registro de RFC.
-    - **Cuando** completo los planes de ejecución, plan de marcha atrás y vinculo los servidores afectados.
-    - **Entonces** la RFC queda registrada en estado 'En Evaluación CAB' para su posterior dictamen por el comité.
-  - **Escenario 2: Validación obligatoria del plan de contingencia y reversa**
-    - **Dado que** ingreso al sistema como *Gestor de cambios de TI* registrando un cambio de arquitectura.
-    - **Cuando** intento enviar la RFC sin adjuntar el procedimiento detallado de recuperación ante fallos.
-    - **Entonces** el sistema impide el guardado exigiendo documentar el plan de marcha atrás obligatorio.
+  - **Escenario 1: Registro de cambio normal**
+    - **Dado que** ingreso al sistema como *Gestor de Cambios* en Solicitar cambio.
+    - **Cuando** completo justificación, planes, criterios de éxito, ventana y el CI afectado.
+    - **Entonces** la RFC queda como RFC-AAAA-NNNN en Evaluación CAB.
+  - **Escenario 2: Validaciones de la ventana y el CI**
+    - **Dado que** ingreso al sistema como *Gestor de Cambios* registrando una RFC.
+    - **Cuando** la ventana empieza en el pasado, supera la duración máxima, el CI no está activo en la CMDB o se cruza con otro cambio activo sobre el mismo CI.
+    - **Entonces** el sistema rechaza el registro (el cruce con código 409).
 
-#### HU-38: Evaluación de Impacto por Comité de Cambios (CAB)
-- **Identificador:** `HU-38` · **Fase:** Fases Futuras (Cambios RFC)
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **PRODUCT BACKLOG** · **Complejidad:** Alta (L) · **Prioridad:** Alta
-- **Definición:**
-  - **Como:** Miembro del Comité de Cambios (CAB).
-  - **Deseo:** Emitir mi voto formal (Aprobado, Rechazado, Requiere Modificación) dentro de la ficha de la RFC con quorum verificable.
-  - **Para:** Autorizar únicamente aquellas modificaciones que cumplan los requisitos de seguridad y no colisionen con ventanas de congelamiento.
-- **Criterios de Aceptación:**
-  - **Escenario 1: Votación de cambio alcanzando el quorum requerido**
-    - **Dado que** ingreso al sistema como *Miembro del comité CAB* en la sesión de votación de una RFC.
-    - **Cuando** reviso el análisis de riesgo y registro mi voto de aprobación junto a los demás miembros convocados.
-    - **Entonces** al alcanzar la mayoría estipulada la RFC cambia automáticamente a estado 'Aprobado para Despliegue'.
-  - **Escenario 2: Detección automática de conflicto en ventana de congelamiento**
-    - **Dado que** ingreso al sistema como *Miembro del comité CAB* evaluando la fecha de ejecución de un cambio.
-    - **Cuando** la fecha propuesta coincide con un periodo de cierre contable o congelamiento de código (freeze window).
-    - **Entonces** el sistema marca la fecha en color rojo de alerta advirtiendo el conflicto de calendario.
+#### RF-31: Mesa de Evaluacion y Votacion Colegiada CAB
 
-#### HU-39: Inventario Maestro de Elementos de Configuración en CMDB
-- **Identificador:** `HU-39` · **Fase:** Fases Futuras (Activos y CMDB)
-- **Equipo Responsable:** Equipo Scrum FlowDesk
+> Historias que derivan de este requerimiento: HU-42.
+
+##### HU-42: Evaluación de Impacto por Comité de Cambios (CAB)
+- **Identificador:** `HU-42` · **Requerimiento de origen:** RF-31 (Mesa de Evaluacion y Votacion Colegiada CAB)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
 - **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Aprobador, Gestor de Cambios
+- **Reglas de negocio:** RN-35, RN-36
 - **Definición:**
-  - **Como:** Gestor de activos y configuración (SACM Manager).
-  - **Deseo:** Administrar el inventario de CIs (servidores, bases de datos, aplicaciones, switches) y sus dependencias topológicas en la CMDB.
-  - **Para:** Identificar qué servicios de negocio se verán afectados ante la falla o modificación de un componente de infraestructura.
+  - **Como:** Miembro del Comité de Cambios (Aprobador).
+  - **Deseo:** Votar las RFC convocadas con quórum verificable.
+  - **Para:** Autorizar solo los cambios con riesgo aceptable.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Mapeo de relación de dependencia entre servidor y servicio**
-    - **Dado que** ingreso al sistema como *Gestor de configuración* en la ficha de un servidor de base de datos.
-    - **Cuando** establezco una relación de 'Soporta a' con el servicio del Portal Transaccional.
-    - **Entonces** la CMDB guarda la dependencia y actualiza el mapa de impacto tecnológico del servicio.
-  - **Escenario 2: Auditoría de discrepancias contra la línea base autorizada**
-    - **Dado que** ingreso al sistema como *Gestor de configuración* en el visor de exactitud de la CMDB.
-    - **Cuando** ejecuto una comparación entre el inventario reportado y la línea base histórica.
-    - **Entonces** la plataforma resalta las modificaciones que no cuenten con una RFC de respaldo autorizada.
+  - **Escenario 1: Votación con quórum**
+    - **Dado que** ingreso al sistema como *Miembro del CAB* en la agenda del CAB.
+    - **Cuando** registro mi voto y se alcanza el quórum (mitad más uno de los miembros activos).
+    - **Entonces** la mayoría aprobatoria pasa la RFC a Aprobado y la mayoría de rechazo a Cancelado.
+  - **Escenario 2: Segregación en la votación**
+    - **Dado que** ingreso al sistema como *Miembro del CAB* que es solicitante o responsable de la RFC.
+    - **Cuando** intento votar.
+    - **Entonces** el sistema lo impide; además cada miembro vota una sola vez.
 
-#### HU-40: Auditoría Forense de Segregación de Funciones (SoD)
-- **Identificador:** `HU-40` · **Fase:** Fases Futuras (Auditoría)
-- **Equipo Responsable:** Equipo Scrum FlowDesk
+#### RF-32: Calendario de Cambios y Deteccion de Cruces
+
+> Historias que derivan de este requerimiento: HU-43.
+
+##### HU-43: Calendario de Cambios con Detección de Cruces
+- **Identificador:** `HU-43` · **Requerimiento de origen:** RF-32 (Calendario de Cambios y Deteccion de Cruces)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador, Técnico, Supervisor, Gestor de Área, Aprobador, Gestor de Cambios
+- **Reglas de negocio:** RN-39
+- **Definición:**
+  - **Como:** Gestor de Cambios.
+  - **Deseo:** Ver en un calendario los cambios aprobados, programados y en ejecución, y programar cada uno.
+  - **Para:** Evitar intervenciones simultáneas sobre lo mismo.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Programación**
+    - **Dado que** ingreso al sistema como *Gestor de Cambios* en la pestaña Programación.
+    - **Cuando** programo un cambio aprobado con su ventana y responsable.
+    - **Entonces** pasa a En planificación y aparece en el calendario.
+  - **Escenario 2: Aviso de cruce**
+    - **Dado que** ingreso al sistema como *Gestor de Cambios* programando un cambio.
+    - **Cuando** su ventana se solapa con otro cambio sobre el mismo CI o de alto impacto.
+    - **Entonces** el calendario marca el cruce para que lo resuelva antes de programar.
+
+#### RF-33: Historial Consolidado y Evaluacion Post-Implementacion (PIR)
+
+> Historias que derivan de este requerimiento: HU-44.
+
+##### HU-44: Ejecución y Revisión Post-Implementación (PIR)
+- **Identificador:** `HU-44` · **Requerimiento de origen:** RF-33 (Historial Consolidado y Evaluacion Post-Implementacion (PIR))
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador, Gestor de Cambios
+- **Reglas de negocio:** RN-37
+- **Definición:**
+  - **Como:** Gestor de Cambios.
+  - **Deseo:** Ejecutar el cambio, registrar su resultado y completar la revisión post-implementación.
+  - **Para:** Aprender de cada cambio y medir los incidentes que provoca.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Resultado de la ejecución**
+    - **Dado que** ingreso al sistema como *Gestor de Cambios* con un cambio En ejecución.
+    - **Cuando** registro el resultado Exitoso, Fallido o Rollback.
+    - **Entonces** el cambio pasa a Exitoso o Fallido y la auditoría registra el resultado; si necesito más tiempo, extiendo la ventana con motivo.
+  - **Escenario 2: Registro de la PIR**
+    - **Dado que** ingreso al sistema como *Gestor de Cambios* en Revisión post-implementación.
+    - **Cuando** registro la revisión (mínimo 10 caracteres) y los incidentes inducidos.
+    - **Entonces** la PIR queda cerrada; las que superan 5 días se muestran vencidas.
+
+#### RF-34: Origen de la RFC: Incidente, Problema o Solicitud
+
+> Historias que derivan de este requerimiento: HU-45.
+
+##### HU-45: Solicitud de Cambio desde una Solicitud de Servicio
+- **Identificador:** `HU-45` · **Requerimiento de origen:** RF-34 (Origen de la RFC: Incidente, Problema o Solicitud)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador, Técnico, Gestor de Cambios
+- **Reglas de negocio:** RN-33
+- **Definición:**
+  - **Como:** Técnico de soporte.
+  - **Deseo:** Registrar una RFC desde una solicitud cuando cumplirla exige modificar producción.
+  - **Para:** Que el cambio pase por su control sin perder el vínculo con el pedido original.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Cambio con solicitud de origen**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* en el detalle de una solicitud en atención y ya aprobada.
+    - **Cuando** pulso Solicitar cambio y registro la RFC.
+    - **Entonces** la RFC guarda la solicitud de origen, la bitácora de la solicitud lo anota y ambos detalles muestran el vínculo.
+  - **Escenario 2: Solicitud no apta**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* con una solicitud pendiente de aprobación o rechazada.
+    - **Cuando** intento registrar un cambio desde ella.
+    - **Entonces** el sistema lo impide.
+
+#### RF-35: Modelos de Cambio Estandar
+
+> Historias que derivan de este requerimiento: HU-46.
+
+##### HU-46: Cambio Estándar desde Modelo Preautorizado
+- **Identificador:** `HU-46` · **Requerimiento de origen:** RF-35 (Modelos de Cambio Estandar)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador, Técnico, Supervisor, Gestor de Área, Aprobador, Gestor de Cambios
+- **Reglas de negocio:** RN-35
+- **Definición:**
+  - **Como:** Técnico de soporte.
+  - **Deseo:** Registrar un cambio estándar eligiendo un modelo preautorizado y confirmando su lista de elegibilidad.
+  - **Para:** Hacer cambios repetitivos y de bajo riesgo sin pasar por el CAB.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Cambio estándar**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* en Solicitar cambio.
+    - **Cuando** elijo el tipo Estándar, un modelo aprobado y confirmo toda su elegibilidad.
+    - **Entonces** la RFC nace directamente en Aprobado con los datos del modelo.
+  - **Escenario 2: Gestión de modelos**
+    - **Dado que** ingreso al sistema como *Gestor de Cambios* en Modelos de cambio estándar.
+    - **Cuando** creo un modelo con criterios de éxito, duración y CI por defecto.
+    - **Entonces** el modelo queda disponible tras su aprobación.
+
+#### RF-36: Cambios de Emergencia y ECAB
+
+> Historias que derivan de este requerimiento: HU-47.
+
+##### HU-47: Cambio de Emergencia Evaluado por el ECAB
+- **Identificador:** `HU-47` · **Requerimiento de origen:** RF-36 (Cambios de Emergencia y ECAB)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Aprobador, Gestor de Cambios
+- **Reglas de negocio:** RN-35
+- **Definición:**
+  - **Como:** Gestor de Cambios.
+  - **Deseo:** Registrar una RFC de emergencia ligada al incidente que la origina y obtener un dictamen del ECAB.
+  - **Para:** Restablecer el servicio de inmediato con control.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Registro de emergencia**
+    - **Dado que** ingreso al sistema como *Gestor de Cambios* en Solicitar cambio.
+    - **Cuando** elijo Emergencia sin indicar el incidente de origen.
+    - **Entonces** el sistema exige el incidente, quién autorizó y por qué medio.
+  - **Escenario 2: Dictamen del ECAB**
+    - **Dado que** ingreso al sistema como *Aprobador* en la pestaña Emergencia del CAB.
+    - **Cuando** emito el dictamen con condiciones y plazo.
+    - **Entonces** la RFC pasa a Aprobado o Cancelado y la documentación se regulariza después.
+
+---
+
+### Dominio 7: Gestión de Activos y Configuración
+
+#### RF-37: Inventario y Ciclo de Vida de Activos (HAM)
+
+> Historias que derivan de este requerimiento: HU-48.
+
+##### HU-48: Inventario de Activos con Ciclo de Vida
+- **Identificador:** `HU-48` · **Requerimiento de origen:** RF-37 (Inventario y Ciclo de Vida de Activos (HAM))
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Técnico, Supervisor, Gestor de Área (su área), Auditor, Gestor de Activos
+- **Reglas de negocio:** RN-42
+- **Definición:**
+  - **Como:** Gestor de Activos y Configuración.
+  - **Deseo:** Registrar los activos con tipo, modelo, serie, ubicación, custodio y estado, respetando las transiciones permitidas.
+  - **Para:** Tener el control patrimonial de los equipos.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Alta de activo**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* en Inventario de activos.
+    - **Cuando** registro un activo con su modelo y ubicación.
+    - **Entonces** el activo queda en el inventario y su historial registra el alta.
+  - **Escenario 2: Transición no permitida**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* cambiando el estado de un activo.
+    - **Cuando** elijo un estado que la matriz de transiciones no permite.
+    - **Entonces** el sistema lo rechaza; las transiciones permitidas exigen motivo y quedan en el historial.
+
+#### RF-38: Topologia de Servicios y Mapa de Elementos de Configuracion (CMDB)
+
+> Historias que derivan de este requerimiento: HU-49.
+
+##### HU-49: Inventario Maestro de Elementos de Configuración en CMDB
+- **Identificador:** `HU-49` · **Requerimiento de origen:** RF-38 (Topologia de Servicios y Mapa de Elementos de Configuracion (CMDB))
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Técnico, Auditor, Gestor de Activos
+- **Reglas de negocio:** RN-38, RN-40
+- **Definición:**
+  - **Como:** Gestor de Activos y Configuración.
+  - **Deseo:** Administrar los CI y sus relaciones, ver la topología y analizar el impacto de una falla o un cambio.
+  - **Para:** Saber qué servicios se afectan si falla o cambia un componente.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Relación entre CI**
+    - **Dado que** ingreso al sistema como *Gestor de configuración* en la ficha de un servidor.
+    - **Cuando** creo una relación de dependencia con un servicio.
+    - **Entonces** la relación se guarda y la topología la dibuja.
+  - **Escenario 2: Análisis de impacto**
+    - **Dado que** ingreso al sistema como *Gestor de configuración* en Análisis de impacto.
+    - **Cuando** elijo un CI.
+    - **Entonces** el sistema muestra los CI y servicios que dependen de él, su historial y las inexactitudes registradas.
+
+#### RF-39: Control de Licencias de Software (SAM)
+
+> Historias que derivan de este requerimiento: HU-50.
+
+##### HU-50: Licencias de Software y Cumplimiento SAM
+- **Identificador:** `HU-50` · **Requerimiento de origen:** RF-39 (Control de Licencias de Software (SAM))
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Técnico, Supervisor, Auditor, Gestor de Activos
+- **Reglas de negocio:** RN-41, RN-43
+- **Definición:**
+  - **Como:** Gestor de Activos y Configuración.
+  - **Deseo:** Gestionar el catálogo de software autorizado, las licencias y sus asignaciones con un semáforo de uso.
+  - **Para:** No exceder lo adquirido ni pagar licencias ociosas.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Asignación de licencia**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* en Licencias de software.
+    - **Cuando** asigno una licencia a un usuario o equipo.
+    - **Entonces** el uso de la licencia se recalcula.
+  - **Escenario 2: Semáforo de cumplimiento**
+    - **Dado que** ingreso al sistema como *Auditor de sistemas* en la pestaña Consulta.
+    - **Cuando** reviso las licencias.
+    - **Entonces** cada una muestra Superávit (< 80 %), Límite (80–99 %) o Déficit (≥ 100 %).
+
+#### RF-40: Bajas de Activos y Renovaciones por Monto
+
+> Historias que derivan de este requerimiento: HU-51, HU-52.
+
+##### HU-51: Baja de Activos con Aprobación por Monto
+- **Identificador:** `HU-51` · **Requerimiento de origen:** RF-40 (Bajas de Activos y Renovaciones por Monto)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Gestor de Área, Auditor (consulta), Aprobador, Gestor de Activos
+- **Reglas de negocio:** RN-42, RN-44
+- **Definición:**
+  - **Como:** Gestor de Activos y Configuración.
+  - **Deseo:** Solicitar la baja de un activo con motivo y que la decida quien corresponda según su valor.
+  - **Para:** Retirar equipos sin pérdidas patrimoniales.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Baja de bajo valor**
+    - **Dado que** ingreso al sistema como *Gestor de Área* en el Centro de aprobaciones de activos.
+    - **Cuando** apruebo la baja de un activo de valor menor a 2 000 que no solicité.
+    - **Entonces** el activo pasa a Baja, pierde su custodio y sus actas pendientes se anulan.
+  - **Escenario 2: Baja de alto valor**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* solicitando la baja de un activo de 2 000 o más.
+    - **Cuando** envío la solicitud.
+    - **Entonces** la decide el Aprobador; nunca la decide quien la solicitó.
+
+##### HU-52: Renovación de Licencias Aprobada por Monto
+- **Identificador:** `HU-52` · **Requerimiento de origen:** RF-40 (Bajas de Activos y Renovaciones por Monto)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Baja (S) · **Prioridad:** Media
+- **Perfiles:** Administrador, Aprobador
+- **Reglas de negocio:** RN-44
+- **Definición:**
+  - **Como:** Aprobador.
+  - **Deseo:** Aprobar o rechazar la renovación de las licencias de alto costo que vencen en los próximos 90 días.
+  - **Para:** Decidir el gasto en software antes de que venza.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Aprobación de renovación**
+    - **Dado que** ingreso al sistema como *Aprobador* en la pestaña Renovaciones del Centro de aprobaciones de activos.
+    - **Cuando** apruebo una renovación.
+    - **Entonces** la vigencia de la licencia se extiende un año.
+  - **Escenario 2: Rechazo**
+    - **Dado que** ingreso al sistema como *Aprobador* ante una licencia que ya no se usa.
+    - **Cuando** rechazo la renovación.
+    - **Entonces** la licencia vence en su fecha y la decisión queda en el historial.
+
+#### RF-41: Contratos de Proveedores y Renovaciones
+
+> Historias que derivan de este requerimiento: HU-53.
+
+##### HU-53: Contratos de Proveedores y Renovaciones
+- **Identificador:** `HU-53` · **Requerimiento de origen:** RF-41 (Contratos de Proveedores y Renovaciones)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador, Gestor de Área (su área), Gestor de Activos
+- **Reglas de negocio:** RN-55
+- **Definición:**
+  - **Como:** Gestor de Activos y Configuración.
+  - **Deseo:** Registrar proveedores y contratos de TI y gestionar sus renovaciones.
+  - **Para:** No quedarme sin soporte por un contrato vencido.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Registro de contrato**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* en Contratos y proveedores.
+    - **Cuando** registro un contrato con su proveedor y vigencia.
+    - **Entonces** el contrato queda vigente y visible para el área usuaria.
+  - **Escenario 2: Renovación**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* ante un contrato por vencer.
+    - **Cuando** registro la solicitud de renovación.
+    - **Entonces** queda pendiente de resolución en la pestaña Renovaciones.
+
+#### RF-42: Importacion Masiva de Activos
+
+> Historias que derivan de este requerimiento: HU-54.
+
+##### HU-54: Importación Masiva de Activos
+- **Identificador:** `HU-54` · **Requerimiento de origen:** RF-42 (Importacion Masiva de Activos)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador, Gestor de Activos
+- **Reglas de negocio:** RN-42
+- **Definición:**
+  - **Como:** Gestor de Activos y Configuración.
+  - **Deseo:** Cargar un lote de activos, validarlo antes de aplicarlo y poder revertirlo.
+  - **Para:** Registrar inventarios grandes sin errores.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Validar y aplicar**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* en la pestaña Importar.
+    - **Cuando** subo un lote de hasta 2 000 filas y lo valido.
+    - **Entonces** veo las filas válidas y con error, y solo puedo aplicar una importación validada.
+  - **Escenario 2: Revertir**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* ante una importación aplicada por error.
+    - **Cuando** la revierto.
+    - **Entonces** los activos de ese lote se retiran y la importación queda como revertida.
+
+#### RF-43: Asignacion de Custodia y Actas de Entrega
+
+> Historias que derivan de este requerimiento: HU-55.
+
+##### HU-55: Asignación de Custodia con Acta de Entrega
+- **Identificador:** `HU-55` · **Requerimiento de origen:** RF-43 (Asignacion de Custodia y Actas de Entrega)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Gestor de Activos
+- **Reglas de negocio:** RN-42
+- **Definición:**
+  - **Como:** Gestor de Activos y Configuración.
+  - **Deseo:** Asignar un activo a un colaborador y registrar el acta de entrega firmada.
+  - **Para:** Saber siempre quién responde por cada equipo.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Asignación con acta**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* en Asignación, custodia y actas.
+    - **Cuando** asigno un activo a un colaborador.
+    - **Entonces** se genera el acta de entrega pendiente y el historial registra el nuevo custodio.
+  - **Escenario 2: Acta firmada**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* con el acta firmada.
+    - **Cuando** registro la firma.
+    - **Entonces** el acta queda firmada; si el activo no tiene acta pendiente, el sistema lo indica.
+
+#### RF-44: Mantenimiento y Garantias
+
+> Historias que derivan de este requerimiento: HU-56.
+
+##### HU-56: Mantenimiento y Garantías de Activos
+- **Identificador:** `HU-56` · **Requerimiento de origen:** RF-44 (Mantenimiento y Garantias)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador, Técnico, Gestor de Activos
+- **Reglas de negocio:** RN-42
+- **Definición:**
+  - **Como:** Gestor de Activos y Configuración.
+  - **Deseo:** Registrar las reparaciones de los activos y consultar sus garantías.
+  - **Para:** Controlar la disponibilidad y el costo de los equipos.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Registro de reparación**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* en Mantenimiento y garantías.
+    - **Cuando** registro una reparación de un activo.
+    - **Entonces** la reparación queda en el historial del activo con su estado.
+  - **Escenario 2: Consulta de garantías**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* en la pestaña Garantías.
+    - **Cuando** busco un equipo.
+    - **Entonces** veo si su garantía sigue vigente antes de enviarlo a reparar.
+
+---
+
+### Dominio 8: Configuración de la Plataforma
+
+#### RF-45: Configurador de Formularios, Campos y Plantillas
+
+> Historias que derivan de este requerimiento: HU-57.
+
+##### HU-57: Campos Personalizados en los Formularios
+- **Identificador:** `HU-57` · **Requerimiento de origen:** RF-45 (Configurador de Formularios, Campos y Plantillas)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador; Gestor de Cambios y Gestor de Problemas en sus formularios
+- **Reglas de negocio:** RN-45
+- **Definición:**
+  - **Como:** Administrador del sistema.
+  - **Deseo:** Crear, habilitar, deshabilitar y eliminar campos personalizados en los formularios de incidentes, solicitudes, cambios y problemas.
+  - **Para:** Pedir los datos que la institución necesita sin modificar el código.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Alta de campo**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en Configuración del formulario de cambios.
+    - **Cuando** creo un campo de lista obligatorio.
+    - **Entonces** el formulario de RFC lo muestra y lo exige.
+  - **Escenario 2: Deshabilitar un campo**
+    - **Dado que** ingreso al sistema como *Gestor de Problemas* en Configuración del formulario de problemas.
+    - **Cuando** deshabilito un campo personalizado.
+    - **Entonces** deja de mostrarse en el formulario sin borrar lo ya guardado.
+
+#### RF-46: Consulta de la Matriz de Menu y Permisos por Perfil
+
+> Historias que derivan de este requerimiento: HU-58.
+
+##### HU-58: Consulta de la Matriz de Opciones de Menú por Perfil
+- **Identificador:** `HU-58` · **Requerimiento de origen:** RF-46 (Consulta de la Matriz de Menu y Permisos por Perfil)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Auditor
+- **Reglas de negocio:** RN-07, RN-46
+- **Definición:**
+  - **Como:** Administrador del sistema.
+  - **Deseo:** Consultar qué opciones de menú, pestañas y capacidades tiene cada perfil.
+  - **Para:** Verificar que cada perfil vea exactamente lo que le corresponde.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Consulta de permisos de un perfil**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en Perfiles y permisos.
+    - **Cuando** elijo el perfil Gestor de Cambios.
+    - **Entonces** el sistema muestra sus opciones de menú con sus pestañas y la descripción del perfil.
+  - **Escenario 2: Consulta del Auditor en solo lectura**
+    - **Dado que** ingreso al sistema como *Auditor de sistemas* en Perfiles y permisos.
+    - **Cuando** reviso la matriz de un perfil.
+    - **Entonces** veo la misma información sin controles de edición.
+
+#### RF-47: Monitoreo de Logs de Seguridad e Intentos Fallidos
+
+> Historias que derivan de este requerimiento: HU-59.
+
+##### HU-59: Auditoría Forense de Sesiones de Usuario
+- **Identificador:** `HU-59` · **Requerimiento de origen:** RF-47 (Monitoreo de Logs de Seguridad e Intentos Fallidos)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador, Auditor
+- **Reglas de negocio:** RN-03, RN-46
+- **Definición:**
+  - **Como:** Auditor de seguridad de la información.
+  - **Deseo:** Consultar el registro de accesos con usuario, fecha, IP y resultado, y la auditoría de cambios de configuración.
+  - **Para:** Investigar accesos no autorizados y cambios sensibles.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Búsqueda de accesos**
+    - **Dado que** ingreso al sistema como *Auditor de seguridad* en Auditoría y accesos.
+    - **Cuando** abro la pestaña Accesos y filtro por usuario o resultado.
+    - **Entonces** el sistema lista los inicios de sesión exitosos, fallidos y bloqueados con su IP y fecha.
+  - **Escenario 2: Consulta de cambios de configuración**
+    - **Dado que** ingreso al sistema como *Auditor de seguridad* en Auditoría y accesos.
+    - **Cuando** abro la pestaña de configuración y filtro por tipo de acción.
+    - **Entonces** veo quién cambió qué configuración y cuándo, sin poder modificar el registro.
+
+#### RF-48: Formularios Dinamicos y Enrutamiento por Servicio
+
+> Historias que derivan de este requerimiento: HU-60.
+
+##### HU-60: Ficha Técnica de Servicios Corporativos
+- **Identificador:** `HU-60` · **Requerimiento de origen:** RF-48 (Formularios Dinamicos y Enrutamiento por Servicio)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Técnico
+- **Reglas de negocio:** RN-09, RN-12
+- **Definición:**
+  - **Como:** Administrador del catálogo de servicios.
+  - **Deseo:** Gestionar cada servicio con su descripción, grupo resolutor, SLA propio, flujo de pasos, formulario y si requiere aprobación.
+  - **Para:** Ofrecer a los colaboradores servicios claros y predecibles.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Alta de un servicio**
+    - **Dado que** ingreso al sistema como *Administrador del catálogo* en Servicios del catálogo.
+    - **Cuando** registro un servicio con tipo, categoría, grupo resolutor y SLA.
+    - **Entonces** el servicio aparece en el catálogo para los perfiles autorizados.
+  - **Escenario 2: Servicio con aprobación obligatoria**
+    - **Dado que** ingreso al sistema como *Administrador del catálogo* editando un servicio de solicitudes.
+    - **Cuando** marco que requiere aprobación y guardo.
+    - **Entonces** las nuevas solicitudes de ese servicio nacen pendientes de aprobación del jefe de área.
+
+---
+
+### Dominio 9: Gestión de Problemas y KEDB
+
+#### RF-49: Gestion de Problemas y Base de Errores Conocidos (KEDB)
+
+> Historias que derivan de este requerimiento: HU-61, HU-62, HU-63, HU-64, HU-65.
+
+##### HU-61: Formalización de Expediente de Problema Operativo
+- **Identificador:** `HU-61` · **Requerimiento de origen:** RF-49 (Gestion de Problemas y Base de Errores Conocidos (KEDB))
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Técnico, Gestor de Problemas (registran); Supervisor (consulta)
+- **Reglas de negocio:** RN-19
+- **Definición:**
+  - **Como:** Gestor de Problemas.
+  - **Deseo:** Registrar un problema con su grupo resolutor, responsable, impacto y urgencia, o escalarlo desde un incidente.
+  - **Para:** Investigar la causa de fondo de las interrupciones.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Registro directo**
+    - **Dado que** ingreso al sistema como *Gestor de Problemas* en Registrar problema.
+    - **Cuando** registro título, descripción, grupo e impacto.
+    - **Entonces** el sistema genera PRB-AAAA-NNNN en estado Registrado.
+  - **Escenario 2: Escalamiento desde un incidente**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* en el detalle de un incidente no cerrado.
+    - **Cuando** pulso Escalar a Problema.
+    - **Entonces** se crea el problema en el mismo grupo resolutor, vinculado al incidente, y el incidente muestra el enlace al PRB.
+
+##### HU-62: Vinculación de Incidentes Recurrentes a un Problema
+- **Identificador:** `HU-62` · **Requerimiento de origen:** RF-49 (Gestion de Problemas y Base de Errores Conocidos (KEDB))
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Técnico, Gestor de Problemas
+- **Reglas de negocio:** RN-19
+- **Definición:**
+  - **Como:** Gestor de Problemas.
+  - **Deseo:** Vincular a un problema varios incidentes del mismo grupo resolutor.
+  - **Para:** Medir el impacto acumulado de una misma falla.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Vinculación**
+    - **Dado que** ingreso al sistema como *Gestor de Problemas* en la pestaña Incidentes del problema.
+    - **Cuando** vinculo cuatro incidentes del mismo grupo.
+    - **Entonces** quedan enlazados y cada incidente muestra el enlace al problema.
+  - **Escenario 2: Incidente de otro grupo**
+    - **Dado que** ingreso al sistema como *Gestor de Problemas* vinculando incidentes.
+    - **Cuando** elijo un incidente de otro grupo resolutor.
+    - **Entonces** el sistema lo rechaza.
+
+##### HU-63: Repositorio de Errores Conocidos (KEDB)
+- **Identificador:** `HU-63` · **Requerimiento de origen:** RF-49 (Gestion de Problemas y Base de Errores Conocidos (KEDB))
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
 - **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Crítica
+- **Perfiles:** Administrador, Técnico, Supervisor, Gestor de Problemas
+- **Reglas de negocio:** RN-19
 - **Definición:**
-  - **Como:** Auditor de sistemas e inspección de cumplimiento.
-  - **Deseo:** Inspeccionar la bitácora inmutable de transacciones y correr análisis automatizados de Segregación de Funciones.
-  - **Para:** Verificar que ningún colaborador haya vulnerado los controles internos o actuado como juez y parte en aprobaciones y cambios.
+  - **Como:** Técnico de soporte de mesa de ayuda.
+  - **Deseo:** Consultar los errores conocidos por síntoma y aplicar su workaround.
+  - **Para:** Resolver sin volver a investigar fallas conocidas.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Ejecución de escaneo automatizado de matrices de riesgo SoD**
-    - **Dado que** ingreso al sistema como *Auditor de sistemas* en el módulo de cumplimiento.
-    - **Cuando** corro el análisis de Segregación de Funciones sobre las transacciones del último mes.
-    - **Entonces** el sistema emite el reporte de cero incidentes de autoaprobación y certifica la conformidad del proceso.
-  - **Escenario 2: Generación de muestra aleatoria representativa para auditoría**
-    - **Dado que** ingreso al sistema como *Auditor de sistemas* preparando la auditoría externa anual.
-    - **Cuando** solicito la extracción de una muestra aleatoria del 10% de tickets resueltos.
-    - **Entonces** la plataforma exporta la muestra con sus firmas temporales, logs de auditoría y nombres de los técnicos intervinientes.
+  - **Escenario 1: Consulta del workaround**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* en Errores conocidos.
+    - **Cuando** busco por el síntoma.
+    - **Entonces** veo el error conocido KEDB-NNN con síntomas, workaround y solución definitiva.
+  - **Escenario 2: Publicación desde un problema**
+    - **Dado que** ingreso al sistema como *Gestor de Problemas* con causa y workaround documentados.
+    - **Cuando** publico el problema en la KEDB.
+    - **Entonces** el problema pasa a Error conocido y queda visible para los técnicos.
 
-#### HU-41: Tablero de Indicadores Gerenciales de Cumplimiento SLA
-- **Identificador:** `HU-41` · **Fase:** Fases Futuras (Reportes)
-- **Equipo Responsable:** Equipo Scrum FlowDesk
-- **Estado:** **PRODUCT BACKLOG** · **Complejidad:** Alta (L) · **Prioridad:** Alta
+##### HU-64: Análisis Estructurado de Causa Raíz (RCA)
+- **Identificador:** `HU-64` · **Requerimiento de origen:** RF-49 (Gestion de Problemas y Base de Errores Conocidos (KEDB))
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Media
+- **Perfiles:** Administrador, Técnico, Gestor de Problemas
+- **Reglas de negocio:** RN-19
 - **Definición:**
-  - **Como:** Director de Tecnología de la Información (CIO) o Gerente de Operaciones.
-  - **Deseo:** Consultar un tablero ejecutivo con el porcentaje global de cumplimiento de SLA, tiempo medio de reparación (MTTR) y satisfacción de usuario.
-  - **Para:** Evaluar el rendimiento estratégico del servicio de TI y fundamentar decisiones de inversión en infraestructura y personal.
+  - **Como:** Gestor de Problemas.
+  - **Deseo:** Registrar el análisis de causa raíz con el método elegido (5 porqués, Ishikawa, línea de tiempo o combinado) y la categoría de la causa.
+  - **Para:** Llegar al origen de la falla con método.
 - **Criterios de Aceptación:**
-  - **Escenario 1: Desglose porcentual de SLA por departamento empresarial**
-    - **Dado que** ingreso al sistema como *Director de TI* en el panel gerencial de indicadores.
-    - **Cuando** selecciono el periodo trimestral y filtro por áreas de la compañía.
-    - **Entonces** el tablero muestra gráficos interactivos con el índice de cumplimiento por área comparado contra la meta institucional del 95%.
-  - **Escenario 2: Cálculo del Tiempo Medio de Reparación (MTTR)**
-    - **Dado que** ingreso al sistema como *Director de TI* revisando los reportes de incidentes mayores.
-    - **Cuando** consulto la métrica de tiempo de resolución de fallas críticas.
-    - **Entonces** el sistema calcula el promedio de horas de duración de las interrupciones y grafica la tendencia mensual.
+  - **Escenario 1: Análisis de 5 porqués**
+    - **Dado que** ingreso al sistema como *Gestor de Problemas* en la pestaña Análisis del problema.
+    - **Cuando** registro los porqués y la conclusión.
+    - **Entonces** la conclusión queda como causa raíz y el problema avanza a Causa raíz identificada.
+  - **Escenario 2: Categoría obligatoria**
+    - **Dado que** ingreso al sistema como *Gestor de Problemas* registrando la causa raíz.
+    - **Cuando** no elijo la categoría de la causa.
+    - **Entonces** el sistema no guarda; una categoría en uso no puede borrarse.
+
+##### HU-65: Cambio y Artículo Derivados de un Problema
+- **Identificador:** `HU-65` · **Requerimiento de origen:** RF-49 (Gestion de Problemas y Base de Errores Conocidos (KEDB))
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador, Gestor de Problemas
+- **Reglas de negocio:** RN-19
+- **Definición:**
+  - **Como:** Gestor de Problemas.
+  - **Deseo:** Crear desde un problema la RFC de la solución definitiva y un artículo de conocimiento.
+  - **Para:** Eliminar la causa raíz y compartir la solución.
+- **Criterios de Aceptación:**
+  - **Escenario 1: RFC derivada**
+    - **Dado que** ingreso al sistema como *Gestor de Problemas* en un problema sin RFC.
+    - **Cuando** creo el cambio derivado.
+    - **Entonces** se crea una RFC Normal en estado Registrado con el problema de origen.
+  - **Escenario 2: Artículo derivado**
+    - **Dado que** ingreso al sistema como *Gestor de Problemas* en un problema que ya es error conocido, resuelto o cerrado.
+    - **Cuando** creo el artículo derivado.
+    - **Entonces** se crea un artículo KB-AAAA-NNNN en borrador con el problema de origen.
+
+#### RF-50: Cierre de Problemas Mayores con Riesgo Residual
+
+> Historias que derivan de este requerimiento: HU-66.
+
+##### HU-66: Cierre de Problema Mayor con Aceptación de Riesgo Residual
+- **Identificador:** `HU-66` · **Requerimiento de origen:** RF-50 (Cierre de Problemas Mayores con Riesgo Residual)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador, Aprobador
+- **Reglas de negocio:** RN-49
+- **Definición:**
+  - **Como:** Aprobador.
+  - **Deseo:** Autorizar o devolver el cierre de los problemas mayores que el Gestor de Problemas dejó resueltos.
+  - **Para:** Que el cierre de las fallas graves tenga una decisión formal.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Autorización del cierre**
+    - **Dado que** ingreso al sistema como *Aprobador* en Cierre de problemas mayores.
+    - **Cuando** apruebo describiendo el riesgo residual aceptado.
+    - **Entonces** el problema pasa a su estado final y la decisión queda en problema_cierre_aprobacion.
+  - **Escenario 2: Devolución**
+    - **Dado que** ingreso al sistema como *Aprobador* ante un cierre incompleto.
+    - **Cuando** lo devuelvo con una observación obligatoria.
+    - **Entonces** el problema vuelve a investigación.
+
+---
+
+### Dominio 10: Conocimiento, Paneles y Reportes
+
+#### RF-51: Base de Conocimiento: Ciclo Editorial, Consulta y Valoracion
+
+> Historias que derivan de este requerimiento: HU-67, HU-68, HU-69.
+
+##### HU-67: Redacción de Artículos de Conocimiento
+- **Identificador:** `HU-67` · **Requerimiento de origen:** RF-51 (Base de Conocimiento: Ciclo Editorial, Consulta y Valoracion)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador, Técnico
+- **Reglas de negocio:** RN-50
+- **Definición:**
+  - **Como:** Técnico de soporte.
+  - **Deseo:** Redactar artículos con título, categoría y contenido, y seguir su estado en Mis artículos.
+  - **Para:** Compartir soluciones con el equipo y los usuarios.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Envío a revisión**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* en Crear artículo.
+    - **Cuando** completo título y contenido y envío.
+    - **Entonces** el artículo queda en revisión y aparece en Mis artículos.
+  - **Escenario 2: Datos obligatorios**
+    - **Dado que** ingreso al sistema como *Técnico de soporte* en Crear artículo.
+    - **Cuando** dejo vacío el título o el contenido.
+    - **Entonces** el sistema no lo guarda.
+
+##### HU-68: Revisión y Publicación de Artículos
+- **Identificador:** `HU-68` · **Requerimiento de origen:** RF-51 (Base de Conocimiento: Ciclo Editorial, Consulta y Valoracion)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador, Supervisor
+- **Reglas de negocio:** RN-50
+- **Definición:**
+  - **Como:** Supervisor de mesa de ayuda.
+  - **Deseo:** Revisar los artículos pendientes y publicarlos para su audiencia.
+  - **Para:** Que solo se publique conocimiento verificado.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Publicación**
+    - **Dado que** ingreso al sistema como *Supervisor de mesa de ayuda* en Revisión y publicación.
+    - **Cuando** apruebo un artículo pendiente.
+    - **Entonces** el artículo pasa a Publicado y lo ven los perfiles de su audiencia.
+  - **Escenario 2: Audiencia restringida**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* en la base de conocimiento.
+    - **Cuando** busco un artículo cuya audiencia es solo técnica.
+    - **Entonces** no lo veo ni puedo abrirlo por su URL.
+
+##### HU-69: Consulta y Valoración de la Base de Conocimiento
+- **Identificador:** `HU-69` · **Requerimiento de origen:** RF-51 (Base de Conocimiento: Ciclo Editorial, Consulta y Valoracion)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Baja (S) · **Prioridad:** Media
+- **Perfiles:** Administrador, Técnico, Solicitante, Supervisor, Gestor de Área
+- **Reglas de negocio:** RN-13, RN-50
+- **Definición:**
+  - **Como:** Colaborador de la organización.
+  - **Deseo:** Buscar artículos publicados, leerlos y valorar si me sirvieron.
+  - **Para:** Resolver dudas comunes sin abrir un ticket.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Búsqueda y lectura**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* en Base de conocimiento.
+    - **Cuando** busco por palabras clave.
+    - **Entonces** veo los artículos publicados para mi perfil y abro su contenido.
+  - **Escenario 2: Valoración**
+    - **Dado que** ingreso al sistema como *Solicitante institucional* leyendo un artículo publicado.
+    - **Cuando** lo marco como útil o no útil.
+    - **Entonces** el voto se registra; los artículos no publicados no se pueden valorar.
+
+#### RF-52: Paneles de Inicio por Perfil
+
+> Historias que derivan de este requerimiento: HU-70.
+
+##### HU-70: Panel de Inicio según el Perfil
+- **Identificador:** `HU-70` · **Requerimiento de origen:** RF-52 (Paneles de Inicio por Perfil)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Todos (10 paneles)
+- **Reglas de negocio:** RN-07
+- **Definición:**
+  - **Como:** Colaborador con un perfil activo.
+  - **Deseo:** Ver al entrar un panel con los indicadores y pendientes de mi perfil.
+  - **Para:** Saber qué atender primero.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Panel del Técnico**
+    - **Dado que** ingreso al sistema como *Técnico de soporte*.
+    - **Cuando** entro a Inicio.
+    - **Entonces** veo mis tickets asignados, los por vencer y mis recordatorios.
+  - **Escenario 2: Panel del Aprobador**
+    - **Dado que** ingreso al sistema como *Aprobador*.
+    - **Cuando** entro a Inicio.
+    - **Entonces** veo las RFC, bajas, renovaciones y cierres de problemas mayores que esperan mi decisión.
+
+---
+
+### Dominio 11: Integraciones Externas (SUNAT / Nubefact y Equipo 10)
+
+#### RF-53: Emision de Comprobantes Electronicos ante SUNAT mediante Nubefact
+
+> Historias que derivan de este requerimiento: HU-71, HU-72.
+
+##### HU-71: Registro de Comprobantes Electrónicos de Proveedores
+- **Identificador:** `HU-71` · **Requerimiento de origen:** RF-53 (Emision de Comprobantes Electronicos ante SUNAT mediante Nubefact)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Gestor de Activos
+- **Reglas de negocio:** RN-53
+- **Definición:**
+  - **Como:** Gestor de Activos y Configuración.
+  - **Deseo:** Registrar la factura o boleta de un proveedor con sus ítems.
+  - **Para:** Preparar su emisión electrónica ante la SUNAT.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Registro en borrador**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* en Comprobantes electrónicos.
+    - **Cuando** registro un comprobante (01 factura o 03 boleta) con proveedor, fechas e ítems.
+    - **Entonces** el sistema calcula subtotal, IGV del 18 % (o exonerado) y total, genera el código CPE-AAAA-NNNN y lo deja en Borrador.
+  - **Escenario 2: Anulación de borrador**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* ante un borrador con datos equivocados.
+    - **Cuando** lo anulo.
+    - **Entonces** queda Anulado y ya no se puede emitir.
+
+##### HU-72: Emisión de Comprobantes ante SUNAT mediante Nubefact
+- **Identificador:** `HU-72` · **Requerimiento de origen:** RF-53 (Emision de Comprobantes Electronicos ante SUNAT mediante Nubefact)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Gestor de Activos
+- **Reglas de negocio:** RN-52, RN-53
+- **Definición:**
+  - **Como:** Gestor de Activos y Configuración.
+  - **Deseo:** Emitir el comprobante a través de Nubefact, proveedor autorizado por la SUNAT, y consultar su estado.
+  - **Para:** Contar con el comprobante válido y su constancia de recepción (CDR).
+- **Criterios de Aceptación:**
+  - **Escenario 1: Emisión aceptada**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* con un comprobante en Borrador.
+    - **Cuando** pulso Emitir.
+    - **Entonces** Nubefact firma y envía el XML; si la SUNAT lo acepta, el comprobante queda Aceptado con su XML, PDF y CDR.
+  - **Escenario 2: Pendiente o error**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* emitiendo una boleta o sin conexión.
+    - **Cuando** la SUNAT aún no responde o Nubefact no está disponible.
+    - **Entonces** queda Registrado (pendiente) o Error con su número; Consultar estado o Reintentar primero consultan para no duplicar el número.
+
+#### RF-54: Custodia Integra de XML, PDF y CDR
+
+> Historias que derivan de este requerimiento: HU-73.
+
+##### HU-73: Custodia Íntegra de XML, PDF y CDR
+- **Identificador:** `HU-73` · **Requerimiento de origen:** RF-54 (Custodia Integra de XML, PDF y CDR)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Auditor, Gestor de Activos; Gestor de Área (su área)
+- **Reglas de negocio:** RN-03, RN-60
+- **Definición:**
+  - **Como:** Auditor de sistemas.
+  - **Deseo:** Descargar el XML, el PDF y el CDR de cada comprobante con la garantía de que no se alteraron.
+  - **Para:** Contar con evidencia tributaria confiable.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Descarga verificada**
+    - **Dado que** ingreso al sistema como *Auditor de sistemas* en el detalle de un comprobante aceptado.
+    - **Cuando** descargo el PDF.
+    - **Entonces** el sistema recalcula su huella SHA-256 y lo entrega si coincide con la guardada.
+  - **Escenario 2: Integridad fallida o CDR pendiente**
+    - **Dado que** ingreso al sistema como *Auditor de sistemas* descargando un archivo.
+    - **Cuando** la huella no coincide o el CDR aún no existe.
+    - **Entonces** el sistema no entrega el archivo y registra INTEGRIDAD_FALLIDA, o responde que el CDR está pendiente.
+
+#### RF-55: Conformidad del Area Usuaria sobre Comprobantes
+
+> Historias que derivan de este requerimiento: HU-74.
+
+##### HU-74: Conformidad del Área Usuaria sobre Comprobantes
+- **Identificador:** `HU-74` · **Requerimiento de origen:** RF-55 (Conformidad del Area Usuaria sobre Comprobantes)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Media
+- **Perfiles:** Administrador, Gestor de Área (su área)
+- **Reglas de negocio:** RN-54
+- **Definición:**
+  - **Como:** Gestor de Área.
+  - **Deseo:** Dar mi conformidad u observar los comprobantes aceptados de mi área.
+  - **Para:** Confirmar que lo facturado coincide con lo recibido.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Conformidad**
+    - **Dado que** ingreso al sistema como *Gestor de Área* en la pestaña Conformidad.
+    - **Cuando** doy conformidad a un comprobante aceptado de mi área.
+    - **Entonces** queda Conforme y, si la opción está activa, actualiza el costo de compra (con IGV) y la fecha de adquisición de los activos vinculados.
+  - **Escenario 2: Observación**
+    - **Dado que** ingreso al sistema como *Gestor de Área* ante un comprobante con diferencias.
+    - **Cuando** lo observo.
+    - **Entonces** el sistema exige el motivo y lo deja registrado.
+
+#### RF-56: Configuracion de la Facturacion Electronica
+
+> Historias que derivan de este requerimiento: HU-75.
+
+##### HU-75: Configuración de la Facturación Electrónica
+- **Identificador:** `HU-75` · **Requerimiento de origen:** RF-56 (Configuracion de la Facturacion Electronica)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador
+- **Reglas de negocio:** RN-52
+- **Definición:**
+  - **Como:** Administrador del sistema.
+  - **Deseo:** Configurar la ruta de Nubefact, las series y los datos de la institución, y probar la conexión antes de guardar.
+  - **Para:** Dejar operativa la emisión sin exponer el token.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Prueba de conexión**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en Configuración de activos → Facturación electrónica.
+    - **Cuando** pulso Probar conexión.
+    - **Entonces** el sistema verifica que exista NUBEFACT_TOKEN, valida la ruta y consulta un comprobante inexistente: si Nubefact responde «documento no existe», la conexión es correcta.
+  - **Escenario 2: Token fuera de la pantalla**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en la configuración.
+    - **Cuando** reviso los datos guardados.
+    - **Entonces** veo la ruta y las series; el token nunca se muestra porque vive solo en la variable de entorno del servidor.
+
+#### RF-57: Registro de Proveedores con RUC Validado
+
+> Historias que derivan de este requerimiento: HU-76.
+
+##### HU-76: Registro de Proveedores con RUC Validado
+- **Identificador:** `HU-76` · **Requerimiento de origen:** RF-57 (Registro de Proveedores con RUC Validado)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Baja (S) · **Prioridad:** Alta
+- **Perfiles:** Administrador, Gestor de Activos
+- **Reglas de negocio:** RN-55
+- **Definición:**
+  - **Como:** Gestor de Activos y Configuración.
+  - **Deseo:** Registrar proveedores con un RUC válido según la SUNAT.
+  - **Para:** Emitir comprobantes sin rechazos por datos del proveedor.
+- **Criterios de Aceptación:**
+  - **Escenario 1: RUC válido**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* en Contratos y proveedores.
+    - **Cuando** registro un proveedor con RUC de 11 dígitos, prefijo 10, 15, 17 o 20 y dígito verificador correcto.
+    - **Entonces** el proveedor queda registrado.
+  - **Escenario 2: RUC inválido o repetido**
+    - **Dado que** ingreso al sistema como *Gestor de Activos* registrando un proveedor.
+    - **Cuando** el RUC falla el dígito verificador o ya lo usa otro proveedor activo.
+    - **Entonces** el sistema lo rechaza (el repetido con código 409).
+
+#### RF-58: Consulta y Descarga de Clientes del Equipo 10
+
+> Historias que derivan de este requerimiento: HU-77.
+
+##### HU-77: Consulta de Clientes del Equipo 10
+- **Identificador:** `HU-77` · **Requerimiento de origen:** RF-58 (Consulta y Descarga de Clientes del Equipo 10)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador
+- **Reglas de negocio:** RN-52, RN-60
+- **Definición:**
+  - **Como:** Administrador del sistema.
+  - **Deseo:** Ver y descargar la lista de clientes que expone la API del Equipo 10.
+  - **Para:** Conocer a esos clientes antes de decidir si se registran en FlowDesk.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Vista previa y descarga**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en Integraciones API → Clientes de empresa externa.
+    - **Cuando** pido la vista previa y descargo en Excel, CSV o PDF.
+    - **Entonces** el servidor consulta la API con la clave del entorno, no guarda nada en FlowDesk y registra la extracción en la bitácora.
+  - **Escenario 2: API dormida o caída**
+    - **Dado que** ingreso al sistema como *Administrador institucional* consultando la lista.
+    - **Cuando** el servidor del Equipo 10 no responde a tiempo.
+    - **Entonces** el sistema reintenta una vez y luego avisa con un error 504 que pide intentar en un minuto.
+
+#### RF-59: Importacion de Clientes del Equipo 10 como Solicitantes
+
+> Historias que derivan de este requerimiento: HU-78.
+
+##### HU-78: Importación de Clientes del Equipo 10 como Solicitantes
+- **Identificador:** `HU-78` · **Requerimiento de origen:** RF-59 (Importacion de Clientes del Equipo 10 como Solicitantes)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
+- **Perfiles:** Administrador
+- **Reglas de negocio:** RN-08, RN-56
+- **Definición:**
+  - **Como:** Administrador del sistema.
+  - **Deseo:** Registrar a los clientes del Equipo 10 como Solicitantes de FlowDesk.
+  - **Para:** Que puedan pedir soporte con su propia cuenta.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Importación sin duplicados**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en Clientes de empresa externa.
+    - **Cuando** pulso «Agregar todos a FlowDesk».
+    - **Entonces** cada fila queda como Ingresado, Ya existe, Duplicado en el lote o Inválido, y las contraseñas temporales se muestran una sola vez para descargarlas.
+  - **Escenario 2: Todo o nada**
+    - **Dado que** ingreso al sistema como *Administrador institucional* importando un lote.
+    - **Cuando** ocurre un error al registrar una fila.
+    - **Entonces** la transacción se revierte y no se registra a nadie.
+
+#### RF-60: Emision, Rotacion y Revocacion de Credenciales de API
+
+> Historias que derivan de este requerimiento: HU-79.
+
+##### HU-79: Credenciales de API para Otros Equipos
+- **Identificador:** `HU-79` · **Requerimiento de origen:** RF-60 (Emision, Rotacion y Revocacion de Credenciales de API)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador
+- **Reglas de negocio:** RN-52, RN-58
+- **Definición:**
+  - **Como:** Administrador del sistema.
+  - **Deseo:** Emitir, rotar y revocar credenciales (client_id y client_secret) para que otros equipos consulten nuestra API.
+  - **Para:** Dar acceso controlado, con vencimiento y revocable.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Emisión**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en la pestaña Credenciales.
+    - **Cuando** emito una credencial con equipo, vigencia (1 a 180 días), límite por minuto e IPs permitidas.
+    - **Entonces** el secreto se muestra una sola vez y la base guarda solo su HMAC-SHA256.
+  - **Escenario 2: Revocación**
+    - **Dado que** ingreso al sistema como *Administrador institucional* ante un equipo que ya no debe acceder.
+    - **Cuando** revoco su credencial.
+    - **Entonces** la credencial y todos sus tokens activos quedan anulados en la misma transacción.
+
+#### RF-61: API de Consulta de Solicitantes con Token Temporal
+
+> Historias que derivan de este requerimiento: HU-80.
+
+##### HU-80: Consulta de Solicitantes por API con Token Temporal
+- **Identificador:** `HU-80` · **Requerimiento de origen:** RF-61 (API de Consulta de Solicitantes con Token Temporal)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Alta (L) · **Prioridad:** Alta
+- **Perfiles:** Sistemas externos con credencial
+- **Reglas de negocio:** RN-57, RN-58, RN-59
+- **Definición:**
+  - **Como:** Sistema de otro equipo con una credencial vigente.
+  - **Deseo:** Canjear mi credencial por un token de 15 minutos y consultar los solicitantes activos de FlowDesk.
+  - **Para:** Integrar sus datos en mi sistema sin acceso de escritura.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Consulta autorizada**
+    - **Dado que** ingreso al sistema como *Sistema externo con credencial vigente*.
+    - **Cuando** pido un token en POST /api/v1/auth/token y consulto GET /api/v1/solicitantes.
+    - **Entonces** recibo solo solicitantes activos y no bloqueados, con datos mínimos, el DNI enmascarado y paginación; nunca los importados del Equipo 10.
+  - **Escenario 2: Abuso o credencial inválida**
+    - **Dado que** ingreso al sistema como *Sistema externo* con un secreto incorrecto o demasiadas peticiones.
+    - **Cuando** fallo 5 veces por client_id (o 10 por IP) en 15 minutos, o supero mi límite por minuto.
+    - **Entonces** el sistema responde 401 o 429 y registra el intento; un intento de escritura responde 405.
+
+#### RF-62: Bitacora Inmutable de Integraciones y Reporte por Registro
+
+> Historias que derivan de este requerimiento: HU-81.
+
+##### HU-81: Bitácora Inmutable de Integraciones
+- **Identificador:** `HU-81` · **Requerimiento de origen:** RF-62 (Bitacora Inmutable de Integraciones y Reporte por Registro)
+- **Equipo Responsable:** Equipo Scrum FlowDesk (Junior: DB, Nain: API, Lourdes: UI, Alexis: QA, Miguel: Tech Lead)
+- **Estado:** **HECHO** · **Complejidad:** Media (M) · **Prioridad:** Alta
+- **Perfiles:** Administrador
+- **Reglas de negocio:** RN-03, RN-60
+- **Definición:**
+  - **Como:** Administrador del sistema.
+  - **Deseo:** Consultar cada acceso a la API, extracción e importación, y descargar el reporte de un registro.
+  - **Para:** Rendir cuentas de qué datos salieron o entraron y quién lo hizo.
+- **Criterios de Aceptación:**
+  - **Escenario 1: Consulta y reporte**
+    - **Dado que** ingreso al sistema como *Administrador institucional* en la pestaña Bitácora.
+    - **Cuando** abro un registro y descargo su reporte.
+    - **Entonces** obtengo un PDF con el detalle; en una importación, el resultado de cada fila.
+  - **Escenario 2: Registro inalterable**
+    - **Dado que** ingreso al sistema como *Administrador institucional* o cualquier usuario de la base.
+    - **Cuando** se intenta modificar o borrar un registro de la bitácora o de una importación.
+    - **Entonces** un trigger de la base lo impide.
+
+---

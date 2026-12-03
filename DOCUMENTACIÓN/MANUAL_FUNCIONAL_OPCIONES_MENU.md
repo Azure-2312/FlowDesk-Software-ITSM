@@ -16,7 +16,6 @@ FlowDesk implementa una arquitectura de navegación moderna, desacoplada y orien
 - **Nivel 2 (Sub-agrupadores):** 4 sub-agrupadores funcionales («Incidentes» y «Solicitudes» en Mesa de Servicio; «Activos» y «CMDB» en Activos y CMDB).
 - **Nivel 3 (Pantallas terminales):** 58 pantallas con URL canónica directa.
 - **Vistas con permiso propio (N1):** 32 pantallas cuentan con 107 vistas/pestañas gobernadas a nivel de perfil en `opciones_menu_vistas_perfiles`.
-- **Canal de Notificaciones Exclusivo:** Notificaciones 100% in-app (centro unificado de notificaciones #21265), con eliminación de transportes externos no gobernados (correo, WhatsApp, webhooks).
 - **Matriz de Prioridad Institucional Única:** Matriz centralizada Impacto × Urgencia compartida para incidentes, solicitudes, problemas y cambios (#21167).
 - **Gobernanza Sembrada:** Estados, transiciones y ciclos de vida estandarizados y sembrados en base de datos.
 - **Cero Redirecciones por Obsolescencia:** Cumplimiento estricto de la regla R2; URLs eliminadas devuelven 404 (Not Found).
@@ -32,8 +31,6 @@ A continuación se presenta el inventario maestro de las 11 raíces del sistema 
 - **Inicio** (`#21022`) $\rightarrow$ `/plataforma/inicio`
 - **Mis tareas** (`#21020`) $\rightarrow$ `/plataforma/operacion/tareas`
 - **Mis aprobaciones** (`#21249`) $\rightarrow$ `/plataforma/aprobaciones`
-- **Delegaciones** (`#21004`) $\rightarrow$ `/plataforma/seguridad/delegaciones`
-- **Notificaciones** (`#21265`) $\rightarrow$ `/plataforma/notificaciones`
 
 ### Raíz 2: Mesa de Servicio (`#21023`)
 
@@ -165,28 +162,14 @@ Las siguientes 32 pantallas operan con el componente estandarizado `PestanasVist
 
 ## 4. Políticas Arquitectónicas Vigentes
 
-### 4.1 Notificaciones Exclusivamente In-App
-El sistema ha suprimido todas las dependencias y configuraciones de transporte hacia canales externos (servidores SMTP, WhatsApp API, webhooks). Las alertas se gestionan íntegramente a través del centro de notificaciones in-app (`/plataforma/notificaciones`), asegurando soberanía de datos y eliminando fallos por entrega asíncrona.
-
-### 4.2 Matriz de Prioridad Institucional Única
+### 4.1 Matriz de Prioridad Institucional Única
 La determinación de prioridad (Impacto × Urgencia) se rige de manera exclusiva por la matriz compartida de la opción #21167 (`matriz_prioridad_institucional`). Los módulos de incidentes, solicitudes, problemas y cambios consumen este cálculo común, erradicando discrepancias de criticidad entre áreas.
 
-### 4.3 Estados y Flujos Sembrados
+### 4.2 Estados y Flujos Sembrados
 Los ciclos de vida ITIL 4 de tickets, problemas y RFCs son estables y consistentes. No se permite la edición arbitraria de máquinas de estado desde pantallas administrativas; cualquier ajuste de modelo se efectúa mediante migraciones versionadas y semillas (`seed`).
 
-### 4.4 Procedimiento para Agregar una Nueva Vista N1
+### 4.3 Procedimiento para Agregar una Nueva Vista N1
 Para añadir una nueva vista a una pantalla existente:
 1. Declarar el código y metadatos en `src/shared/lib/vistas.ts` dentro del registro `REGISTRO_VISTAS`.
 2. Registrar la vista en la tabla de base de datos `opciones_menu_vistas_perfiles` asignándola a los perfiles correspondientes.
 3. Incorporar el renderizado condicional dentro del componente `page.tsx` receptor apoyándose en `exigirVistaPagina`.
-
----
-
-## 5. Historial de la Reestructuración
-
-Para consultar los informes de ejecución detallados, matrices de acceso y evidencias técnicas de cada fase, visite:
-- [Documentación de la Reestructuración](file:///docs/reestructuracion/)
-- [Mapa de URLs Antiguas y Nuevas](file:///docs/reestructuracion/mapa-urls.md)
-- [Inventario de Deuda de Base de Datos (R6)](file:///docs/reestructuracion/deuda-bd.md)
-- [Rutas Permitidas sin Menú](file:///docs/reestructuracion/rutas-permitidas-sin-menu.md)
-- [Matriz de Acceso Final](file:///docs/reestructuracion/matriz-acceso-despues.csv)

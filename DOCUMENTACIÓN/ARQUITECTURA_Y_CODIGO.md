@@ -142,7 +142,7 @@ FlowDesk/
 - **Estructura Interna:**
   - `admin/servicios/`: Mantenimiento y publicación de fichas de servicio.
   - `admin/servicios/[id]/formulario/`: Diseñador dinámico de campos con validación Zod reactiva.
-  - `admin/servicios/sla/`: Parametrización de matrices de tiempo (primera respuesta y resolución) en jornada hábil (8x5) y régimen continuo (24x7).
+  - `admin/servicios/sla/`: Parametrización de matrices de tiempo (primera respuesta y resolución) en horas corridas (24x7); el plazo solo se detiene mientras el ticket está En espera.
   - `catalogo/`: Vitrina visual interactiva orientada al solicitante con búsqueda predictiva.
   - `catalogo-tecnico/`: Vista orientada a TI con vinculación a CIs y grupos de soporte.
   - `config/`: Submódulos modulares en `config/catalogo/`, `config/categorias/`, `config/sla/`, `config/formularios/`.
@@ -165,7 +165,7 @@ FlowDesk/
 - **Propósito:** Prevención y análisis de causas subyacentes de incidentes recurrentes según ITIL 4. Gestiona la correlación de tickets para identificar candidatos a problema, la documentación guiada de Análisis de Causa Raíz (RCA) mediante la técnica de los 5 Porqués y diagramas de Ishikawa, la publicación de Soluciones Temporales (*workarounds*) en la Base de Datos de Errores Conocidos (KEDB) y la generación de RFCs derivadas para soluciones definitivas.
 - **Estructura Interna:**
   - `views/`: `VistaProblemas.tsx`, `VistaProblemasCandidatos.tsx`, `VistaProblemasErroresConocidos.tsx`, `VistaProblemasMayores.tsx`, `VistaPanelGestorProblemas.tsx`.
-  - `config/`: 13 submódulos modulares (`acuerdos/`, `campos/`, `catalogos/`, `clasificacion/`, `estado/`, `fases/`, `flujo/`, `formulario/`, `gobernanza/`, `notificaciones/`, `rca/`, `roles/`, `sla/`).
+  - `config/`: 13 submódulos modulares (`acuerdos/`, `campos/`, `catalogos/`, `clasificacion/`, `estado/`, `fases/`, `flujo/`, `formulario/`, `gobernanza/`, `rca/`, `roles/`, `sla/`).
   - `services/`: Lógica de bloqueo de cierre sin RCA validado e indexación contextual de workarounds.
 
 ### 3.7. Módulo: `conocimiento` (Gestión del Conocimiento — KCS v6)
@@ -195,13 +195,13 @@ FlowDesk/
   - `config/`: `usuarios/`, `perfiles/`, `permisos/`, `politicas-acceso/`.
   - `api/`: Endpoints administrativos para altas, bajas lógicas y recertificación de accesos.
 
-### 3.10. Módulo: `organizacion` (Estructura Organizacional, Turnos y Ausencias)
+### 3.10. Módulo: `organizacion` (Estructura Organizacional, Técnicos y Ausencias)
 - **Ubicación:** `src/modules/organizacion` (32 archivos TS/TSX).
 - **Dueño Responsable:** Junior.
-- **Propósito:** Mapeo de la estructura empresarial e infraestructura de soporte de TI. Administra las áreas de negocio (Departamentos Empresa) y los grupos resolutores de TI clasificados por niveles N1, N2 y N3. Gobierna el calendario de turnos laborales, guardias 24x7 y registro de ausencias programadas (vacaciones, licencias médicas), actualizando el motor de balanceo de carga para excluir automáticamente a los técnicos no disponibles.
+- **Propósito:** Mapeo de la estructura empresarial e infraestructura de soporte de TI. Administra las áreas de negocio (Departamentos Empresa) y los grupos resolutores de TI clasificados por niveles N1, N2 y N3. Registra la ficha de cada técnico (nivel, tope de tickets activos y disponibilidad) y sus ausencias con reemplazo; la asignación rechaza a los técnicos que alcanzaron su tope, están de vacaciones o tienen una ausencia ese día.
 - **Estructura Interna:**
-  - `views/`: `VistaDepartamentos.tsx`, `VistaTecnicos.tsx`, `VistaTurnosAusencias.tsx`.
-  - `config/`: `departamentos/`, `departamentos-empresa/`, `tecnicos/`, `turnos-ausencias/`.
+  - `views/`: `VistaDepartamentos.tsx`, `VistaTecnicos.tsx`.
+  - `config/`: `departamentos/`, `departamentos-empresa/`, `tecnicos/`.
   - `services/`: Servicio de cálculo de carga activa por técnico y disponibilidad horaria.
 
 ### 3.11. Módulo: `proveedores` (Gestión de Proveedores ITIL 4)
@@ -215,7 +215,7 @@ FlowDesk/
 - **Propósito:** Práctica ITIL 4 de Habilitación del Cambio (*Change Enablement*). Control riguroso de Solicitudes de Cambio (RFC) divididas en Estándar (preaprobadas), Normales (menores o mayores) y de Emergencia. Gestiona la matriz de evaluación de riesgo e impacto, la detección automática de colisiones con ventanas de mantenimiento o periodos de congelamiento (*blackout / freeze*), las sesiones virtuales del Comité Asesor de Cambios (CAB/ECAB) con registro de quórum y votación formal, el calendario gráfico de intervenciones y la Revisión Post-Implementación (PIR) obligatoria.
 - **Estructura Interna:**
   - `views/`: `VistaCambios.tsx`, `VistaCab.tsx`, `VistaCalendarioCambios.tsx`, `VistaCambiosComite.tsx`, `VistaCambiosEmergencia.tsx`.
-  - `config/`: 8 submódulos modulares (`flujo-evaluacion/`, `formulario/`, `matriz-autoridad/`, `modelos-estandar/`, `notificaciones-calendario/`, `plantillas/`, `reglas-clasificacion/`, `tipos-requisitos/`).
+  - `config/`: 8 submódulos modulares (`flujo-evaluacion/`, `formulario/`, `matriz-autoridad/`, `modelos-estandar/`, `plantillas/`, `reglas-clasificacion/`, `tipos-requisitos/`).
   - `services/`: Validación algorítmica de solapamiento horario y cálculo de riesgo por criticidad de CIs.
 
 ### 3.13. Módulo: `cmdb` (Gestión de Configuración — SACM)
@@ -266,7 +266,7 @@ Para erradicar rutas dispersas o duplicadas, todas las pantallas principales de 
 ├── administrador      -> Consola de Gobierno e Identidades
 ├── tecnico            -> Mesa Resolutora y KEDB
 ├── solicitante        -> Portal de Autoservicio "Mis Tickets"
-├── supervisor         -> Control de SLA, Turnos y Colas
+├── supervisor         -> Control de SLA, Asignación y Colas
 ├── gestor-area        -> Aprobación de Requerimientos Departamentales
 ├── auditor            -> Inspección Forense Read-Only y SoD
 ├── aprobador          -> Votación Colegiada de Cambios CAB
@@ -292,7 +292,7 @@ El componente `SelectorPerfil.tsx` y la ruta `/plataforma/dashboard` resuelven d
 | `/plataforma/conocimiento/**` | `conocimiento` | `/api/conocimiento` | Artículos KCS v6, taxonomía, búsqueda predictiva y revisiones. |
 | `/plataforma/cambios/**` | `cambios` | `/api/cambios` | Solicitudes RFC, calendario, freeze, comités CAB/ECAB y PIR. |
 | `/plataforma/reportes/**` | `reportes` | `/api/reportes/indicadores` | 9 reportes centralizados y panel de reportes gerenciales con CSV. |
-| `/plataforma/organizacion/**` | `organizacion` | `/api/organizacion` | Departamentos TI, grupos resolutores N1/N2/N3, turnos y ausencias. |
+| `/plataforma/organizacion/**` | `organizacion` | `/api/organizacion` | Departamentos TI, grupos resolutores N1/N2/N3, técnicos y ausencias. |
 | `/plataforma/seguridad/**` | `identidades` + `seguridad` | `/api/usuarios`, `/api/seguridad` | Usuarios, perfiles RBAC, políticas de contraseña y auditoría. |
 | `/plataforma/mi-cuenta/**` | `seguridad` | `/api/mi-cuenta` | Perfil del usuario conectado, cambio de clave y preferencias. |
 
@@ -356,10 +356,11 @@ El sistema no evalúa permisos mediante comparaciones rígidas de cadenas de per
 
 ### 5.3. Segregación de Funciones (SoD) Validadas en Servidor
 El servidor aplica de forma bloqueante las directivas de control interno:
-- **RN-32 (Autoaprobación Prohibida):** Un usuario no puede dictaminar favorablemente una solicitud o RFC creada por él mismo (`id_solicitante <> id_aprobador`).
-- **RN-16 (Límite de Ocupación Técnica):** Un técnico no puede mantener más de 5 tickets activos simultáneamente en estado "En Proceso" para garantizar calidad en la atención.
-- **RN-27 (Integridad de Archivos por Magic Bytes):** Todo archivo adjunto se valida analizando la cabecera binaria del buffer en el servidor, impidiendo la subida de ejecutables camuflados como imágenes o PDF.
-- **RN-10 (Cálculo Hábil de SLA):** El temporizador de SLA descuenta estrictamente sábados, domingos y días feriados registrados en el calendario oficial de la empresa.
+- **RN-04 (Autoaprobación Prohibida):** Un usuario no puede dictaminar favorablemente una solicitud o RFC creada por él mismo (`id_solicitante <> id_aprobador`).
+- **RN-16 (Tope de Carga por Técnico):** Un técnico no recibe más tickets activos que el tope de su ficha (8 por defecto); RN-17 además excluye a los ausentes y a los que están de vacaciones.
+- **RN-28 (Integridad de Archivos por Magic Bytes):** Todo archivo adjunto se valida analizando la cabecera binaria del buffer en el servidor, impidiendo la subida de ejecutables camuflados como imágenes o PDF.
+- **RN-10 / RN-23 (Cálculo del SLA):** El temporizador corre en horas corridas y solo descuenta el tiempo En espera.
+- **RN-27 (Cierre Tácito):** Un ticket resuelto que el solicitante no confirma ni reabre dentro del plazo configurado (48 h por defecto) se cierra solo (`sp_ticket_cerrar_tacitos`).
 
 ---
 
@@ -407,13 +408,13 @@ El núcleo transaccional desacopla los atributos comunes de los datos particular
 | :--- | :--- | :--- |
 | **Tickets** | `ticket`, `ticket_incidente`, `ticket_solicitud`, `comentario_ticket`, `ticket_aprobacion`, `estado_ticket`, `prioridad_ticket` | Ciclo de vida transaccional, estados, historial de comentarios públicos y notas técnicas privadas. |
 | **Catálogo & SLA** | `servicio_catalogo`, `servicio_catalogo_perfiles`, `servicio_workflow_paso`, `categoria_servicio`, `sla_objetivo`, `acuerdo_nivel_operativo` | Portafolio de servicios, matriz de prioridad SLA, pasos de aprobación y horarios de atención. |
-| **Cambios (CAB)** | `cambio`, `cambio_aprobacion`, `cab_reunion`, `cab_voto`, `periodos_congelamiento`, `cambio_plantilla`, `cambio_modelo_estandar` | Expediente de RFC, evaluación de riesgo, agenda y votación CAB, ventanas blackout y revisiones PIR. |
+| **Cambios (CAB)** | `cambio`, `cambio_aprobacion`, `cab_reunion`, `cab_voto`, `cambio_plantilla`, `cambio_modelo_estandar` | Expediente de RFC, evaluación de riesgo, agenda y votación CAB y revisiones PIR. |
 | **Problemas** | `problema`, `problema_incidente`, `problema_analisis`, `error_conocido`, `problema_categoria_causa` | Registro de problemas, correlación de incidentes, hallazgos RCA 5-Why/Ishikawa y repositorio KEDB. |
 | **Activos (HAM/SAM)** | `activo`, `activo_componente`, `licencia_software`, `licencia_asignacion`, `contrato_ti`, `activo_baja_registro` | Inventario patrimonial por serie, asignación a custodios, semáforo SAM de licencias y certificados de baja. |
 | **CMDB** | `elemento_configuracion`, `ci_clase`, `ci_relacion`, `ci_tipo_relacion`, `cmdb_linea_base`, `cmdb_inexactitud` | SACM: catálogo de CIs, aristas del grafo topológico, auditoría de líneas base y control de exactitud. |
 | **Conocimiento** | `articulo_conocimiento`, `articulo_categoria`, `articulo_revision`, `articulo_voto` | Repositorio KCS, categorías jerárquicas, flujo de aprobación editorial y votos de utilidad. |
 | **Identidades & IAM** | `usuario`, `perfiles`, `usuario_perfiles`, `perfiles_permisos`, `token_recuperacion_clave` | Directorio institucional de colaboradores, roles funcionales RBAC y tokens temporales SMTP. |
-| **Organización** | `departamento_ti`, `departamento_empresa`, `tecnico_departamento`, `tecnico_turno`, `tecnico_ausencia` | Grupos resolutores TI N1/N2/N3, jefaturas de área, planificación de turnos y registro de ausencias. |
+| **Organización** | `departamento_ti`, `departamento_empresa`, `tecnico_departamento`, `tecnico_detalle`, `tecnico_ausencias` | Grupos resolutores TI N1/N2/N3, jefaturas de área, ficha del técnico y registro de ausencias. |
 | **Menú Dinámico** | `opciones_menu`, `opciones_menu_perfiles`, `configuracion_sistema` | Catálogo único de 230 opciones de menú lateral y matriz de visibilidad de 393 asignaciones por rol. |
 
 ---
@@ -466,7 +467,7 @@ La suite oficial ejecuta 30 pruebas automatizadas contra la base de datos y la A
 6. Validación de esquema dinámico Zod al enviar requerimiento.
 7. Creación de ticket y cálculo de fecha límite hábil según matriz SLA.
 8. Despacho y autoasignación de ticket a técnico de soporte.
-9. Validación de regla RN-16 (bloqueo al intentar tomar más de 5 tickets activos).
+9. Validación de regla RN-16 (bloqueo al intentar tomar un ticket con el tope de la ficha alcanzado).
 10. Registro de comentario público en bitácora de ticket.
 11. Registro de nota técnica privada y comprobación de que el solicitante no puede leerla.
 12. Resolución técnica de ticket con registro de diagnóstico.
@@ -477,7 +478,7 @@ La suite oficial ejecuta 30 pruebas automatizadas contra la base de datos y la A
 17. Bloqueo de cierre de problema si no cuenta con causa raíz confirmada.
 18. Publicación de solución temporal (*workaround*) en la KEDB.
 19. Creación de Solicitud de Cambio (RFC) Normal con plan de contingencia (*rollback*).
-20. Detección automática de colisiones con periodos de congelamiento (*freeze*).
+20. Detección de cruces entre cambios programados sobre un mismo CI.
 21. Sesión y registro de voto colegiado de miembro del comité CAB.
 22. Transición automática de estado de RFC al alcanzar el quórum aprobatorio.
 23. Alta patrimonial de activo TI con número de serie y custodio asignado.
@@ -516,7 +517,7 @@ Para garantizar total autonomía y cero bloqueos entre los cinco integrantes del
 - **Miguel:** Lidera el Núcleo Transaccional, los frentes operativos de Incidentes y Solicitudes, la Analítica y Reportes centralizados, el monitoreo en Operación, la gobernanza de Plataforma y la infraestructura transversal (`src/shared/lib`).
 - **Lourdes:** Lidera la Oferta de Servicios y Recursos TI, consolidando el Catálogo de Servicios, Acuerdos SLA/OLA/UC, Diseñador de Formularios Dinámicos, el Inventario Patrimonial de Activos (HAM), el control de licencias (SAM) y la gestión de bajas seguras.
 - **Alexis / Darhien:** Lidera la Estabilidad y Gestión del Conocimiento, gobernando el proceso de Problemas, la metodología de análisis de causa raíz (RCA 5-Why / Ishikawa), la Base de Errores Conocidos (KEDB) y el ciclo editorial de artículos KCS v6.
-- **Junior:** Lidera la Ciberseguridad, Directorio Maestro y Terceros, gobernando la autenticación ISO 27001 en Seguridad, el directorio corporativo en Identidades (IAM), los grupos resolutores, turnos y ausencias en Organización, y la homologación de contratistas en Proveedores.
+- **Junior:** Lidera la Ciberseguridad, Directorio Maestro y Terceros, gobernando la autenticación ISO 27001 en Seguridad, el directorio corporativo en Identidades (IAM), los grupos resolutores, técnicos y ausencias en Organización, y la homologación de contratistas en Proveedores.
 - **Nain:** Lidera el Control de Infraestructura y Producción, gobernando el ciclo completo de Habilitación del Cambio (*Change Enablement*), comités CAB/ECAB, ventanas de freeze, y la Gestión de Configuración (CMDB) con su catálogo de CIs y grafo topológico de impacto.
 
 ---

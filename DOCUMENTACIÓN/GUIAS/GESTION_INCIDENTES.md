@@ -64,7 +64,7 @@ Cada prioridad define su SLA. Si el **servicio** tiene SLA propio, ese tiene pri
 - El ticket entra al **grupo resolutor del servicio**, o a la **Mesa de Ayuda (N1)** si no tiene servicio. El usuario no elige el grupo técnico.
 - Formas de asignarlo:
   - **Tomarlo**: un técnico lo toma de la cola de su grupo (`tomarTicketDeMesa`). La operación es atómica: si dos lo intentan a la vez, solo uno lo consigue.
-  - **Asignarlo**: el Supervisor o el Administrador lo asigna desde el **Centro de asignación**. Se valida la **carga máxima** del técnico (RN-16).
+  - **Asignarlo**: el Supervisor o el Administrador lo asigna desde el **Centro de asignación**. Se valida que el técnico no haya alcanzado su **tope de tickets activos** y que no esté ausente ni de vacaciones (RN-16, RN-17).
   - **Autoasignarse** al registrarlo, si quien lo registra es soporte.
 - Al asignar un técnico por primera vez, el ticket pasa de **Abierto → Asignado**.
 
@@ -152,7 +152,7 @@ Cuando el impacto es crítico y generalizado (por ejemplo, la caída de un servi
 - Después, el detalle del incidente muestra el enlace **"Problema: PRB-…"**.
 - **Importante:** el incidente **sigue su curso**. Se puede resolver con un *workaround* aunque el problema siga en investigación.
 
-**Cómo (proactivo):** Gestión de Problemas detecta **candidatos** agrupando incidentes repetidos por servicio, categoría, CI o código de resolución, según las **reglas de detección** (por ejemplo, 3 incidentes del mismo servicio en 24 h). Las reglas **no crean problemas solas**: el Gestor de Problemas revisa cada candidato y, si corresponde, lo convierte en problema vinculando todos esos incidentes.
+**Cómo (proactivo):** el panel de Gestión de Problemas muestra los servicios, categorías o CI con más incidentes. Si el Gestor de Problemas ve un patrón, registra el problema y vincula esos incidentes.
 
 **Retorno:** cuando el problema publica un **error conocido (KEDB)**, los técnicos usan su *workaround* para resolver más rápido los incidentes futuros.
 

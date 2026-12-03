@@ -20,10 +20,10 @@ En las organizaciones medianas y grandes, los departamentos de TI suelen enfrent
 FlowDesk ITSM resuelve estos problemas estructurales proporcionando:
 
 1. **Un Portal Único de Autoservicio:** Los usuarios finales disponen de un catálogo visual interactivo de servicios clasificados por categorías, con búsqueda predictiva y formularios dinámicos validados en tiempo real.
-2. **Despacho Técnico Inteligente y Equitativo:** Los tickets se dirigen automáticamente a grupos resolutores especializados (N1, N2, N3), balanceando la carga según turnos laborales, guardias y ausencias médicas o vacaciones del personal técnico.
-3. **Cumplimiento Estricto de SLAs con Temporización Hábil:** Cálculo automático de tiempos límite de primera respuesta y resolución que descuenta rigurosamente fines de semana y feriados oficiales, emitiendo alertas preventivas al 75% y 80% de consumo del tiempo antes de que ocurra una brecha de servicio.
+2. **Despacho Técnico Inteligente y Equitativo:** Los tickets se dirigen automáticamente a grupos resolutores especializados (N1, N2, N3), respetando el tope de tickets activos de cada técnico y excluyendo a quienes están ausentes o de vacaciones.
+3. **Cumplimiento Estricto de SLAs:** Cálculo automático de tiempos límite de primera respuesta y resolución en horas corridas, que se detiene mientras el ticket está En espera, emitiendo alertas preventivas al 75% y 80% de consumo del tiempo antes de que ocurra una brecha de servicio.
 4. **Erradicación Definitiva de Fallas Recurrentes:** Módulo dedicado de Gestión de Problemas con metodología de los 5 Porqués, análisis de línea de tiempo y Base de Datos de Errores Conocidos (KEDB) con soluciones temporales (*workarounds*) indexadas para los técnicos.
-5. **Control de Cambios Colegiado sin Colisiones:** Matriz de evaluación de riesgo, verificación automática contra ventanas de congelamiento (*freeze*) y panel virtual para el Comité Asesor de Cambios (CAB) con registro de votación formal y planes de contingencia (*rollback*) obligatorios.
+5. **Control de Cambios Colegiado sin Colisiones:** Matriz de evaluación de riesgo, detección de cruces entre cambios sobre un mismo CI y panel virtual para el Comité Asesor de Cambios (CAB) con registro de votación formal y planes de contingencia (*rollback*) obligatorios.
 6. **Gobierno de Activos y Licenciamiento SAM:** Inventario físico de equipos con número de serie, marca, modelo y custodio asignado, junto a un semáforo de cumplimiento SAM que previene la sobreasignación de licencias de software.
 7. **Visión Topológica de Infraestructura (CMDB):** Grafo interactivo de dependencias entre Elementos de Configuración (CIs) que permite simular la caída de un servidor o switch y predecir qué servicios de negocio se verán afectados aguas abajo (*downstream*).
 8. **Segregación Estricta de Funciones (SoD) y Auditoría ISO 27001:** Políticas que impiden que un colaborador apruebe sus propias solicitudes o autorice cambios sobre componentes que él mismo administra, con bitácora forense inmutable de eventos.
@@ -43,7 +43,6 @@ El repositorio cuenta con métricas consolidadas verificables directamente en la
 | **Páginas bajo /plataforma** | **68** | 58 pantallas de menú + 10 rutas permitidas sin menú |
 | **Tablas Base en Esquema Público** | **133** | `information_schema.tables` (`table_schema = 'public'`, R6 preservado) |
 | **Capacidades Semánticas RBAC** | **56** | Constante `CAPACIDADES` en `src/shared/lib/capacidades.ts` |
-| **Canales de Notificación** | **Solo In-App** | Centro de Notificaciones unificado (#21265) |
 
 ---
 
@@ -69,7 +68,7 @@ El sistema opera bajo un modelo de Control de Acceso Basado en Roles (**RBAC**) 
 1. **Administrador (`/plataforma/operacion/paneles/administrador`):**  
    Gobierno general de la plataforma, configuración de identidades, taxonomía de categorías, diseñador dinámico de formularios, Acuerdos SLA y visualización de logs de auditoría.
 2. **Técnico (`/plataforma/operacion/paneles/tecnico`):**  
-   Mesa de trabajo resolutora (Nivel 1, 2 y 3). Autoasignación de casos de su departamento (máximo 5 tickets simultáneos según regla RN-16), diagnóstico técnico, aplicación de soluciones temporales KEDB y resolución de incidentes/solicitudes.
+   Mesa de trabajo resolutora (Nivel 1, 2 y 3). Autoasignación de casos de su departamento (hasta el tope de tickets activos de su ficha, regla RN-16), diagnóstico técnico, aplicación de soluciones temporales KEDB y resolución de incidentes/solicitudes.
 3. **Solicitante (`/plataforma/operacion/paneles/solicitante`):**  
    Portal de autoservicio para colaboradores de la empresa. Exploración del catálogo, creación asistida de pedidos, bandeja de seguimiento personal "Mis Tickets", visualizador con línea de tiempo (*stepper*) y calificación de atención CSAT.
 4. **Supervisor (`/plataforma/operacion/paneles/supervisor`):**  
@@ -81,7 +80,7 @@ El sistema opera bajo un modelo de Control de Acceso Basado en Roles (**RBAC**) 
 7. **Aprobador / Miembro del CAB (`/plataforma/operacion/paneles/aprobador`):**  
    Participación en el Comité Asesor de Cambios (CAB). Evaluación de Solicitudes de Cambio (RFC), análisis de riesgos, planes de pruebas, planes de marcha atrás (*rollback*) y emisión de dictamen colegiado.
 8. **Gestor de Cambios (`/plataforma/operacion/paneles/gestor-cambios`):**  
-   Coordinador del proceso de Habilitación del Cambio (*Change Enablement*). Convoca reuniones CAB, gestiona el calendario de producción, administra periodos de congelamiento (*freeze*) y conduce la Revisión Post-Implementación (PIR).
+   Coordinador del proceso de Habilitación del Cambio (*Change Enablement*). Convoca reuniones CAB, gestiona el calendario de cambios y conduce la Revisión Post-Implementación (PIR).
 9. **Gestor de Activos (`/plataforma/operacion/paneles/gestor-activos`):**  
    Administrador de inventario patrimonial (HAM) y licenciamiento de software (SAM). Control de altas, stock en almacén, equipos asignados, mantenimientos en taller, semáforo SAM de licencias y bajas seguras.
 10. **Gestor de Problemas (`/plataforma/operacion/paneles/gestor-problemas`):**  
@@ -107,7 +106,7 @@ La lógica de negocio se encuentra particionada en 16 módulos de dominio indepe
 | 10 | **conocimiento**| `src/modules/conocimiento` | Base de conocimientos KCS v6, ciclo editorial, búsqueda predictiva y votos de utilidad. | Alexis / Darhien |
 | 11 | **seguridad** | `src/modules/seguridad` | Portal de autenticación, hash bcrypt, JWT, captcha, sesiones protegidas y recuperación de clave. | Junior |
 | 12 | **identidades**| `src/modules/identidades` | Directorio corporativo de usuarios, asignación de perfiles RBAC y desbloqueo seguro. | Junior |
-| 13 | **organizacion**| `src/modules/organizacion` | Departamentos empresa, grupos de soporte TI N1/N2/N3, balanceo de carga, turnos y ausencias. | Junior |
+| 13 | **organizacion**| `src/modules/organizacion` | Departamentos empresa, grupos de soporte TI N1/N2/N3, ficha del técnico (tope de carga y disponibilidad) y ausencias. | Junior |
 | 14 | **proveedores** | `src/modules/proveedores` | Directorio de contratistas tecnológicos, contratos de soporte externo (UC) y evaluación continua. | Junior |
 | 15 | **cambios** | `src/modules/cambios` | Solicitudes de Cambio (RFC), matriz de autoridad CAB/ECAB, calendario y ventanas freeze. | Nain |
 | 16 | **cmdb** | `src/modules/cmdb` | Configuración SACM, catálogo de CIs, topología de dependencias e impacto en cascada. | Nain |
@@ -288,7 +287,7 @@ El equipo de desarrollo se organiza bajo la metodología Scrum con propiedad de 
 | **Miguel** | **Tech Lead & Núcleo Operativo:** Motor base de tickets, mesas operativas, resiliencia, analítica central y gobernanza técnica. | `tickets`, `incidentes`, `solicitudes`, `reportes`, `operacion`, `plataforma` y `shared/lib` |
 | **Lourdes** | **Servicios y Gestión de Activos TI:** Portafolio del catálogo, Acuerdos SLA/OLA/UC, inventario patrimonial (HAM) y licencias (SAM). | `servicios`, `activos` |
 | **Alexis / Darhien** | **Problemas y Gestión del Conocimiento:** Análisis RCA (5 Porqués / Ishikawa), Base KEDB de errores conocidos y base KCS. | `problemas`, `conocimiento` |
-| **Junior** | **Ciberseguridad, Identidades (IAM) y Organización:** Autenticación ISO 27001, roles RBAC, grupos resolutores, turnos y proveedores. | `seguridad`, `identidades`, `organizacion`, `proveedores` |
+| **Junior** | **Ciberseguridad, Identidades (IAM) y Organización:** Autenticación ISO 27001, roles RBAC, grupos resolutores, técnicos y proveedores. | `seguridad`, `identidades`, `organizacion`, `proveedores` |
 | **Nain** | **Habilitación del Cambio y CMDB:** Ciclo de RFCs, Comité Asesor CAB/ECAB, calendario de freeze, CIs y topología de impacto. | `cambios`, `cmdb` |
 
 ---
@@ -299,7 +298,7 @@ Para profundizar en cualquier aspecto del sistema, consulte los documentos norma
 
 - [Arquitectura y Código](./DOCUMENTACIÓN/ARQUITECTURA_Y_CODIGO.md) — Explicación profunda de contratos, vertical slice, base de datos y diseño interno.
 - [Menús y Perfiles](./DOCUMENTACIÓN/MENUS_Y_PERFILES.md) — Detalle de los 10 roles, matriz SoD y árbol de navegación de 230 opciones.
-- [Requerimientos](./DOCUMENTACIÓN/REQUERIMIENTOS.md) — Especificación de Requerimientos Funcionales, No Funcionales y Reglas de Negocio (RN-01 a RN-48).
+- [Requerimientos](./DOCUMENTACIÓN/REQUERIMIENTOS.md) — Especificación de Requerimientos Funcionales, No Funcionales y Reglas de Negocio (RF-01 a RF-62, RNF-01 a RNF-08, RN-01 a RN-60), de los que derivan las 81 historias de usuario.
 - [Historias de Usuario](./DOCUMENTACIÓN/HISTORIAS_DE_USUARIO.md) — 41 historias de usuario atómicas estructuradas (39 HECHO, 2 PRODUCT BACKLOG) con criterios Given-When-Then.
 - [Matriz de Trazabilidad](./DOCUMENTACIÓN/TRAZABILIDAD.md) — Trazabilidad bidireccional entre requerimientos, reglas, código y evidencias.
 - [Plan de Equipo y Scrum](./DOCUMENTACIÓN/PLAN_EQUIPO_Y_SCRUM.md) — Ceremonias Scrum, flujo Git, quality gates y aislamiento entre ramas.

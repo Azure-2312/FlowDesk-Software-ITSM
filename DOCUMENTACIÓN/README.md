@@ -51,7 +51,7 @@ En el mercado empresarial contemporáneo conviven diversos gigantes de software 
 - **Perfil:** Suite líder en atención omnicanal al cliente final (B2C / B2B) mediante tickets, chat, mensajería y telefonía.
 - **Fortalezas:** Excelente interfaz conversacional, alta velocidad de implementación y capacidades avanzadas de mensajería multicanal.
 - **Puntos Críticos y Desventajas:**
-  - **Inadecuado para Procesos ITIL Avanzados:** No fue diseñado como una suite ITSM corporativa. Carece de una CMDB relacional nativa con análisis topológico de impacto, no implementa formalmente la gestión de cambios colegiada (comité CAB, ventanas de mantenimiento y períodos de congelamiento *freeze*), ni contempla la gestión estructurada de problemas con base de errores conocidos (KEDB).
+  - **Inadecuado para Procesos ITIL Avanzados:** No fue diseñado como una suite ITSM corporativa. Carece de una CMDB relacional nativa con análisis topológico de impacto, no implementa formalmente la gestión de cambios colegiada (comité CAB y calendario de cambios), ni contempla la gestión estructurada de problemas con base de errores conocidos (KEDB).
 
 #### D. Freshservice y BMC Helix
 - **Freshservice (Freshworks):** Alternativa SaaS moderna y amigable orientada a medianas empresas. Aunque ofrece una experiencia de usuario limpia, impone límites rígidos en personalización profunda de modelos relacionales y cobra suplementos sustanciales por módulos avanzados de activos y orquestación.
@@ -96,11 +96,11 @@ Las organizaciones de hoy se encuentran atrapadas en una encrucijada: o contrata
 | **Modelo de Costos** | 100-250 USD/agente/mes | 20-55 USD/agente/mes | 55-115 USD/agente/mes | **Cero costos de licenciamiento (Open Source / On-Premise)** |
 | **Arquitectura de Código** | Scripts dispersos en BD | Monolito de Plugins | Microservicios SaaS | **Vertical Slice Modular desacoplado** |
 | **Modelo de Datos** | CSDM propietario | Tablas genéricas de Jira | Entidades planas | **Modelo Relacional C normalizado (PostgreSQL)** |
-| **Gestión de Cambios CAB** | Nativa pero compleja | Requiere add-ons | Ausente | **Nativa con SoD, votación colegiada y calendario freeze** |
+| **Gestión de Cambios CAB** | Nativa pero compleja | Requiere add-ons | Ausente | **Nativa con SoD, votación colegiada y calendario de cambios** |
 | **Gestión de Problemas / KEDB** | Nativa | Básica | Inexistente | **Nativa con Ishikawa, 5 Porqués y Workarounds KEDB** |
 | **Gestión de Activos (HAM/SAM)** | Módulo adicional de pago | Módulo Assets de pago | Inexistente | **Nativa integrada: Ciclo de vida, licencias y custodios** |
 | **Topología CMDB y Grafo** | Discovery costoso | Básica | Inexistente | **Nativa con CTE recursivo y detección de ciclos** |
-| **SLA en Horario Hábil** | Configurable | Básico | Básico | **Nativo con calendario laboral y exclusión de feriados** |
+| **SLA con Pausa por Espera** | Configurable | Básico | Básico | **Nativo: horas corridas, pausa En espera y alertas preventivas** |
 | **Seguridad y Auditoría** | Avanzada | Moderada | Moderada | **ISO 27001 nativa: JWT deslizante, rate limit, bitácora** |
 
 ---
@@ -114,7 +114,7 @@ FlowDesk ITSM es una plataforma integral de software orientada a la gobernanza, 
 
 ### 2.2. Problemas Críticos que Resuelve en la Operación Diaria
 1. **Erradicación de la "Caja Negra" de Atención:** En organizaciones sin un ITSM formal, las solicitudes técnicas se gestionan mediante correos electrónicos, llamadas telefónicas o mensajes informales de chat. Esto provoca solicitudes perdidas, nula visibilidad del estado de atención, duplicación de esfuerzos y frustración en el personal de negocio. FlowDesk canaliza el 100% de la demanda a través de un Portal de Autoservicio con formularios estructurados y seguimiento transparente en tiempo real.
-2. **Control Inquebrantable de Plazos (SLA Dinámico en Horas Hábiles):** Las herramientas genéricas calculan los tiempos de atención en horas cronológicas continuas, penalizando injustamente a los técnicos durante fines de semana, noches o días festivos. FlowDesk implementa un motor de cálculo matemático que descuenta de forma automática los períodos no laborables, las pausas justificadas por espera de usuario y el calendario oficial de feriados institucionales, emitiendo alarmas visuales tempranas al 75% y 90% del plazo.
+2. **Control Inquebrantable de Plazos (SLA con Pausa Justificada):** FlowDesk calcula los plazos de primera respuesta y resolución en horas corridas y detiene el reloj solo mientras el ticket está En espera por un motivo justificado (solicitante, proveedor, repuesto o autorización), emitiendo alarmas visuales tempranas antes del vencimiento.
 3. **Segregación de Funciones y Cumplimiento Normativo Auditado (SoD e ISO 27001):** En sistemas mal controlados, el mismo usuario que solicita un permiso sensible o la compra de un servidor suele tener la capacidad de autoaprobarse o ejecutar la acción técnica. FlowDesk aplica restricciones estrictas de Segregación de Funciones (*Segregation of Duties* - SoD) a nivel de servidor: ningún usuario puede aprobar sus propios requerimientos, los técnicos no modifican SLAs y los auditores operan bajo un esquema inquebrantable de solo lectura (*read-only*).
 4. **Unificación Total del Ecosistema de TI (Incidentes, Cambios, Activos y CMDB):** Los incidentes no ocurren en el vacío; se originan por cambios no autorizados en la infraestructura o por fallas en activos físicos deteriorados. FlowDesk conecta el ciclo de vida del incidente con la Base de Datos de Gestión de la Configuración (CMDB), permitiendo al analista visualizar qué servidor o aplicación causó la falla, qué cambios recientes se desplegaron sobre él y qué impacto colateral se propaga en cascada sobre los servicios del negocio.
 5. **Capitalización del Conocimiento Organizacional (KEDB y KCS):** Evita reinventar la rueda ante problemas recurrentes. Cuando un problema técnico complejo es investigado, el equipo documenta la solución temporal (*Workaround*) y el error conocido (*Known Error*) en la base KEDB, poniéndola a disposición inmediata de los analistas de primera línea para resolver incidentes futuros en cuestión de minutos.
@@ -150,7 +150,7 @@ El Solicitante es el usuario de negocio o cliente interno de la organización. S
   - *Mi trabajo:* Panel del solicitante, Mis solicitudes y fallas, Encuestas pendientes.
   - *Mesa de Servicio:* Catálogo de Servicios, Reportar Falla Técnica (Incidente), Solicitar Servicio, Mis Tickets.
   - *Conocimiento:* Base de Conocimiento de Autoayuda (Artículos públicos).
-  - *Mi cuenta:* Mi perfil, Seguridad, Preferencias de notificación.
+  - *Mi cuenta:* Mi perfil y Seguridad.
 
 #### Flujos Operativos Paso a Paso
 
@@ -198,7 +198,7 @@ El Solicitante es el usuario de negocio o cliente interno de la organización. S
 
 ##### E. Aceptación de la Solución y Encuesta de Satisfacción (CSAT)
 1. Cuando el técnico concluye la atención, el ticket pasa a estado \`resuelto\`.
-2. El solicitante recibe un aviso en pantalla y una notificación por correo electrónico.
+2. El solicitante ve el cambio de estado y la solución en la bitácora de su ticket (Mis incidentes o Mis solicitudes).
 3. Al entrar al ticket, se le presentan dos opciones:
    - **Confirmar Solución y Calificar:** Si la falla fue superada, califica el servicio con 1 a 5 estrellas, selecciona etiquetas de percepción ("Rapidez", "Amabilidad", "Eficacia") e ingresa un comentario final. Al confirmar, el ticket pasa inmediatamente a estado \`cerrado\`.
    - **Reclamar y Reabrir:** Si la falla persiste, hace clic en "La solución no funcionó", ingresa obligatoriamente el motivo de reapertura y el ticket retorna al estado \`en_progreso\` asignado al mismo técnico, reactivando los cronómetros de SLA.
@@ -219,7 +219,7 @@ El Técnico es el agente resolutor de primera línea (N1) o especialista de sopo
   - *Problemas:* Consultar Problemas Conocidos (KEDB), Reportar Candidato a Problema.
   - *Activos y CMDB:* Inventario de Activos asignados a soporte, Mantenimiento preventivo.
   - *Conocimiento:* Base de Conocimiento, Crear nuevo artículo técnico.
-  - *Mi cuenta:* Perfil, Disponibilidad operativa (activo/receso/turno).
+  - *Mi cuenta:* Perfil, Disponibilidad operativa (disponible, en atención, en guardia, en receso).
 
 #### Flujos Operativos Paso a Paso
 
@@ -283,7 +283,7 @@ El Supervisor es el líder operativo de la mesa de ayuda. Su función no es aten
 #### Acceso y Navegación
 - **Ruta de Entrada Canónica:** \`/plataforma/operacion/paneles/supervisor\`.
 - **Opciones de Menú Disponibles:**
-  - *Mi trabajo:* Panel del supervisor, Monitor de Colas en Tiempo Real, Asignación y Rebalanceo, Monitoreo de Turnos y Ausencias.
+  - *Mi trabajo:* Panel del supervisor, Monitor de Colas en Tiempo Real, Asignación y Rebalanceo, Ausencias de técnicos.
   - *Mesa de Servicio:* Gestión Integral de Incidentes, Gestión de Solicitudes, Auditoría Operativa de Tickets, Control de Alarmas de SLA.
   - *Cambios:* Aprobación Técnica de Cambios Estándar y Menores, Calendario de Cambios.
   - *Problemas:* Asignación de Casos de Problema a Especialistas.
@@ -308,7 +308,7 @@ El Supervisor es el líder operativo de la mesa de ayuda. Su función no es aten
 
 ##### A. Monitoreo en Tiempo Real y Balanceo de Carga (WIP)
 1. El supervisor accede al "Tablero de Carga y Capacidad" en su consola.
-2. Visualiza la matriz de técnicos activos, su estado de turno (disponible, en atención, en receso) y el número de tickets asignados en progreso (*Work In Progress* - WIP).
+2. Visualiza la matriz de técnicos activos, su disponibilidad (disponible, en atención, en guardia, en receso) y el número de tickets activos frente a su tope (*Work In Progress* - WIP).
 3. Si un técnico acumula un número excesivo de casos mientras otro tiene baja asignación, selecciona los tickets en exceso y ejecuta una **Reasignación Asistida**, seleccionando al técnico con menor carga disponible dentro del grupo de competencia adecuado.
 
 ##### B. Intervención Preventiva ante Alarmas de SLA (Umbrales 75% y 90%)
@@ -343,7 +343,7 @@ El Gestor de Área representa a las jefaturas y gerencias de las unidades funcio
   - *Cambios:* Aprobaciones de negocio para cambios en sistemas departamentales.
   - *Activos y CMDB:* Inventario de activos asignados al personal de mi área.
   - *Reportes:* Reporte mensual de cumplimiento de servicio a mi área.
-  - *Mi cuenta:* Perfil, Delegación temporal de firma de aprobación por vacaciones.
+  - *Mi cuenta:* Perfil y Seguridad.
 
 #### Flujos Operativos Paso a Paso
 
@@ -371,12 +371,7 @@ El Gestor de Área representa a las jefaturas y gerencias de las unidades funcio
    - **Rechazar:** Presiona "Rechazar Solicitud". El sistema exige de manera obligatoria redactar el motivo del rechazo. El ticket finaliza su ciclo de vida como cancelado/rechazado, notificando al empleado las razones de la negativa y evitando cualquier consumo innecesario de tiempo por parte del equipo de TI.
 
 ##### B. Principio de Segregación de Funciones (SoD) en Aprobaciones
-- Si el propio Gestor de Área radica una solicitud para sí mismo (ej. solicita un nuevo portátil corporativo), el sistema aplica la regla **RN-06 / RN-21 de Segregación de Funciones**: el software deshabilita automáticamente los botones de aprobación para ese ticket específico. El gestor no puede autoaprobarse; la solicitud se enruta jerárquicamente a la gerencia superior o al suplente configurado.
-
-##### C. Delegación Temporal de Autoridad por Vacaciones o Licencia
-1. Antes de iniciar un período de ausencia, el Gestor de Área accede a \`/plataforma/mi-cuenta/delegacion\`.
-2. Selecciona a un colega con rango equivalente como aprobador interino e indica el rango de fechas de inicio y fin.
-3. Durante ese lapso, todas las solicitudes dirigidas a su área se duplican en la bandeja del interino con registro auditado en la tabla \`auditoria_sistema\`.
+- Si el propio Gestor de Área radica una solicitud para sí mismo (ej. solicita un nuevo portátil corporativo), el sistema aplica la regla **RN-04 de Segregación de Funciones**: el software deshabilita automáticamente los botones de aprobación para ese ticket específico y el servidor rechaza la autoaprobación.
 
 ---
 
@@ -465,7 +460,7 @@ El Aprobador CAB (*Change Advisory Board Member*) es un especialista de alto niv
                            │
          ├── Revisa: Plan de Implantación detallado
          ├── Revisa: Plan de Marcha Atrás (Rollback) probado
-         ├── Revisa: Ventana de Mantenimiento y Conflicto Freeze
+         ├── Revisa: Ventana propuesta y cruces con otros cambios
          └── Revisa: CIs de la CMDB y Servicios afectados
                            │
                            ▼
@@ -506,7 +501,7 @@ El Gestor de Cambios es el custodio del proceso de Habilitación del Cambio (*Ch
 - **Ruta de Entrada Canónica:** \`/plataforma/operacion/paneles/gestor-cambios\`.
 - **Opciones de Menú Disponibles:**
   - *Mi trabajo:* Panel del gestor de cambios, Coordinación del CAB, Calendario de intervenciones.
-  - *Cambios:* Registro maestro de RFCs, Calendario hacia Adelante (FSC), Períodos de Congelamiento (*Freeze*), Programación de Ventanas de Mantenimiento, Revisiones Post-Implementación (PIR), Modelos de Cambio Estándar.
+  - *Cambios:* Registro maestro de RFCs, Calendario hacia Adelante (FSC), Revisiones Post-Implementación (PIR), Modelos de Cambio Estándar.
   - *Reportes:* Métricas de cambios, Tasa de cambios exitosos vs. fallidos, Incidentes atribuibles a cambios.
   - *Mi cuenta:* Perfil y seguridad.
 
@@ -517,7 +512,7 @@ El Gestor de Cambios es el custodio del proceso de Habilitación del Cambio (*Ch
                         │
       1. Recepción y Clasificación: ¿Estándar, Normal o Emergencia?
                         │
-      2. Planificación en Calendario FSC: Detección de Conflictos / Freeze
+      2. Planificación en Calendario FSC: Detección de Conflictos
                         │
       3. Coordinación y Dictamen del Comité CAB
                         │
@@ -533,11 +528,10 @@ El Gestor de Cambios es el custodio del proceso de Habilitación del Cambio (*Ch
    - **Cambio Normal:** Requiere evaluación técnica completa, análisis de riesgos, programación en el calendario FSC y dictamen formal del comité CAB.
    - **Cambio de Emergencia:** Diseñado para solucionar un incidente P1 activo o vulnerabilidad crítica de seguridad. Omite los plazos ordinarios y convoca de inmediato al Comité de Emergencia (ECAB) para aprobación express verbal o digital.
 
-##### B. Administración del Calendario hacia Adelante (FSC) y Reglas de Freeze
+##### B. Administración del Calendario hacia Adelante (FSC)
 1. El gestor accede a \`/plataforma/cambios/calendario\`.
-2. La vista expone un calendario interactivo con las ventanas de mantenimiento autorizadas.
+2. La vista expone un calendario interactivo con los cambios aprobados, programados y en ejecución.
 3. **Detección Automática de Conflictos:** Si dos ingenieros intentan programar cambios simultáneos sobre el mismo CI o servidores interconectados en la CMDB, el motor de colisiones de FlowDesk emite una advertencia visual inmediata.
-4. **Configuración de Períodos de Congelamiento (*Change Freeze*):** Durante fechas críticas para el negocio (ej. Black Friday, cierre fiscal o balance anual), el gestor establece una regla de congelamiento en el sistema. Mientras la regla esté activa, la plataforma bloquea la programación de cambios normales en las fechas restringidas, permitiendo exclusivamente cambios de emergencia debidamente autorizados por la alta dirección.
 
 ##### C. Consolidación del Dictamen CAB y Autorización de Despliegue
 1. Al concluir la votación del comité, el gestor evalúa la matriz de votos registrados.
@@ -694,15 +688,15 @@ El Administrador es la máxima autoridad técnica y funcional sobre la plataform
 - **Opciones de Menú Disponibles:**
   - *Mi trabajo:* Panel maestro de administración, Métricas globales de salud del sistema, Alertas de infraestructura.
   - *Mesa de Servicio:* Diseñador de Formularios de Incidentes y Solicitudes, Gestión de Categorías del Catálogo, Flujo de Estados y Transiciones de Tickets.
-  - *Cambios:* Plantillas y Tipos de RFC, Políticas de Notificación de Cambios.
+  - *Cambios:* Plantillas y Tipos de RFC, Comités CAB y flujo de evaluación.
   - *Problemas:* Plantillas de RCA, Parámetros de la KEDB.
-  - *Catálogo de Servicios:* Diseñador del Catálogo, Políticas de SLA (Horas hábiles, Feriados nacionales).
+  - *Catálogo de Servicios:* Diseñador del Catálogo, Políticas de SLA (objetivos y umbrales de alerta).
   - *Organización:* Sedes, Departamentos de la empresa, Grupos Resolutores de TI, Asignación de Supervisores.
   - *Plataforma:*
     - *Identidades:* Gestión de Usuarios, Asignación de Perfiles RBAC, Desbloqueo de cuentas.
     - *Navegación:* Diseñador del Árbol del Menú (\`opciones_menu\`), Matriz de Visibilidad por Perfil (\`opciones_menu_perfiles\`).
     - *Seguridad:* Parámetros de Sesión JWT, Políticas de Fuerza Bruta y Rate Limiting, Verificación de CAPTCHA.
-    - *Auditoría:* Monitor de Eventos Forenses, Políticas de Retención y Purga de Datos.
+    - *Auditoría:* Monitor de Eventos Forenses.
   - *Mi cuenta:* Perfil y seguridad de administrador.
 
 #### Flujos Operativos Paso a Paso
@@ -714,7 +708,7 @@ El Administrador es la máxima autoridad técnica y funcional sobre la plataform
       │
       ├── 2. Diseñador de Formularios: Crea campos dinámicos validados con Zod
       │
-      ├── 3. Calendario y SLAs: Configura feriados y umbrales de horas hábiles
+      ├── 3. SLAs: Configura objetivos de tiempo y umbrales de alerta
       │
       ├── 4. Gestión de Identidades (IAM): Crea usuarios y asigna perfiles RBAC
       │
@@ -725,10 +719,9 @@ El Administrador es la máxima autoridad técnica y funcional sobre la plataform
 1. El administrador accede a \`/plataforma/servicios/gestion\`.
 2. Para cada servicio del catálogo (ej. "Aprovisionamiento de Servidor Cloud"):
    - Establece la categoría jerárquica a la que pertenece.
-   - Define el tiempo máximo comprometido para la **Primera Respuesta** (ej. 2 horas hábiles) y para la **Resolución Definitiva** (ej. 24 horas hábiles).
+   - Define el tiempo máximo comprometido para la **Primera Respuesta** (ej. 2 horas) y para la **Resolución Definitiva** (ej. 24 horas).
    - Asigna el Grupo Resolutor responsable predeterminado (ej. "Equipo de Infraestructura y Redes").
    - Define si el servicio exige aprobación previa obligatoria de la jefatura de área.
-3. En \`/plataforma/admin/sla/calendario\`, actualiza la lista oficial de feriados nacionales e institucionales del año en curso.
 
 ##### B. Diseñador Visual de Formularios Dinámicos con Esquema Zod
 1. Cuando un nuevo proceso requiere campos especiales que no existen en el formulario básico de tickets (ej. un campo para seleccionar "Tamaño de RAM en GB" o "Tipo de Base de Datos"):
@@ -761,7 +754,7 @@ src/modules/
 ├── conocimiento/     # Base de Conocimiento Corporativo y Publicaciones KCS
 ├── identidades/      # Usuarios, Autenticación, Roles y Credenciales
 ├── incidentes/       # Restauración de Interrupciones y Clasificación de Fallas
-├── operacion/        # Paneles de Control Unificados, Turnos y Monitoreo
+├── operacion/        # Paneles de Control Unificados y Monitoreo
 ├── organizacion/     # Sedes, Departamentos, Centros de Costos y Grupos
 ├── plataforma/       # Shell Global, Navegación, Preferencias y Layouts
 ├── problemas/        # Análisis de Causa Raíz (RCA), Ishikawa y KEDB
@@ -821,7 +814,7 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 - **Contratos:**
   - Servidor (\`index.ts\`): \`obtenerCatalogoPublico\`, \`obtenerServicioPorId\`, \`calcularMetaSla\`, \`serviciosGet\`.
   - Cliente (\`ui.ts\`): \`CatalogoAcordeon\`, \`SelectorServicio\`, \`TarjetaServicio\`.
-- **Tablas Relacionales:** \`servicio\`, \`servicio_categoria\`, \`politica_sla\`, \`calendario_feriados\`.
+- **Tablas Relacionales:** \`servicio\`, \`servicio_categoria\`, \`politica_sla\`.
 
 ---
 
@@ -838,12 +831,12 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 
 ### 4.6. Módulo: \`cambios\` (Gestión de Cambios ITIL 4 y CAB)
 - **Dueño del Módulo:** Nain.
-- **Misión Operativa:** Control estricto de todas las modificaciones en la infraestructura de producción mediante Solicitudes de Cambio (RFC). Clasifica cambios en Estándar, Normal y Emergencia. Administra la votación colegiada del comité CAB/ECAB con autoexclusión SoD, el Calendario hacia Adelante (FSC), la detección de colisiones en ventanas de mantenimiento, períodos de congelamiento (*freeze*) y revisiones PIR.
+- **Misión Operativa:** Control estricto de todas las modificaciones en la infraestructura de producción mediante Solicitudes de Cambio (RFC). Clasifica cambios en Estándar, Normal y Emergencia. Administra la votación colegiada del comité CAB/ECAB con autoexclusión SoD, el Calendario hacia Adelante (FSC), la detección de cruces entre cambios sobre un mismo CI y las revisiones PIR.
 - **Estructura Interna:** \`services/cambiosService.ts\`, \`services/cabService.ts\`, \`services/calendarioCambiosService.ts\`, \`services/pirService.ts\`, vistas de calendario interactivo y actas de votación.
 - **Contratos:**
   - Servidor (\`index.ts\`): \`crearRfc\`, \`evaluarVotoCab\`, \`programarCambio\`, \`cerrarCambioConPir\`.
   - Cliente (\`ui.ts\`): \`CalendarioFsc\`, \`PanelVotacionCab\`, \`BadgeTipoCambio\`.
-- **Tablas Relacionales:** \`cambio_rfc\`, \`cambio_votacion_cab\`, \`cambio_ventana_mantenimiento\`, \`cambio_periodo_freeze\`, \`cambio_revision_pir\`.
+- **Tablas Relacionales:** \`cambio_rfc\`, \`cambio_votacion_cab\`, \`cambio_revision_pir\`.
 
 ---
 
@@ -898,7 +891,7 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 - **Contratos:**
   - Servidor (\`index.ts\`): \`crearUsuario\`, \`actualizarUsuario\`, \`asignarPerfilRbac\`, \`cambiarEstadoCuenta\`.
   - Cliente (\`ui.ts\`): \`TablaUsuarios\`, \`SelectorPerfil\`, \`TarjetaUsuario\`.
-- **Tablas Relacionales:** \`usuario\`, \`perfil\`, \`usuario_perfil\`, \`usuario_delegacion\`.
+- **Tablas Relacionales:** \`usuario\`, \`perfil\`, \`usuario_perfil\`.
 
 ---
 
@@ -935,20 +928,20 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 
 ---
 
-### 4.15. Módulo: \`operacion\` (Consolas Unificadas y Turnos)
+### 4.15. Módulo: \`operacion\` (Consolas Unificadas)
 - **Dueño del Módulo:** Miguel.
-- **Misión Operativa:** Aloja los paneles unificados de control de los 10 perfiles bajo la ruta \`/plataforma/operacion/paneles/<rol>\`. Administra la supervisión de turnos de la mesa de ayuda, disponibilidades de los técnicos, relevos de guardia y monitoreo de resiliencia del servicio.
-- **Estructura Interna:** \`views/paneles/\` con las 10 consolas de rol, servicios de turnos y componentes de alarma operativa.
+- **Misión Operativa:** Aloja los paneles unificados de control de los 10 perfiles bajo la ruta \`/plataforma/operacion/paneles/<rol>\`. Muestra la carga y la disponibilidad de los técnicos y el monitoreo de resiliencia del servicio.
+- **Estructura Interna:** \`views/paneles/\` con las 10 consolas de rol y componentes de alarma operativa.
 - **Contratos:**
-  - Servidor (\`index.ts\`): \`obtenerResumenPanelRol\`, \`registrarRelevoTurno\`.
+  - Servidor (\`index.ts\`): \`obtenerResumenPanelRol\`.
   - Cliente (\`ui.ts\`): \`WidgetResumenOperativo\`, \`MonitorAlertasTempranas\`.
-- **Tablas Relacionales:** \`operacion_turno\`, \`operacion_relevo\`, \`operacion_alerta\`.
+- **Tablas Relacionales:** \`ticket\`, \`tecnico_detalle\`, \`tecnico_ausencias\`.
 
 ---
 
 ### 4.16. Módulo: \`plataforma\` (Shell, Navegación y Preferencias)
 - **Dueño del Módulo:** Miguel.
-- **Misión Operativa:** Shell visual global de la aplicación. Provee el Sidebar dinámico alimentado por base de datos (\`opciones_menu\`), el Navbar con notificaciones y cambio de tema, la gestión de preferencias personales del usuario y las guardas de autorización de páginas en el cliente.
+- **Misión Operativa:** Shell visual global de la aplicación. Provee el Sidebar dinámico alimentado por base de datos (\`opciones_menu\`), el Navbar con el cambio de perfil activo y de tema, la gestión de preferencias personales del usuario y las guardas de autorización de páginas en el cliente.
 - **Estructura Interna:** \`components/Sidebar.tsx\`, \`components/Navbar.tsx\`, \`components/LayoutPlataforma.tsx\`, servicios de menú dinámico.
 - **Contratos:**
   - Servidor (\`index.ts\`): \`construirArbolMenuParaUsuario\`, \`obtenerOpcionesMenuActivas\`.
@@ -957,39 +950,15 @@ A continuación se describe la responsabilidad, estructura y tablas de cada mód
 
 ---
 
-### 4.17. Módulo: \`notificaciones\` (Motor de Avisos In-App y Correo)
-- **Dueño del Módulo:** Miguel.
-- **Misión Operativa:** Despacho automatizado de alertas ante eventos del ciclo de vida de los tickets y cambios. Administra las notificaciones en pantalla tipo campana (*In-App bell*) y el envío asíncrono de correos electrónicos transaccionales estructurados con plantillas HTML limpias.
-- **Estructura Interna:** \`services/notificacionesService.ts\`, \`services/emailService.ts\`, \`components/CampanaNotificaciones.tsx\`.
-- **Contratos:**
-  - Servidor (\`index.ts\`): \`despacharNotificacion\`, \`marcarNotificacionLeida\`, \`enviarCorreoTransaccional\`.
-  - Cliente (\`ui.ts\`): \`CampanaNotificaciones\`, \`ListaNotificacionesFlotante\`.
-- **Tablas Relacionales:** \`notificacion\`, \`notificacion_plantilla\`, \`notificacion_registro_envio\`.
-
----
-
 ## 5. Mecanismos y Motores Internos de la Plataforma
 
-### 5.1. Motor Dinámico de SLA en Horario Hábil con Exclusión de Feriados
+### 5.1. Cálculo del SLA y Cierre Tácito
 
-El cómputo de los Acuerdos de Nivel de Servicio en FlowDesk se rige por la regla de negocio **RN-10** y se encuentra implementado con precisión de milisegundos en \`src/shared/lib/sla.ts\`.
-
-#### Parámetros Institucionales:
-- **Jornada Hábil Oficial:** Lunes a Viernes de 08:00:00 a 18:00:00 (10 horas hábiles netas por jornada laboral).
-- **Días Inhábiles:** Sábados y Domingos completos.
-- **Exclusión de Feriados:** El motor descuenta automáticamente los feriados nacionales e institucionales registrados en la tabla \`calendario_feriados\` (ej. 1 de Enero, 1 de Mayo, 28 y 29 de Julio, 25 de Diciembre). Cuenta con una caché en memoria con un tiempo de vida (TTL) de 10 minutos para optimizar las consultas repetitivas.
-
-#### Algoritmo de Adición de Horas Hábiles (\`sumarHorasHabiles\`):
-Dado un instante de inicio $T_0$ y un plazo objetivo de $H$ horas:
-1. Si $T_0$ ocurre antes del inicio de la jornada (antes de las 08:00), se adelanta a las 08:00 del mismo día si es hábil.
-2. Si $T_0$ ocurre después del fin de la jornada (después de las 18:00) o en un día inhábil/feriado, se avanza secuencialmente hasta las 08:00 del siguiente día hábil oficial.
-3. Se calcula el tiempo hábil disponible en el día en curso:
-   $$\Delta t_{\text{disponible}} = \min(18:00 - T_{\text{actual}}, H_{\text{restante}})$$
-4. Se descuenta $\Delta t_{\text{disponible}}$ del saldo pendiente de $H$. Si el saldo llega a cero, la fecha límite calculada es $T_{\text{actual}} + \Delta t_{\text{disponible}}$.
-5. Si el saldo sigue siendo mayor a cero, se salta al siguiente día hábil a las 08:00 y se itera hasta consumir la totalidad del tiempo pactado.
-
-#### Pausa Automática del Cronómetro:
-Cuando un ticket pasa a estado \`en_espera\`, el sistema registra la marca temporal de inicio de pausa (\`sla_pausa_inicio\`). Al reactivarse a \`en_progreso\`, el lapso transcurrido en horas hábiles durante la pausa se añade al vencimiento original, garantizando una medición justa e inobjetable.
+El cómputo de los Acuerdos de Nivel de Servicio se rige por las reglas de negocio **RN-10** y **RN-23**:
+- **Horas corridas:** el plazo de primera respuesta y el de resolución se cuentan de forma continua (24x7) desde el registro del ticket.
+- **Pausa por espera:** cuando el ticket pasa a En espera con un motivo justificado, el reloj se detiene; al reanudar, el tiempo pausado se suma al vencimiento.
+- **Alertas preventivas:** al superar los umbrales configurados en la política de SLA, el ticket se marca en riesgo en las bandejas y paneles.
+- **Cierre tácito (RN-27):** si el solicitante no confirma ni reabre un ticket resuelto dentro del plazo configurado (48 h por defecto), el sistema lo cierra por aceptación tácita y lo anota en la bitácora (\`sp_ticket_cerrar_tacitos\`).
 
 ---
 
@@ -1225,13 +1194,13 @@ La documentación integral de FlowDesk ITSM se estructura en un conjunto de docu
 | **README Raíz del Proyecto** | [README.md](../README.md) | Visión ejecutiva, guía de inicio rápido, instalación local y comandos de compilación. |
 | **Arquitectura y Código** | [ARQUITECTURA_Y_CODIGO.md](./ARQUITECTURA_Y_CODIGO.md) | Guía técnica profunda de la estructura de directorios, contratos de módulos y directivas para desarrolladores e inteligencias artificiales. |
 | **Menús, Perfiles y Cobertura** | [MENUS_Y_PERFILES.md](./MENUS_Y_PERFILES.md) | Catálogo único de 230 opciones de menú, matriz de visibilidad de los 10 perfiles RBAC y árbol visual colapsado. |
-| **Requerimientos y Reglas** | [REQUERIMIENTOS.md](./REQUERIMIENTOS.md) | Especificación formal de Requerimientos Funcionales (RF-01 a RF-45), Criterios No Funcionales y Reglas de Negocio (RN-01 a RN-48). |
-| **Historias de Usuario** | [HISTORIAS_DE_USUARIO.md](./HISTORIAS_DE_USUARIO.md) | 41 historias de usuario atómicas estructuradas (39 HECHO, 2 PRODUCT BACKLOG) con tarjetas de metadatos y criterios Given-When-Then. |
+| **Requerimientos y Reglas** | [REQUERIMIENTOS.md](./REQUERIMIENTOS.md) | Especificación v5.0 (2026-12-03): Requerimientos Funcionales (RF-01 a RF-62), No Funcionales (RNF-01 a RNF-08) y Reglas de Negocio (RN-01 a RN-60), incluidas las integraciones con la SUNAT (Nubefact) y el Equipo 10. |
+| **Historias de Usuario** | [HISTORIAS_DE_USUARIO.md](./HISTORIAS_DE_USUARIO.md) | 81 historias de usuario v7.0, todas HECHO, agrupadas por dominio y por el requerimiento del que derivan, con criterios Given-When-Then. |
 | **Matriz de Trazabilidad** | [TRAZABILIDAD.md](./TRAZABILIDAD.md) | Matriz de impacto y cobertura bidireccional entre funcionalidades, requerimientos, reglas, rutas de pantalla y pruebas. |
 | **Plan de Equipo y Scrum** | [PLAN_EQUIPO_Y_SCRUM.md](./PLAN_EQUIPO_Y_SCRUM.md) | Metodología ágil del equipo de 5 ingenieros, propiedad balanceada de los 17 módulos y estrategia de ramas en Git. |
 | **Catálogo de Servicios y Datos** | [CATALOGO_SERVICIOS_DATOS.md](./CATALOGO_SERVICIOS_DATOS.md) | Definición formal de los 30 servicios de referencia (14 solicitudes y 16 incidentes), SLAs y categorías maestras. |
 | **Bitácora Daily Scrum** | [BITACORA_DAILY_SCRUM.xlsx](./BITACORA_DAILY_SCRUM.xlsx) | Libro de cálculo Excel con las respuestas diarias de los 5 integrantes durante los 12 días del Sprint 2 (12/10 al 23/10). |
-| **Historias para Trello** | [Historia de Usuario trello.txt](./Historia%20de%20Usuario%20trello.txt) | Exportación en texto plano de las 41 historias de usuario atómicas optimizada para importación ágil en tableros Trello. |
+| **Historias para Trello** | [Historia de Usuario trello.txt](./Historia%20de%20Usuario%20trello.txt) | Exportación en texto plano de las 81 historias de usuario (columna HECHO) para el tablero Trello. |
 | **Asignaciones Individuales** | [ASIGNACION_MIGUEL.md](./ASIGNACION_MIGUEL.md) | Especificaciones de alcance y archivos asignados a cada ingeniero ([Miguel](./ASIGNACION_MIGUEL.md), [Lourdes](./ASIGNACION_LOURDES.md), [Alexis / Darhien](./ASIGNACION_ALEXIS.md), [Junior](./ASIGNACION_JUNIOR.md), [Nain](./ASIGNACION_NAIN.md)). |
 
 ---
