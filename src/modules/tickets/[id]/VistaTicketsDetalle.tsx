@@ -984,6 +984,69 @@ export default function PaginaDetalleTicket({
                 </div>
               )}
 
+              {/* Pasos del flujo del servicio: en cuál está la solicitud y avance al siguiente */}
+              {!esIncidente && (ticket.pasos_flujo ?? []).length > 0 && (() => {
+                const pasos = [...(ticket.pasos_flujo ?? [])].sort((a, b) => a.orden - b.orden);
+                const indiceActual = pasos.findIndex((p) => p.id_paso === ticket.id_paso_actual);
+                const siguiente = pasos[indiceActual + 1];
+                const puedeAvanzar =
+                  (idPerfilActivo === 1 || idPerfilActivo === 4) &&
+                  !ticket.es_terminal &&
+                  !ticketEsperaAprobacion(ticket) &&
+                  siguiente !== undefined;
+                return (
+                  <div style={{ padding: 14, backgroundColor: "#ffffff", borderRadius: 8, border: "1px solid #e2e8f0" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 10 }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 700, color: "#475569" }}>Pasos del servicio</span>
+                      {puedeAvanzar && (
+                        <button
+                          type="button"
+                          className="boton-secundario"
+                          disabled={ejecutandoAccion}
+                          onClick={() => ejecutarAccion({ id_paso_actual: siguiente.id_paso })}
+                        >
+                          {indiceActual < 0 ? "Iniciar flujo" : "Avanzar al siguiente paso"}
+                        </button>
+                      )}
+                    </div>
+                    <ol style={{ margin: 0, paddingLeft: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
+                      {pasos.map((p, i) => {
+                        const esActual = i === indiceActual;
+                        const completado = indiceActual >= 0 && i < indiceActual;
+                        return (
+                          <li
+                            key={p.id_paso}
+                            aria-current={esActual ? "step" : undefined}
+                            style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: esActual ? "#1d4ed8" : completado ? "#15803d" : "#64748b", fontWeight: esActual ? 700 : 500 }}
+                          >
+                            <span
+                              style={{
+                                width: 20,
+                                height: 20,
+                                borderRadius: "50%",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                fontSize: 11,
+                                flexShrink: 0,
+                                backgroundColor: esActual ? "#dbeafe" : completado ? "#dcfce7" : "#f1f5f9",
+                              }}
+                            >
+                              {completado ? "✓" : p.orden}
+                            </span>
+                            {p.nombre_paso}
+                            {esActual && <span style={{ fontSize: 11, color: "#64748b", fontWeight: 500 }}>(paso actual)</span>}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                    {indiceActual < 0 && (
+                      <p style={{ margin: "8px 0 0 0", fontSize: 11.5, color: "#64748b" }}>La solicitud todavía no inicia el flujo.</p>
+                    )}
+                  </div>
+                );
+              })()}
+
               {/* Resumen de Información Registrada del Formulario (Detalles Registrados en el Ticket) */}
               <div style={{ padding: 14, backgroundColor: "#ffffff", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 12 }}>
                 <span style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", display: "block", marginBottom: 8 }}>

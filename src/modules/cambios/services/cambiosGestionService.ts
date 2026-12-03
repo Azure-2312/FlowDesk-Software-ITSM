@@ -63,22 +63,6 @@ export async function listarAutorizaciones() {
   return { cambios, detalle };
 }
 
-export async function registrarRecordatorio(idUsuario: number, idCambio: number, tipo: string) {
-  const cambio = await llamarFuncionFila<{ codigo_cambio: string }>("fn_cambio_obtener_recordatorio_registrar", [idCambio]);
-  if (!cambio) throw new ErrorDominio("El cambio no existe.", 404);
-
-  const accion = String(tipo || "RECORDATORIO").toUpperCase() === "ESCALAMIENTO" ? "ESCALAMIENTO" : "RECORDATORIO";
-  await llamarProcedimiento("sp_auditoria_registrar", [
-    idUsuario,
-    "cambios",
-    accion,
-    `${accion} de autorización para la RFC ${cambio.codigo_cambio}`,
-    null,
-    null,
-  ]);
-  return { mensaje: accion === "ESCALAMIENTO" ? "Escalamiento registrado." : "Recordatorio registrado." };
-}
-
 export async function listarProgramacion() {
   return llamarFuncion("fn_cambio_listar_programacion");
 }

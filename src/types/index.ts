@@ -195,6 +195,7 @@ export interface ServicioCatalogo {
   pasos?: ServicioFlujoPaso[];
   perfiles_habilitados?: number[];
   esquema_formulario?: CampoFormularioServicio[];
+  plantilla?: PlantillaServicio;
   id_departamento_resolutor?: number | null;
   reglas_escalamiento?: ReglaEscalamientoServicio[];
 }
@@ -206,6 +207,17 @@ export interface CampoFormularioServicio {
   obligatorio: boolean;
   opciones?: string[];
   ayuda?: string;
+}
+
+/** Valores que el formulario del ticket llena al elegir el servicio (db/32). */
+export interface PlantillaServicio {
+  descripcion?: string;
+  id_impacto?: number;
+  id_urgencia?: number;
+  justificacion?: string;
+  id_ci?: number;
+  /** Tipos de activo (tipo_activo_catalogo.codigo) que se ofrecen como "Activo afectado". */
+  tipos_activo?: string[];
 }
 
 export interface ReglaEscalamientoServicio {
@@ -235,6 +247,7 @@ export interface Ticket {
   estado_aprobacion: "NO_APLICA" | "PENDIENTE_APROBACION" | "APROBADO" | "RECHAZADO";
   id_paso_actual: number | null;
   paso_actual_nombre?: string | null;
+  pasos_flujo?: ServicioFlujoPaso[];
   categoria_resolucion?: string | null;
   calificacion_csat?: number | null;
   comentario_csat?: string | null;

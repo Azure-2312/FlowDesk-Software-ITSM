@@ -1,6 +1,6 @@
 import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
-import { ServicioCatalogo, ServicioFlujoPaso } from "@/types";
+import { PlantillaServicio, ServicioCatalogo, ServicioFlujoPaso } from "@/types";
 import { validarTexto, validarNumeroPositivo, validarSlaTiempos } from "@/shared/lib/validaciones";
 
 export interface ContextoAuditoriaServicio {
@@ -62,6 +62,45 @@ export async function actualizarFlujo(idServicio: number, pasos: PasoFlujoEntrad
   ]);
 
   return llamarFuncion<ServicioFlujoPaso>("fn_servicio_pasos", [idServicio]);
+}
+
+/**
+ * Valida la plantilla que llena el formulario del ticket al elegir el servicio
+ * y deja solo las claves conocidas (ver PlantillaServicio en @/types).
+ */
+function normalizarPlantilla(entrada: any): PlantillaServicio {
+  if (!entrada || typeof entrada !== "object" || Array.isArray(entrada)) {
+    throw new ErrorDominio("La plantilla del servicio no es válida.");
+  }
+  const p: PlantillaServicio = {};
+  const texto = (v: unknown, max: number, nombre: string) => {
+    if (v === undefined || v === null || String(v).trim() === "") return undefined;
+    const s = String(v);
+    if (s.length > max) throw new ErrorDominio(`${nombre} de la plantilla admite hasta ${max} caracteres.`);
+    return s;
+  };
+  const nivel = (v: unknown, nombre: string) => {
+    if (v === undefined || v === null || v === "") return undefined;
+    const n = Number(v);
+    if (![1, 2, 3].includes(n)) throw new ErrorDominio(`${nombre} de la plantilla debe ser 1, 2 o 3.`);
+    return n;
+  };
+  p.descripcion = texto(entrada.descripcion, 3000, "La descripción");
+  p.justificacion = texto(entrada.justificacion, 1000, "La justificación");
+  p.id_impacto = nivel(entrada.id_impacto, "El impacto");
+  p.id_urgencia = nivel(entrada.id_urgencia, "La urgencia");
+  if (entrada.id_ci !== undefined && entrada.id_ci !== null && entrada.id_ci !== "") {
+    const idCi = Number(entrada.id_ci);
+    if (!Number.isInteger(idCi) || idCi < 1) throw new ErrorDominio("El CI de la plantilla no es válido.");
+    p.id_ci = idCi;
+  }
+  if (entrada.tipos_activo !== undefined && entrada.tipos_activo !== null) {
+    if (!Array.isArray(entrada.tipos_activo) || entrada.tipos_activo.some((t: unknown) => !/^[A-Z0-9_]{2,30}$/.test(String(t)))) {
+      throw new ErrorDominio("Los tipos de activo de la plantilla no son válidos.");
+    }
+    if (entrada.tipos_activo.length) p.tipos_activo = [...new Set<string>(entrada.tipos_activo.map(String))];
+  }
+  return Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) as PlantillaServicio;
 }
 
 export async function actualizarServicio(
@@ -246,6 +285,9 @@ export async function actualizarServicio(
     JSON.stringify(escalamiento),
     perfilesHabilitados ?? null,
   ]);
+  if (body.plantilla !== undefined) {
+    await llamarProcedimiento("sp_servicio_guardar_plantilla", [idServicio, JSON.stringify(normalizarPlantilla(body.plantilla))]);
+  }
   const actualizado = await llamarFuncionFila<ServicioCatalogo>("fn_servicio_fila", [idServicio]);
 
   const cambiosDetalle: Record<string, { anterior: any; nuevo: any }> = {};
@@ -537,24 +579,11 @@ export async function asignarCategoriaServicios(
     throw new ErrorDominio("Identificadores de servicio inválidos.");
   }
 
-  // Actualizar categoría de los servicios seleccionados
-  await llamarProcedimiento("sp_servicio_asignar_categoria", [
-    Number(id_categoria),
-    idsInt,
-  ]);
-
-  // Auditoría
-  await llamarProcedimiento(
-    "sp_auditoria_registrar",
-    [
-      contexto.idUsuario,
-      "SERVICIOS",
-      "ASIGNAR_CATEGORIA",
-      `Se asignaron ${idsInt.length} servicios a la categoría ID ${id_categoria}.`,
-      JSON.stringify({ id_categoria, ids_servicios: idsInt }),
-      contexto.ip,
-    ]
-  );
+  // Uno por uno con la misma regla que al editar un servicio: la categoría debe
+  // ser del mismo tipo de ticket y el código del servicio se renumera con ella.
+  for (const idServicio of idsInt) {
+    await actualizarServicio(idServicio, { id_categoria: Number(id_categoria) }, contexto);
+  }
 
   return { ok: true, mensaje: `Se asignaron ${idsInt.length} servicios exitosamente.` };
 }

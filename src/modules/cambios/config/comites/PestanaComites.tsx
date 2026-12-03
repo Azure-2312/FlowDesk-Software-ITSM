@@ -34,12 +34,9 @@ interface ComiteConfig {
     duracion_minutos: number;
     ubicacion_enlace: string;
     corte_agenda_horas: number;
-    generacion_agenda_automatica: boolean;
-    recordatorio_horas_antes: number;
     plantilla_acta: string;
   };
   plazos_decision_horas?: { p1: number; p2: number; p3: number; p4: number };
-  canal_convocatoria_inmediata?: string;
   permitir_decision_verbal?: boolean;
   campos_decision_verbal?: string[];
   revision_retroactiva_cab_obligatoria?: boolean;
@@ -101,8 +98,6 @@ export const PestanaComites: React.FC<PestanaComitesProps> = ({ instantanea, cat
       duracion_minutos: 60,
       ubicacion_enlace: "Sala de Coordinación TI / Teams",
       corte_agenda_horas: 24,
-      generacion_agenda_automatica: true,
-      recordatorio_horas_antes: 24,
       plantilla_acta: "ACTA DE REUNIÓN CAB\nFecha: {{fecha}}\nAsistentes: {{asistentes}}\nQuórum: {{quorum}}\nRFCs Tratadas: {{rfcs}}\nVotación y Dictamen: {{dictamen}}\nObservaciones y Acuerdos: {{observaciones}}"
     },
     miembros: []
@@ -121,7 +116,6 @@ export const PestanaComites: React.FC<PestanaComitesProps> = ({ instantanea, cat
     abstenciones_cuentan_para_quorum: false,
     exclusion_conflicto_interes: true,
     plazos_decision_horas: { p1: 2, p2: 4, p3: 8, p4: 24 },
-    canal_convocatoria_inmediata: "notificacion_y_correo",
     permitir_decision_verbal: true,
     campos_decision_verbal: ["quien_autorizo", "medio_comunicacion", "fecha_hora"],
     revision_retroactiva_cab_obligatoria: true,
@@ -691,20 +685,6 @@ export const PestanaComites: React.FC<PestanaComitesProps> = ({ instantanea, cat
                 className="input-base"
                 style={{ width: "100%", fontSize: "12.5px" }}
               />
-            </div>
-
-            <div>
-              <label style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "#334155", marginBottom: "6px" }}>
-                Canal de Convocatoria Inmediata
-              </label>
-              <select
-                value={ecabConfig.canal_convocatoria_inmediata || "in_app"}
-                onChange={e => actualizarComite({ canal_convocatoria_inmediata: e.target.value })}
-                className="input-base"
-                style={{ width: "100%", fontSize: "12.5px" }}
-              >
-                <option value="in_app">Notificación interna en el sistema (In-App)</option>
-              </select>
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "8px", justifyContent: "center" }}>

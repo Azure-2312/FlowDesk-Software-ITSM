@@ -29,9 +29,6 @@ interface ObjetivoOla {
 
 interface PoliticaSla {
   meta_cumplimiento_porcentaje: number;
-  tipo_jornada: "habil" | "24x7";
-  hora_inicio_jornada: number;
-  hora_fin_jornada: number;
   pausar_espera_solicitante: boolean;
   pausar_espera_proveedor: boolean;
   umbral_alerta_preventiva_pct: number;
@@ -61,9 +58,6 @@ export default function ConfiguracionObjetivosSla({ pestañaInicial = "tiempos",
   const [objetivosOla, setObjetivosOla] = useState<ObjetivoOla[]>([]);
   const [politicaSla, setPoliticaSla] = useState<PoliticaSla>({
     meta_cumplimiento_porcentaje: 80,
-    tipo_jornada: "habil",
-    hora_inicio_jornada: 8,
-    hora_fin_jornada: 18,
     pausar_espera_solicitante: true,
     pausar_espera_proveedor: true,
     umbral_alerta_preventiva_pct: 75,
@@ -672,71 +666,12 @@ export default function ConfiguracionObjetivosSla({ pestañaInicial = "tiempos",
                 </div>
 
                 <div className="campo">
-                  <label style={{ fontSize: 13, fontWeight: 600 }}>
-                    Régimen de Calendario para Cómputo de Horas *
-                  </label>
-                  <select
-                    className="input-base"
-                    value={politicaSla.tipo_jornada}
-                    onChange={(e) =>
-                      setPoliticaSla({
-                        ...politicaSla,
-                        tipo_jornada: e.target.value as "habil" | "24x7",
-                      })
-                    }
-                    style={{ backgroundColor: "white" }}
-                  >
-                    <option value="habil">Horario Laboral Hábil (Lunes a Viernes, descuenta noches y fines de semana)</option>
-                    <option value="24x7">Continuo 24x7 (Cronómetro ininterrumpido todos los días)</option>
-                  </select>
-                  <small style={{ color: "#64748b", marginTop: 4 }}>
-                    Determina el algoritmo del motor de cálculo de vencimiento en tickets de TI.
-                  </small>
+                  <label style={{ fontSize: 13, fontWeight: 600 }}>Cómputo de horas</label>
+                  <p style={{ margin: "6px 0 0 0", fontSize: 13, color: "#475569" }}>
+                    Horas corridas (24x7): el plazo solo se detiene mientras el ticket está En espera.
+                  </p>
                 </div>
               </div>
-
-              {politicaSla.tipo_jornada === "habil" && (
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginTop: 16, paddingTop: 16, borderTop: "1px dashed #e2e8f0" }}>
-                  <div className="campo">
-                    <label style={{ fontSize: 13, fontWeight: 600 }}>Hora Inicio de Jornada</label>
-                    <select
-                      className="input-base"
-                      value={politicaSla.hora_inicio_jornada}
-                      onChange={(e) =>
-                        setPoliticaSla({
-                          ...politicaSla,
-                          hora_inicio_jornada: Number(e.target.value),
-                        })
-                      }
-                      style={{ backgroundColor: "white" }}
-                    >
-                      <option value={7}>07:00 AM</option>
-                      <option value={8}>08:00 AM (Estándar)</option>
-                      <option value={9}>09:00 AM</option>
-                    </select>
-                  </div>
-
-                  <div className="campo">
-                    <label style={{ fontSize: 13, fontWeight: 600 }}>Hora Fin de Jornada</label>
-                    <select
-                      className="input-base"
-                      value={politicaSla.hora_fin_jornada}
-                      onChange={(e) =>
-                        setPoliticaSla({
-                          ...politicaSla,
-                          hora_fin_jornada: Number(e.target.value),
-                        })
-                      }
-                      style={{ backgroundColor: "white" }}
-                    >
-                      <option value={17}>05:00 PM (17:00)</option>
-                      <option value={18}>06:00 PM (18:00 - Estándar)</option>
-                      <option value={19}>07:00 PM (19:00)</option>
-                      <option value={20}>08:00 PM (20:00)</option>
-                    </select>
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* SECCIÓN 3: REGLAS DE PAUSA (STOP-THE-CLOCK) */}
@@ -853,7 +788,7 @@ export default function ConfiguracionObjetivosSla({ pestañaInicial = "tiempos",
                   Umbrales de Alerta y Escalamiento Preventivo
                 </h2>
                 <p style={{ margin: "4px 0 0 0", fontSize: 12.5, color: "#64748b" }}>
-                  Notificaciones y disparadores visuales antes de que se produzca el incumplimiento formal del acuerdo.
+                  Porcentajes del plazo en los que el ticket se marca en riesgo, antes de que se produzca el incumplimiento formal del acuerdo.
                 </p>
               </div>
 

@@ -220,7 +220,7 @@ export const PestanaCampos: React.FC<PestanaCamposProps> = ({
     // 4. En EMERGENCIA: El alta es de intervención rápida (hotfix). Se excluyen planes detallados de fase 2, cuestionarios y ventanas normales
     if (tipoCambioActivo === "EMERGENCIA") {
       if ([
-        "punto_no_retorno", "plan_pruebas", "criterios_exito", "ventana_id",
+        "punto_no_retorno", "plan_pruebas", "criterios_exito",
         "requiere_interrupcion", "duracion_interrupcion", "riesgo_respuestas",
         "impacto", "urgencia", "prioridad", "beneficio", "consecuencia_no_hacer"
       ].includes(campo.codigo)) {

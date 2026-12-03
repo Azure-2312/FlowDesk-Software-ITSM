@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CAPACIDADES } from "@/shared/lib/capacidades";
-import { useCapacidad } from "@/shared/components/layout/PermisosProvider";
 
 interface Cambio {
   id_cambio: number;
@@ -42,13 +40,10 @@ const COLORES: Record<string, { bg: string; fg: string }> = {
 };
 
 export default function VistaAutorizaciones() {
-  const puedeActuar = useCapacidad(CAPACIDADES.CAMBIOS_GESTIONAR); // recordar/escalar: Gestor de Cambios
   const [cambios, setCambios] = useState<Cambio[]>([]);
   const [detalle, setDetalle] = useState<Detalle[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [ok, setOk] = useState<string | null>(null);
-  const [procesando, setProcesando] = useState<number | null>(null);
   const [expandido, setExpandido] = useState<number | null>(null);
 
   async function cargar() {
@@ -70,34 +65,13 @@ export default function VistaAutorizaciones() {
 
   useEffect(() => { cargar(); }, []);
 
-  async function notificar(idCambio: number, tipo: string) {
-    setProcesando(idCambio);
-    setError(null);
-    setOk(null);
-    try {
-      const res = await fetch("/api/cambios/gestion/autorizaciones", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id_cambio: idCambio, tipo }),
-      });
-      const json = await res.json();
-      if (!res.ok) setError(json.error ?? "No se pudo registrar la acción.");
-      else setOk(json.mensaje ?? "Acción registrada.");
-    } catch {
-      setError("Error de conexión al registrar la acción.");
-    } finally {
-      setProcesando(null);
-    }
-  }
-
   return (
     <div className="vista-contenedor">
       <div className="cabecera-pagina" style={{ marginBottom: 20 }}>
         <h1 className="titulo-pagina">Seguimiento de etapas de aprobación</h1>
-        <p className="descripcion-pagina">Etapas pendientes, plazos, recordatorios y escalamiento de las RFC en autorización.</p>
+        <p className="descripcion-pagina">Etapas pendientes, plazos y votos de las RFC en autorización.</p>
       </div>
 
-      {ok && <p role="status" style={{ color: "#15803d", fontWeight: 600, marginBottom: 12 }}>{ok}</p>}
       {error && <p role="alert" className="mensaje-error" style={{ marginBottom: 12 }}>{error}</p>}
 
       {cargando ? (
@@ -128,10 +102,6 @@ export default function VistaAutorizaciones() {
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-start" }}>
-                    {puedeActuar && (<>
-                    <button className="boton-secundario"  disabled={procesando === c.id_cambio} onClick={() => notificar(c.id_cambio, "RECORDATORIO")}>Recordar</button>
-                    <button className="boton-primario"  disabled={procesando === c.id_cambio} onClick={() => notificar(c.id_cambio, "ESCALAMIENTO")}>Escalar</button>
-                    </>)}
                     <button className="boton-secundario"  onClick={() => setExpandido(expandido === c.id_cambio ? null : c.id_cambio)}>
                       {expandido === c.id_cambio ? "Ocultar" : "Votos"}
                     </button>

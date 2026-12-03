@@ -3,6 +3,110 @@ import { ErrorDominio } from "@/shared/lib/errores";
 import { validarTexto, validarNumeroPositivo, validarSlaTiempos } from "@/shared/lib/validaciones";
 import type { ContextoAuditoriaCategoria } from "@/modules/servicios/services/categoriaService";
 
+interface DatosCategoria {
+  nombre: string;
+  codigo_corto: string;
+  descripcion: string | null;
+  id_tipo_ticket: number;
+  sla_predeterminado_respuesta: number;
+  sla_predeterminado_resolucion: number;
+}
+
+/**
+ * Valida los datos de una categoría del catálogo y devuelve su código limpio.
+ * `actual` se pasa al editar, para no chocar consigo misma al revisar unicidad.
+ */
+async function validarDatosCategoria(
+  datos: DatosCategoria,
+  actual?: { idCategoria: number; codigo: string; nombre: string; id_tipo_ticket: number }
+): Promise<string> {
+  const { nombre, codigo_corto, descripcion, id_tipo_ticket, sla_predeterminado_respuesta, sla_predeterminado_resolucion } = datos;
+  const idCategoria = actual?.idCategoria ?? 0; // 0 y no null: "id <> NULL" nunca es verdadero
+
+  // Validar nombre
+  const vNom = validarTexto(nombre, 3, 60, "El nombre de la categoría", true);
+  if (!vNom.valido) throw new ErrorDominio(vNom.mensaje!);
+
+  // Validar código corto
+  const codigoLimpio = codigo_corto.replace(/[^A-Z0-9]/g, "");
+  if (codigoLimpio.length < 2 || codigoLimpio.length > 10) {
+    throw new ErrorDominio("El código corto debe contener entre 2 y 10 caracteres alfanuméricos en mayúsculas.");
+  }
+
+  // Validar tipo
+  if (id_tipo_ticket !== 1 && id_tipo_ticket !== 2) {
+    throw new ErrorDominio("Tipo de requerimiento inválido.");
+  }
+
+  // Validar SLAs
+  const vResp = validarNumeroPositivo(sla_predeterminado_respuesta, "El SLA de primera respuesta", 0.5, 720);
+  if (!vResp.valido) throw new ErrorDominio(vResp.mensaje!);
+
+  const vReso = validarNumeroPositivo(sla_predeterminado_resolucion, "El SLA de resolución total", 1, 720);
+  if (!vReso.valido) throw new ErrorDominio(vReso.mensaje!);
+
+  const vSla = validarSlaTiempos(sla_predeterminado_respuesta, sla_predeterminado_resolucion);
+  if (!vSla.valido) throw new ErrorDominio(vSla.mensaje!);
+
+  // Validar descripción
+  if (descripcion && descripcion.length > 200) {
+    throw new ErrorDominio("La descripción no puede exceder los 200 caracteres.");
+  }
+
+  // Validar unicidad de código
+  if (!actual || codigoLimpio !== actual.codigo || id_tipo_ticket !== actual.id_tipo_ticket) {
+    const existeCod = await llamarFuncionFila<{ id_categoria: number }>("fn_categoria_por_codigo", [id_tipo_ticket, codigoLimpio, idCategoria]);
+    if (existeCod) {
+      throw new ErrorDominio(`El código corto "${codigoLimpio}" ya está siendo utilizado por otra categoría.`, 409);
+    }
+  }
+
+  // Validar unicidad de nombre
+  if (!actual || nombre.toLowerCase() !== actual.nombre.toLowerCase() || id_tipo_ticket !== actual.id_tipo_ticket) {
+    const existeNom = await llamarFuncionFila<{ id_categoria: number }>("fn_categoria_por_nombre", [id_tipo_ticket, nombre, idCategoria]);
+    if (existeNom) {
+      throw new ErrorDominio(`Ya existe otra categoría denominada "${nombre}" para este tipo de ticket.`, 409);
+    }
+  }
+
+  return codigoLimpio;
+}
+
+/** Crea una categoría del catálogo con su tipo de ticket (incidente o solicitud) y su SLA. */
+export async function crearCategoria(body: any, contexto: ContextoAuditoriaCategoria) {
+  const nombre = String(body.nombre ?? "").trim();
+  const descripcion = typeof body.descripcion === "string" && body.descripcion.trim() ? body.descripcion.trim() : null;
+  const id_tipo_ticket = Number(body.id_tipo_ticket);
+  const sla_predeterminado_respuesta = Number(body.sla_predeterminado_respuesta);
+  const sla_predeterminado_resolucion = Number(body.sla_predeterminado_resolucion);
+  const codigoLimpio = await validarDatosCategoria({
+    nombre,
+    codigo_corto: String(body.codigo_corto ?? "").trim().toUpperCase(),
+    descripcion,
+    id_tipo_ticket,
+    sla_predeterminado_respuesta,
+    sla_predeterminado_resolucion,
+  });
+
+  const creada = await llamarProcedimiento<{ id_categoria: number }>(
+    "sp_categoria_crear",
+    [id_tipo_ticket, nombre, codigoLimpio, descripcion, sla_predeterminado_respuesta, sla_predeterminado_resolucion],
+    1
+  );
+  const nueva = await llamarFuncionFila("fn_categoria_fila", [creada!.id_categoria]);
+
+  await llamarProcedimiento("sp_auditoria_registrar", [
+    contexto.idUsuario,
+    "CATALOGO_SERVICIOS",
+    "CREAR_CATEGORIA",
+    `Se creó la categoría [${codigoLimpio}] ${nombre}`,
+    JSON.stringify({ categoria: nueva }),
+    contexto.ip,
+  ]);
+
+  return { ok: true, mensaje: `Categoría "${nombre}" creada correctamente.`, categoria: nueva };
+}
+
 export async function actualizarCategoria(
   idCategoria: number,
   body: any,
@@ -47,58 +151,23 @@ export async function actualizarCategoria(
   const id_padre = body.id_padre !== undefined ? (body.id_padre ? Number(body.id_padre) : null) : actual.id_padre;
   const estado_registro = body.estado_registro !== undefined ? Boolean(body.estado_registro) : actual.estado_registro;
 
-  // Validar nombre
-  const vNom = validarTexto(nombre, 3, 60, "El nombre de la categoría", true);
-  if (!vNom.valido) throw new ErrorDominio(vNom.mensaje!);
-
-  // Validar código corto
-  const codigoLimpio = codigo_corto.replace(/[^A-Z0-9]/g, "");
-  if (codigoLimpio.length < 2 || codigoLimpio.length > 10) {
-    throw new ErrorDominio("El código corto debe contener entre 2 y 10 caracteres alfanuméricos en mayúsculas.");
-  }
-
-  // Validar tipo
-  if (id_tipo_ticket !== 1 && id_tipo_ticket !== 2) {
-    throw new ErrorDominio("Tipo de requerimiento inválido.");
-  }
-
-  // Validar SLAs
-  const vResp = validarNumeroPositivo(sla_predeterminado_respuesta, "El SLA de primera respuesta", 0.5, 720);
-  if (!vResp.valido) throw new ErrorDominio(vResp.mensaje!);
-
-  const vReso = validarNumeroPositivo(sla_predeterminado_resolucion, "El SLA de resolución total", 1, 720);
-  if (!vReso.valido) throw new ErrorDominio(vReso.mensaje!);
-
-  const vSla = validarSlaTiempos(sla_predeterminado_respuesta, sla_predeterminado_resolucion);
-  if (!vSla.valido) throw new ErrorDominio(vSla.mensaje!);
-
-  // Validar descripción
-  if (descripcion && descripcion.length > 200) {
-    throw new ErrorDominio("La descripción no puede exceder los 200 caracteres.");
-  }
-
-  // Validar unicidad de código
-  if (codigoLimpio !== actual.codigo_corto || id_tipo_ticket !== actual.id_tipo_ticket) {
-    const existeCod = await llamarFuncionFila<{ id_categoria: number }>("fn_categoria_por_codigo", [id_tipo_ticket, codigoLimpio, idCategoria]);
-    if (existeCod) {
-      throw new ErrorDominio(`El código corto "${codigoLimpio}" ya está siendo utilizado por otra categoría.`, 409);
-    }
-  }
-
-  // Validar unicidad de nombre
-  if (nombre.toLowerCase() !== actual.nombre.toLowerCase() || id_tipo_ticket !== actual.id_tipo_ticket) {
-    const existeNom = await llamarFuncionFila<{ id_categoria: number }>("fn_categoria_por_nombre", [id_tipo_ticket, nombre, idCategoria]);
-    if (existeNom) {
-      throw new ErrorDominio(`Ya existe otra categoría denominada "${nombre}" para este tipo de ticket.`, 409);
-    }
-  }
+  const codigoLimpio = await validarDatosCategoria(
+    { nombre, codigo_corto, descripcion, id_tipo_ticket, sla_predeterminado_respuesta, sla_predeterminado_resolucion },
+    { idCategoria, codigo: actual.codigo_corto, nombre: actual.nombre, id_tipo_ticket: actual.id_tipo_ticket }
+  );
 
   // Si cambió el tipo de ticket, verificar si tiene servicios asociados
   if (id_tipo_ticket !== actual.id_tipo_ticket) {
-    const asociados = await llamarFuncionFila<{ servicios: number }>("fn_categoria_dependencias", [idCategoria]);
+    const asociados = await llamarFuncionFila<{ servicios: number; tickets: number }>("fn_categoria_dependencias", [idCategoria]);
     if (asociados && asociados.servicios > 0) {
       throw new ErrorDominio(
-        `No se puede cambiar el tipo de ticket de esta categoría porque ya tiene ${asociados.servicios} servicio(s) asociados en el catálogo.`
+        `No se puede cambiar el tipo de ticket de esta categoría porque ya tiene ${asociados.servicios} servicio(s) asociados en el catálogo. Muévalos primero a otra categoría.`
+      );
+    }
+    // Los tickets ya registrados quedarían con un tipo distinto al de su categoría.
+    if (asociados && asociados.tickets > 0) {
+      throw new ErrorDominio(
+        `No se puede cambiar el tipo de ticket de esta categoría porque ya tiene ${asociados.tickets} ticket(s) registrados.`
       );
     }
   }

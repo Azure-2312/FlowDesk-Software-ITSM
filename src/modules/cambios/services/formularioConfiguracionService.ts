@@ -75,8 +75,7 @@ export const VALORES_FABRICA_PESTANAS: Record<string, any> = {
           { codigo: "fecha_inicio", etiqueta: "Inicio propuesto de ventana", tipo: "fechahora", visible: true, obligatorio: "si", bloqueado: true, ancho: "1/2", ayuda: "Fecha y hora de inicio de intervención. Sujeto a anticipación mínima.", reglas: [] },
           { codigo: "fecha_fin", etiqueta: "Fin propuesto de ventana", tipo: "fechahora", visible: true, obligatorio: "si", bloqueado: true, ancho: "1/2", ayuda: "Fecha y hora de término pactada.", reglas: [] },
           { codigo: "requiere_interrupcion", etiqueta: "¿Requiere interrupción de servicio?", tipo: "booleano", visible: true, obligatorio: "si", bloqueado: false, ancho: "1/2", ayuda: "Indica indisponibilidad para los usuarios finales.", reglas: [] },
-          { codigo: "duracion_interrupcion", etiqueta: "Duración estimada de interrupción", tipo: "texto", visible: true, obligatorio: "condicional", bloqueado: false, ancho: "1/2", placeholder: "Ej. 30m, 2h", ayuda: "Obligatorio si requiere interrupción.", reglas: [{ si_campo: "requiere_interrupcion", operador: "igual", valor: true, accion: "hacer_obligatorio" }] },
-          { codigo: "ventana_id", etiqueta: "Ventana de mantenimiento aplicable", tipo: "selector_ventana", visible: true, obligatorio: "no", bloqueado: false, ancho: "completo", ayuda: "Franja de mantenimiento programada institucional.", reglas: [] }
+          { codigo: "duracion_interrupcion", etiqueta: "Duración estimada de interrupción", tipo: "texto", visible: true, obligatorio: "condicional", bloqueado: false, ancho: "1/2", placeholder: "Ej. 30m, 2h", ayuda: "Obligatorio si requiere interrupción.", reglas: [{ si_campo: "requiere_interrupcion", operador: "igual", valor: true, accion: "hacer_obligatorio" }] }
         ]
       },
       {

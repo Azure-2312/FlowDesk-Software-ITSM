@@ -1,3 +1,3 @@
 export const dynamic = "force-dynamic";
 
-export { GET, POST } from "@/modules/cambios/api/gestion/autorizacionesController";
+export { GET } from "@/modules/cambios/api/gestion/autorizacionesController";

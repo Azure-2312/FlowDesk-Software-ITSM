@@ -19,6 +19,9 @@ interface ErrorConocidoItem {
   causa_raiz: string | null;
   solucion_temporal: string | null;
   incidentes_asociados?: { codigo_ticket: string; titulo: string }[];
+  id_categoria?: number | null;
+  origen?: string | null;
+  id_ci_afectado?: number | null;
 }
 
 export default function VistaKedb() {
@@ -317,7 +320,9 @@ export default function VistaKedb() {
                       <Link
                         href={`/plataforma/problemas/crear?titulo=${encodeURIComponent(k.titulo)}&descripcion=${encodeURIComponent(
                           `${k.descripcion}\n\n[Causa Raíz Documentada]: ${k.causa_raiz || "N/A"}\n[Solución Temporal (Workaround)]: ${k.solucion_temporal || "N/A"}`
-                        )}&impacto=${k.id_impacto || 2}&urgencia=${k.id_urgencia || 2}&metodo=${encodeURIComponent(k.metodo_analisis || METODO_POR_DEFECTO)}`}
+                        )}&impacto=${k.id_impacto || 2}&urgencia=${k.id_urgencia || 2}&metodo=${encodeURIComponent(k.metodo_analisis || METODO_POR_DEFECTO)}${
+                          k.id_categoria ? `&categoria=${k.id_categoria}` : ""
+                        }${k.origen ? `&origen=${encodeURIComponent(k.origen)}` : ""}${k.id_ci_afectado ? `&ci=${k.id_ci_afectado}` : ""}`}
                         className="boton-primario"
                       >
                         <span>Crear problema con esta plantilla</span>

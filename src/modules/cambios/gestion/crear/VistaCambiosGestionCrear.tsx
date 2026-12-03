@@ -74,8 +74,43 @@ interface ModeloEstandar {
     plan_pruebas?: string;
     criterios_exito?: string;
     duracion_estimada?: string;
+    entorno?: string;
+    requiere_interrupcion?: boolean;
+    id_ci?: number;
   };
   lista_elegibilidad?: string[];
+  clases_ci_aplicables?: string[];
+  servicios_aplicables?: number[];
+  entornos_permitidos?: string[];
+}
+
+/** Suma horas a un valor de <input type="datetime-local"> en el mismo formato que usa el formulario. */
+function sumarHorasVentana(inicio: string, horas: number): string {
+  const base = new Date(`${inicio}:00Z`);
+  if (Number.isNaN(base.getTime())) return "";
+  return new Date(base.getTime() + horas * 3600000).toISOString().slice(0, 16);
+}
+
+/** Horas de una duración escrita como en el editor de modelos: "30m", "1h", "1h30m", "2". */
+function horasDeDuracion(texto?: string): number | null {
+  if (!texto) return null;
+  const t = texto.toLowerCase().replace(/\s+/g, "");
+  const h = /(\d+(?:[.,]\d+)?)h/.exec(t);
+  const m = /(\d+)m/.exec(t);
+  if (!h && !m) return /^\d+(?:[.,]\d+)?$/.test(t) ? Number(t.replace(",", ".")) : null;
+  const total = (h ? Number(h[1].replace(",", ".")) : 0) + (m ? Number(m[1]) / 60 : 0);
+  return total > 0 ? total : null;
+}
+
+/** Nombre del entorno del catálogo que corresponde al entorno del modelo. */
+function entornoDelModelo(mod: ModeloEstandar, entornos: CatalogoItem[]): string | null {
+  const normalizar = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  const candidatos = [mod.contenido_prellenado?.entorno, ...(mod.entornos_permitidos || [])].filter(Boolean) as string[];
+  for (const permitido of candidatos) {
+    const item = entornos.find((e) => normalizar(e.codigo) === normalizar(permitido) || normalizar(e.nombre) === normalizar(permitido));
+    if (item) return item.nombre;
+  }
+  return null;
 }
 
 export default function VistaCambiosGestionCrear() {
@@ -336,16 +371,7 @@ export default function VistaCambiosGestionCrear() {
               setModeloSeleccionadoId(Number(modParam));
               const mod = (resModelos?.modelos || []).find((m: any) => m.id_modelo === Number(modParam));
               if (mod) {
-                setTitulo(mod.nombre);
-                setDescripcion(mod.descripcion || "");
-                if (mod.contenido_prellenado) {
-                  const cp = mod.contenido_prellenado;
-                  if (cp.motivo) setMotivoCambio(cp.motivo);
-                  if (cp.plan_implementacion) setPlanImplementacion(cp.plan_implementacion);
-                  if (cp.plan_reversion) setPlanRollback(cp.plan_reversion);
-                  if (cp.plan_pruebas) setPlanPruebas(cp.plan_pruebas);
-                  if (cp.criterios_exito) setCriteriosExito(cp.criterios_exito);
-                }
+                rellenarConModelo(mod, resCatalogos?.catalogos?.entornos || [], isoIni);
               }
             }
           }
@@ -434,31 +460,46 @@ export default function VistaCambiosGestionCrear() {
 
     const mod = modelosEstandar.find((m) => m.id_modelo === Number(idMod));
     if (!mod) return;
+    rellenarConModelo(mod, entornos, ventanaInicio);
+  };
 
+  // Llena el RFC con todo lo que el modelo estándar tiene preaprobado.
+  function rellenarConModelo(mod: ModeloEstandar, listaEntornos: CatalogoItem[], inicioVentana: string) {
+    const cp = mod.contenido_prellenado || {};
     setTitulo(mod.nombre);
     setDescripcion(mod.descripcion || `[RFC Estándar] ${mod.nombre}`);
-    if (mod.contenido_prellenado) {
-      if (mod.contenido_prellenado.motivo) {
-        setMotivoCambio(mod.contenido_prellenado.motivo);
-        setJustificacion(mod.contenido_prellenado.motivo);
-      }
-      if (mod.contenido_prellenado.plan_implementacion) {
-        setPlanImplementacion(mod.contenido_prellenado.plan_implementacion);
-      }
-      if (mod.contenido_prellenado.plan_reversion) {
-        setPlanRollback(mod.contenido_prellenado.plan_reversion);
-      }
-      if (mod.contenido_prellenado.plan_pruebas) {
-        setPlanPruebas(mod.contenido_prellenado.plan_pruebas);
-      }
-      if (mod.contenido_prellenado.criterios_exito) {
-        setCriteriosExito(mod.contenido_prellenado.criterios_exito);
-      }
+    if (cp.motivo) {
+      setMotivoCambio(cp.motivo);
+      setJustificacion(cp.motivo);
+    }
+    if (cp.plan_implementacion) setPlanImplementacion(cp.plan_implementacion);
+    if (cp.plan_reversion) setPlanRollback(cp.plan_reversion);
+    if (cp.plan_pruebas) setPlanPruebas(cp.plan_pruebas);
+    if (cp.criterios_exito) setCriteriosExito(cp.criterios_exito);
+
+    const nombreEntorno = entornoDelModelo(mod, listaEntornos);
+    if (nombreEntorno) setEntorno(nombreEntorno);
+    setIdCiAfectado(cp.id_ci ? Number(cp.id_ci) : "");
+
+    const interrumpe = Boolean(cp.requiere_interrupcion);
+    setRequiereInterrupcion(interrumpe);
+    const primerServicio = (mod.servicios_aplicables || [])[0];
+    setIdServicioAfectado(interrumpe && primerServicio ? Number(primerServicio) : "");
+
+    const horas = horasDeDuracion(cp.duracion_estimada);
+    if (horas && inicioVentana) {
+      const fin = sumarHorasVentana(inicioVentana, horas);
+      if (fin) setVentanaFin(fin);
     }
     setIdImpacto(1);
     setIdUrgencia(1);
     setIdPrioridad(4);
-  };
+  }
+
+  // Con un modelo estándar elegido, solo se ofrecen los CI de las clases que el modelo admite.
+  const modeloActual = tipoCambio === "ESTANDAR" ? modelosEstandar.find((m) => m.id_modelo === Number(modeloSeleccionadoId)) : undefined;
+  const clasesPermitidas = modeloActual?.clases_ci_aplicables || [];
+  const cisOfrecidos = clasesPermitidas.length ? cis.filter((ci) => clasesPermitidas.includes(ci.tipo_ci)) : cis;
 
   // Evaluación interactiva de riesgo ponderado
   const calcularRiesgoPonderado = () => {
@@ -1213,7 +1254,7 @@ export default function VistaCambiosGestionCrear() {
                 required
               >
                 <option value="">Seleccionar elemento de configuración de la CMDB...</option>
-                {cis.map((ci) => (
+                {cisOfrecidos.map((ci) => (
                   <option key={ci.id_ci} value={ci.id_ci}>
                     [{ci.codigo_ci}] {ci.nombre} ({ci.ambiente})
                   </option>

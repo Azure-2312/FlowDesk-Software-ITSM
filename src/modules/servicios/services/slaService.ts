@@ -3,9 +3,6 @@ import { ErrorDominio } from "@/shared/lib/errores";
 
 export interface PoliticaSla {
   meta_cumplimiento_porcentaje: number;
-  tipo_jornada: "habil" | "24x7";
-  hora_inicio_jornada: number;
-  hora_fin_jornada: number;
   pausar_espera_solicitante: boolean;
   pausar_espera_proveedor: boolean;
   umbral_alerta_preventiva_pct: number;
@@ -14,9 +11,6 @@ export interface PoliticaSla {
 
 export const POLITICA_SLA_DEFECTO: PoliticaSla = {
   meta_cumplimiento_porcentaje: 80,
-  tipo_jornada: "habil",
-  hora_inicio_jornada: 8,
-  hora_fin_jornada: 18,
   pausar_espera_solicitante: true,
   pausar_espera_proveedor: true,
   umbral_alerta_preventiva_pct: 75,
@@ -130,7 +124,13 @@ export async function actualizarObjetivosSla(
         resolucion: Number(o.resolucion_total_horas),
       }))
     ),
-    JSON.stringify(politicaSla),
+    JSON.stringify({
+      meta_cumplimiento_porcentaje: meta,
+      pausar_espera_solicitante: politicaSla?.pausar_espera_solicitante ?? true,
+      pausar_espera_proveedor: politicaSla?.pausar_espera_proveedor ?? true,
+      umbral_alerta_preventiva_pct: Number(politicaSla?.umbral_alerta_preventiva_pct ?? 75),
+      umbral_alerta_critica_pct: Number(politicaSla?.umbral_alerta_critica_pct ?? 90),
+    }),
   ]);
 
   await llamarProcedimiento(

@@ -14,7 +14,37 @@ interface ErrorConocidoItem {
   metodo_analisis: string | null;
   causa_raiz: string | null;
   solucion_temporal: string | null;
+  id_ci_afectado: number | null;
+  id_categoria: number | null;
+  origen: string | null;
 }
+
+interface CategoriaProblema {
+  id_categoria: number;
+  id_padre: number | null;
+  nombre: string;
+  activo: boolean;
+}
+
+interface OrigenProblema {
+  codigo: string;
+  nombre: string;
+  activo: boolean;
+}
+
+interface CiOpcion {
+  id_ci: number;
+  codigo_ci: string;
+  nombre: string;
+}
+
+const estiloSelect = {
+  width: "100%",
+  padding: "8px 12px",
+  borderRadius: 6,
+  border: "1px solid #cbd5e1",
+  fontSize: 13,
+} as const;
 
 function FormularioProblemasCrear() {
   const router = useRouter();
@@ -26,6 +56,13 @@ function FormularioProblemasCrear() {
   const [idUrgencia, setIdUrgencia] = useState<number>(Number(searchParams.get("urgencia")) || 2);
   const [metodoAnalisis, setMetodoAnalisis] = useState(searchParams.get("metodo") || METODO_POR_DEFECTO);
   const { activos: metodosConfigurados } = useMetodosAnalisis();
+
+  const [idCategoria, setIdCategoria] = useState<string>(searchParams.get("categoria") || "");
+  const [origen, setOrigen] = useState<string>(searchParams.get("origen") || "");
+  const [idCi, setIdCi] = useState<string>(searchParams.get("ci") || "");
+  const [categorias, setCategorias] = useState<CategoriaProblema[]>([]);
+  const [origenes, setOrigenes] = useState<OrigenProblema[]>([]);
+  const [cis, setCis] = useState<CiOpcion[]>([]);
 
   const [listaKedb, setListaKedb] = useState<ErrorConocidoItem[]>([]);
   const [cargandoKedb, setCargandoKedb] = useState(false);
@@ -51,7 +88,27 @@ function FormularioProblemasCrear() {
       }
     }
     cargarKedb();
+
+    // Catálogos de clasificación (Problemas → Configuración) y CMDB
+    Promise.all([
+      fetch("/api/problemas/configuracion/catalogos").then((r) => r.json()).catch(() => ({})),
+      fetch("/api/tickets/catalogos").then((r) => r.json()).catch(() => ({})),
+    ]).then(([dc, dt]) => {
+      setCategorias((dc?.catalogos?.categorias || []).filter((c: CategoriaProblema) => c.activo !== false));
+      setOrigenes((dc?.catalogos?.origenes || []).filter((o: OrigenProblema) => o.activo !== false));
+      setCis(Array.isArray(dt?.cis) ? dt.cis : []);
+    });
   }, []);
+
+  // Categorías agrupadas: cada principal seguida de sus subcategorías
+  const categoriasOrdenadas = categorias
+    .filter((c) => !c.id_padre)
+    .flatMap((padre) => [
+      { ...padre, etiqueta: padre.nombre },
+      ...categorias
+        .filter((h) => h.id_padre === padre.id_categoria)
+        .map((h) => ({ ...h, etiqueta: `${padre.nombre} › ${h.nombre}` })),
+    ]);
 
   function aplicarPlantillaKedb(idStr: string) {
     setIdKedbSeleccionado(idStr);
@@ -67,6 +124,9 @@ function FormularioProblemasCrear() {
     setIdImpacto(encontrado.id_impacto || 2);
     setIdUrgencia(encontrado.id_urgencia || 2);
     setMetodoAnalisis(encontrado.metodo_analisis || METODO_POR_DEFECTO);
+    setIdCategoria(encontrado.id_categoria ? String(encontrado.id_categoria) : "");
+    setOrigen(encontrado.origen || "");
+    setIdCi(encontrado.id_ci_afectado ? String(encontrado.id_ci_afectado) : "");
   }
 
   async function registrarProblema(e: React.FormEvent) {
@@ -77,6 +137,14 @@ function FormularioProblemasCrear() {
     }
     if (!descripcion.trim() || descripcion.trim().length < 15) {
       setError("La descripción debe tener al menos 15 caracteres.");
+      return;
+    }
+    if (!idCategoria) {
+      setError("Selecciona la categoría del problema.");
+      return;
+    }
+    if (!origen) {
+      setError("Selecciona el origen del problema.");
       return;
     }
 
@@ -92,6 +160,9 @@ function FormularioProblemasCrear() {
           id_impacto: idImpacto,
           id_urgencia: idUrgencia,
           metodo_analisis: metodoAnalisis,
+          id_categoria: Number(idCategoria),
+          origen,
+          id_ci_afectado: idCi ? Number(idCi) : null,
         }),
       });
 
@@ -238,6 +309,43 @@ function FormularioProblemasCrear() {
             }}
             required
           />
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 16 }}>
+          <div>
+            <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#475569", marginBottom: 6 }}>
+              Categoría *
+            </label>
+            <select value={idCategoria} onChange={(e) => setIdCategoria(e.target.value)} style={estiloSelect} required>
+              <option value="">Seleccione la categoría...</option>
+              {categoriasOrdenadas.map((c) => (
+                <option key={c.id_categoria} value={c.id_categoria}>{c.etiqueta}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#475569", marginBottom: 6 }}>
+              Origen *
+            </label>
+            <select value={origen} onChange={(e) => setOrigen(e.target.value)} style={estiloSelect} required>
+              <option value="">Seleccione el origen...</option>
+              {origenes.map((o) => (
+                <option key={o.codigo} value={o.codigo}>{o.nombre}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div style={{ marginBottom: 16 }}>
+          <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "#475569", marginBottom: 6 }}>
+            Elemento de configuración afectado
+          </label>
+          <select value={idCi} onChange={(e) => setIdCi(e.target.value)} style={estiloSelect}>
+            <option value="">Sin CI (o aún no identificado)</option>
+            {cis.map((ci) => (
+              <option key={ci.id_ci} value={ci.id_ci}>[{ci.codigo_ci}] {ci.nombre}</option>
+            ))}
+          </select>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16, marginBottom: 24 }}>

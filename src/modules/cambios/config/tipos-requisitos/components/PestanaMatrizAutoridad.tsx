@@ -43,7 +43,6 @@ const ETAPAS_CATALOGO = [
   { id: "cab", nombre: "Comité de Cambios (CAB)" },
   { id: "ecab", nombre: "Comité de Emergencia (ECAB)" },
   { id: "direccion", nombre: "Dirección Institucional" },
-  { id: "excepcion_ventana", nombre: "Aprobación Excepción de Ventana" },
   { id: "cab_retroactivo", nombre: "Revisión Retroactiva por CAB" }
 ];
 

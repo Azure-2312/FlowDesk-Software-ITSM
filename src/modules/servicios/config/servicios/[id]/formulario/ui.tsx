@@ -1,9 +1,21 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import type { CampoFormularioServicio, ReglaEscalamientoServicio, ServicioCatalogo } from "@/types";
+import type { CampoFormularioServicio, PlantillaServicio, ReglaEscalamientoServicio, ServicioCatalogo } from "@/types";
 
 type Departamento = { id_departamento: number; nombre: string; codigo: string };
+type CiCatalogo = { id_ci: number; codigo_ci: string; nombre: string; tipo_ci: string };
+type TipoActivo = { codigo: string; nombre: string };
+const IMPACTOS = [
+  [1, "Bajo"],
+  [2, "Medio"],
+  [3, "Alto"],
+] as const;
+const URGENCIAS = [
+  [1, "Baja"],
+  [2, "Media"],
+  [3, "Alta"],
+] as const;
 const campoVacio = (): CampoFormularioServicio => ({
   clave: "nuevo_campo",
   etiqueta: "Nuevo campo",
@@ -19,17 +31,29 @@ export default function FormularioServicioConfig({ id }: { id: string }) {
   const [campos, setCampos] = useState<CampoFormularioServicio[]>([]);
   const [resolver, setResolver] = useState("");
   const [escalamientos, setEscalamientos] = useState<ReglaEscalamientoServicio[]>([]);
+  const [plantilla, setPlantilla] = useState<PlantillaServicio>({});
+  const [cis, setCis] = useState<CiCatalogo[]>([]);
+  const [tiposActivo, setTiposActivo] = useState<TipoActivo[]>([]);
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
   const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
     (async () => {
-      const [rs, rd] = await Promise.all([
+      const [rs, rd, rc, rt] = await Promise.all([
         fetch(`/api/servicios/${id}`, { cache: "no-store" }),
         fetch("/api/departamentos-ti", { cache: "no-store" }),
+        fetch("/api/tickets/catalogos", { cache: "no-store" }),
+        fetch("/api/activos/tipos", { cache: "no-store" }),
       ]);
-      const [ds, dd] = await Promise.all([rs.json(), rd.json()]);
+      const [ds, dd, dc, dt] = await Promise.all([
+        rs.json(),
+        rd.json(),
+        rc.json().catch(() => ({})),
+        rt.json().catch(() => ({})),
+      ]);
+      setCis(Array.isArray(dc.cis) ? dc.cis : []);
+      setTiposActivo(Array.isArray(dt.tipos) ? dt.tipos : []);
       if (!rs.ok) {
         setError(ds.error || "No se pudo cargar el servicio");
         return;
@@ -39,6 +63,7 @@ export default function FormularioServicioConfig({ id }: { id: string }) {
       setCampos((s.esquema_formulario || []).map((c) => ({ ...c, opciones: c.opciones || [] })));
       setResolver(s.id_departamento_resolutor ? String(s.id_departamento_resolutor) : "");
       setEscalamientos(s.reglas_escalamiento || []);
+      setPlantilla(s.plantilla || {});
       setDepartamentos(dd.departamentos || []);
     })().catch(() => setError("Error de conexión"));
   }, [id]);
@@ -62,6 +87,7 @@ export default function FormularioServicioConfig({ id }: { id: string }) {
           })),
           id_departamento_resolutor: resolver || null,
           reglas_escalamiento: escalamientos,
+          plantilla,
         }),
       });
       const d = await r.json();
@@ -70,7 +96,8 @@ export default function FormularioServicioConfig({ id }: { id: string }) {
         return;
       }
       setServicio(d.servicio);
-      setOk("Formulario, grupo inicial y escalamiento guardados correctamente.");
+      if (d.servicio?.plantilla) setPlantilla(d.servicio.plantilla);
+      setOk("Plantilla, formulario, grupo inicial y escalamiento guardados correctamente.");
       setTimeout(() => setOk(""), 4000);
     } catch {
       setError("Error de conexión al guardar");
@@ -94,7 +121,7 @@ export default function FormularioServicioConfig({ id }: { id: string }) {
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <Link className="boton-secundario" href="/plataforma/servicios/configuracion" >
+          <Link className="boton-secundario" href="/plataforma/servicios/configuracion/servicios" >
             Volver al catálogo
           </Link>
           <button
@@ -118,6 +145,114 @@ export default function FormularioServicioConfig({ id }: { id: string }) {
       <div style={{ maxWidth: 900 }}>
         {/* COLUMNA IZQUIERDA: GESTIÓN DE CAMPOS Y ENRUTAMIENTO */}
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          <section className="tarjeta-formulario" style={{ backgroundColor: "#ffffff", padding: 20, borderRadius: 10, border: "1px solid #e2e8f0" }}>
+            <h2 style={{ fontSize: 15, fontWeight: 700, margin: "0 0 2px 0", color: "#0f172a" }}>
+              Plantilla del ticket
+            </h2>
+            <p style={{ margin: "0 0 12px 0", fontSize: 12, color: "#64748b" }}>
+              Al elegir este servicio en «Registrar {servicio?.id_tipo_ticket === 1 ? "incidente" : "solicitud"}», el formulario se llena con estos valores.
+              Escriba la descripción como guía («Dato: »): quien registra debe completarla antes de enviar.
+            </p>
+
+            <label style={{ fontSize: 12, fontWeight: 600, display: "block", marginBottom: 12 }}>
+              Descripción guía
+              <textarea
+                className="input-base"
+                rows={4}
+                maxLength={3000}
+                value={plantilla.descripcion || ""}
+                placeholder={"Qué ocurre: \nDesde cuándo: \nMensaje de error: "}
+                onChange={(e) => setPlantilla((p) => ({ ...p, descripcion: e.target.value }))}
+                style={{ marginTop: 4 }}
+              />
+            </label>
+
+            {servicio?.id_tipo_ticket === 1 ? (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 12 }}>
+                <label style={{ fontSize: 12, fontWeight: 600 }}>
+                  Impacto
+                  <select
+                    className="input-base"
+                    value={plantilla.id_impacto ?? ""}
+                    onChange={(e) => setPlantilla((p) => ({ ...p, id_impacto: e.target.value ? Number(e.target.value) : undefined }))}
+                    style={{ marginTop: 4 }}
+                  >
+                    <option value="">Sin valor (Medio por defecto)</option>
+                    {IMPACTOS.map(([v, n]) => (
+                      <option key={v} value={v}>{n}</option>
+                    ))}
+                  </select>
+                </label>
+                <label style={{ fontSize: 12, fontWeight: 600 }}>
+                  Urgencia
+                  <select
+                    className="input-base"
+                    value={plantilla.id_urgencia ?? ""}
+                    onChange={(e) => setPlantilla((p) => ({ ...p, id_urgencia: e.target.value ? Number(e.target.value) : undefined }))}
+                    style={{ marginTop: 4 }}
+                  >
+                    <option value="">Sin valor (Media por defecto)</option>
+                    {URGENCIAS.map(([v, n]) => (
+                      <option key={v} value={v}>{n}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            ) : (
+              <label style={{ fontSize: 12, fontWeight: 600, display: "block", marginBottom: 12 }}>
+                Justificación
+                <textarea
+                  className="input-base"
+                  rows={2}
+                  maxLength={1000}
+                  value={plantilla.justificacion || ""}
+                  onChange={(e) => setPlantilla((p) => ({ ...p, justificacion: e.target.value }))}
+                  style={{ marginTop: 4 }}
+                />
+              </label>
+            )}
+
+            <label style={{ fontSize: 12, fontWeight: 600, display: "block", marginBottom: 12 }}>
+              Elemento CMDB por defecto
+              <select
+                className="input-base"
+                value={plantilla.id_ci ?? ""}
+                onChange={(e) => setPlantilla((p) => ({ ...p, id_ci: e.target.value ? Number(e.target.value) : undefined }))}
+                style={{ marginTop: 4 }}
+              >
+                <option value="">Ninguno (lo elige quien registra)</option>
+                {cis.map((ci) => (
+                  <option key={ci.id_ci} value={ci.id_ci}>
+                    [{ci.codigo_ci}] {ci.nombre}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Pedir el equipo afectado de tipo</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+              {tiposActivo.map((t) => (
+                <label key={t.codigo} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+                  <input
+                    type="checkbox"
+                    checked={(plantilla.tipos_activo || []).includes(t.codigo)}
+                    onChange={(e) =>
+                      setPlantilla((p) => {
+                        const actuales = p.tipos_activo || [];
+                        const tipos = e.target.checked ? [...actuales, t.codigo] : actuales.filter((x) => x !== t.codigo);
+                        return { ...p, tipos_activo: tipos.length ? tipos : undefined };
+                      })
+                    }
+                  />
+                  {t.nombre}
+                </label>
+              ))}
+            </div>
+            <p style={{ margin: "6px 0 0 0", fontSize: 11.5, color: "#64748b" }}>
+              Se ofrecen los equipos de esos tipos que la persona tiene asignados y los compartidos (por ejemplo, las impresoras de cada piso).
+            </p>
+          </section>
+
           <section className="tarjeta-formulario" style={{ backgroundColor: "#ffffff", padding: 20, borderRadius: 10, border: "1px solid #e2e8f0" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 14 }}>
               <div>

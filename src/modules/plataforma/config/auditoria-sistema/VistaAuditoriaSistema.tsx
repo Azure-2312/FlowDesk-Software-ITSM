@@ -136,12 +136,10 @@ export default function PaginaAuditoriaSistema() {
         >
           <option value="">Todos los Módulos</option>
           <option value="SERVICIOS">Catálogo y SLAs</option>
-          <option value="NOTIFICACIONES">Notificaciones y Correos</option>
           <option value="CAMBIOS">Gestión de Cambios y RFC</option>
           <option value="TICKETS">Tickets y Vistas</option>
           <option value="CMDB">CMDB y Activos</option>
           <option value="ORGANIZACION">Organización y Soporte</option>
-          <option value="MANTENIMIENTO">Mantenimiento y Purga</option>
           <option value="SEGURIDAD">Seguridad y Credenciales</option>
           <option value="PORTAL">Portal de Autoservicio</option>
         </select>
@@ -157,10 +155,8 @@ export default function PaginaAuditoriaSistema() {
           <option value="ACTUALIZAR_SERVICIO">Actualizar Servicio</option>
           <option value="CREAR_SERVICIO">Crear Servicio</option>
           <option value="ACTUALIZAR_CONFIGURACION_RFC">Actualizar Esquema RFC</option>
-          <option value="ACTUALIZAR_REGLA_NOTIFICACION">Actualizar Notificación</option>
           <option value="ACTUALIZAR_AUDIENCIA_PORTAL">Actualizar Audiencia Portal</option>
           <option value="ACTUALIZAR_DEPARTAMENTO_TI">Actualizar Grupo TI</option>
-          <option value="PURGA_HISTORICA_TICKETS">Purga de Datos</option>
           <option value="RESTABLECER_CONTRASENA">Restablecer Contraseña</option>
           <option value="SUSPENDER_USUARIO">Suspender Usuario</option>
           <option value="REACTIVAR_USUARIO">Reactivar Usuario</option>
@@ -244,12 +240,12 @@ export default function PaginaAuditoriaSistema() {
                           borderRadius: 4,
                           backgroundColor: log.accion.includes("CREAR")
                             ? "#ecfdf5"
-                            : log.accion.includes("PURGA") || log.accion.includes("BLOQUEO") || log.accion.includes("SUSPENDER")
+                            : log.accion.includes("BLOQUEO") || log.accion.includes("SUSPENDER")
                             ? "#fef2f2"
                             : "#eff6ff",
                           color: log.accion.includes("CREAR")
                             ? "#047857"
-                            : log.accion.includes("PURGA") || log.accion.includes("BLOQUEO") || log.accion.includes("SUSPENDER")
+                            : log.accion.includes("BLOQUEO") || log.accion.includes("SUSPENDER")
                             ? "#b91c1c"
                             : "#1d4ed8",
                         }}

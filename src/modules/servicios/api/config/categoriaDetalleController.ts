@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { verificarTokenSesion, COOKIE_SESION } from "@/shared/lib/auth";
-import { CAPACIDADES, sesionTieneCapacidad } from "@/shared/lib/capacidades";
+import { CAPACIDADES, sesionTieneAlgunaCapacidad } from "@/shared/lib/capacidades";
 import { ErrorDominio, respuestaError } from "@/shared/lib/errores";
 import {
   actualizarCategoria,
@@ -20,9 +20,9 @@ export async function PATCH(
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
 
-  if (!sesionTieneCapacidad(sesion, CAPACIDADES.ADMIN_CONFIGURACION)) {
+  if (!sesionTieneAlgunaCapacidad(sesion, [CAPACIDADES.ADMIN_CONFIGURACION, CAPACIDADES.SERVICIOS_CATALOGO_GESTIONAR])) {
     return NextResponse.json(
-      { error: "Solo los administradores tienen permiso para modificar categorías." },
+      { error: "Tu perfil no puede modificar categorías del catálogo." },
       { status: 403 }
     );
   }
@@ -55,9 +55,9 @@ export async function DELETE(
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
 
-  if (!sesionTieneCapacidad(sesion, CAPACIDADES.ADMIN_CONFIGURACION)) {
+  if (!sesionTieneAlgunaCapacidad(sesion, [CAPACIDADES.ADMIN_CONFIGURACION, CAPACIDADES.SERVICIOS_CATALOGO_GESTIONAR])) {
     return NextResponse.json(
-      { error: "Solo los administradores tienen permiso para eliminar categorías." },
+      { error: "Tu perfil no puede eliminar categorías del catálogo." },
       { status: 403 }
     );
   }

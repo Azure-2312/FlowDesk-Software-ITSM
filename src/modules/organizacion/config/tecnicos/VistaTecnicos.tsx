@@ -443,7 +443,7 @@ export default function PaginaAdminTecnicos() {
               </div>
 
               <div className="campo">
-                <label>Disponibilidad Operativa en Turno *</label>
+                <label>Disponibilidad operativa *</label>
                 <select
                   className="input-base"
                   value={formEstado}
@@ -453,7 +453,7 @@ export default function PaginaAdminTecnicos() {
                 >
                   <option value="DISPONIBLE">Disponible (Recibe tickets nuevos por dispatch)</option>
                   <option value="EN_ATENCION">En Atención / Ocupado en campo</option>
-                  <option value="EN_GUARDIA">En Guardia (Horario nocturno / fin de semana)</option>
+                  <option value="EN_GUARDIA">En guardia</option>
                   <option value="EN_RECESO">En Receso Temporal</option>
                   <option value="VACACIONES">De Vacaciones / Licencia Médica</option>
                 </select>
@@ -946,7 +946,7 @@ export default function PaginaAdminTecnicos() {
                     <input
                       type="text"
                       className="input-base"
-                      placeholder="Ej. Vacaciones anuales, Licencia médica, Capacitación externa, Turno especial..."
+                      placeholder="Ej. Vacaciones anuales, Licencia médica, Capacitación externa..."
                       value={ausMotivo}
                       onChange={(e) => setAusMotivo(e.target.value)}
                       style={{ backgroundColor: "white", fontSize: 13 }}

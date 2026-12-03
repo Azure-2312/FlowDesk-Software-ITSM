@@ -149,13 +149,13 @@ export default function PaginaPanelTecnico() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
         <div>
           <span className="badge-tag" style={{ display: "inline-block", marginBottom: 6, backgroundColor: "#eff6ff", color: "#1d4ed8", padding: "2px 8px", borderRadius: 4, fontSize: 11, fontWeight: 600 }}>
-            Mesa de Ayuda & Turno Operativo (N1/N2 ITIL v4)
+            Mesa de Ayuda (N1/N2 ITIL v4)
           </span>
           <h1 className="titulo-pagina">
             Dashboard del especialista técnico
           </h1>
           <p className="descripcion-pagina">
-            Visión centralizada de prioridades operativas, SLA y desempeño del turno
+            Visión centralizada de prioridades operativas, SLA y desempeño
           </p>
         </div>
 

@@ -31,9 +31,9 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   const token = req.cookies.get(COOKIE_SESION)?.value;
   const sesion = token ? verificarTokenSesion(token) : null;
   if (!sesion) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
-  if (!sesionTieneCapacidad(sesion, CAPACIDADES.SERVICIOS_CONFIGURAR)) {
+  if (!sesionTieneCapacidad(sesion, CAPACIDADES.SERVICIOS_CATALOGO_GESTIONAR)) {
     return NextResponse.json(
-      { error: "Solo los administradores tienen permiso para modificar servicios" },
+      { error: "Tu perfil no puede modificar servicios del catálogo" },
       { status: 403 }
     );
   }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useMemo, FormEvent, Suspense, ChangeEvent } from "react";
+import { useEffect, useRef, useState, useMemo, FormEvent, Suspense, ChangeEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CatalogosTickets, CampoFormularioServicio, ServicioCatalogo, Usuario } from "@/types";
+import type { ActivoParaTicket } from "@/modules/tickets/services/catalogosService";
 import { validarTexto, validarNombre, validarFechaNoPasada, validarArchivoAdjunto, validarNumeroPositivo, validarSlaTiempos } from "@/shared/lib/validaciones";
 import { AlertaCampo } from "@/shared/components/ui/AlertaCampo";
 import WidgetTicketDeflection from "@/modules/conocimiento/components/WidgetTicketDeflection";
@@ -133,6 +134,12 @@ function ContenidoCrearTicket({
   // Elemento CMDB de configuración vinculado
   const [idCi, setIdCi] = useState<string>("");
 
+  // Activo afectado (equipos del solicitante y compartidos, según la plantilla del servicio)
+  const [activosDisponibles, setActivosDisponibles] = useState<ActivoParaTicket[]>([]);
+  const [codigoActivo, setCodigoActivo] = useState("");
+  // Textos que puso la última plantilla aplicada: si el usuario no los tocó, otra plantilla los reemplaza
+  const plantillaAplicada = useRef<{ descripcion: string; justificacion: string }>({ descripcion: "", justificacion: "" });
+
   // Registrar a nombre de otro / Selección de Solicitante
   const [idPerfilActivo, setIdPerfilActivo] = useState<number | null>(null);
   const [modoRegistro, setModoRegistro] = useState<"propio" | "otro">("propio");
@@ -229,6 +236,7 @@ function ContenidoCrearTicket({
             setIdTipo(srv.id_tipo_ticket);
             setIdCategoria(srv.id_categoria);
             setTitulo(paramTit || `[${srv.codigo_servicio}] ${srv.nombre}`);
+            aplicarPlantilla(srv);
           }
         }
       } catch {
@@ -267,9 +275,29 @@ function ContenidoCrearTicket({
 
   const servicioSeleccionado = serviciosDelTipo.find((s) => s.id_servicio === idServicio);
 
+  // Llena el formulario con la plantilla del servicio (Servicios → Formulario del
+  // servicio). Los textos solo se reemplazan si están vacíos o si siguen siendo
+  // los de la plantilla anterior, para no borrar lo que el usuario ya escribió.
+  function aplicarPlantilla(srv: ServicioCatalogo | null) {
+    const p = srv?.plantilla || {};
+    const previa = plantillaAplicada.current;
+    const nuevaDescripcion = p.descripcion || "";
+    const nuevaJustificacion = p.justificacion || "";
+
+    setDescripcion((actual) => (!actual.trim() || actual === previa.descripcion ? nuevaDescripcion : actual));
+    setJustificacion((actual) => (!actual.trim() || actual === previa.justificacion ? nuevaJustificacion : actual));
+    plantillaAplicada.current = { descripcion: nuevaDescripcion, justificacion: nuevaJustificacion };
+
+    if (p.id_impacto) setIdImpacto(p.id_impacto);
+    if (p.id_urgencia) setIdUrgencia(p.id_urgencia);
+    setIdCi(p.id_ci ? String(p.id_ci) : "");
+    setCodigoActivo("");
+  }
+
   function seleccionarServicio(id: number | "") {
     if (!id) {
       setIdServicio("");
+      aplicarPlantilla(null);
       return;
     }
     const srv = serviciosDelTipo.find((s) => s.id_servicio === id);
@@ -277,8 +305,44 @@ function ContenidoCrearTicket({
       setIdServicio(srv.id_servicio);
       setIdCategoria(srv.id_categoria);
       setTitulo(`[${srv.codigo_servicio}] ${srv.nombre}`);
+      aplicarPlantilla(srv);
     }
   }
+
+  // Equipos del solicitante (o de la persona a cuyo nombre se registra)
+  const tiposActivoServicio = servicioSeleccionado?.plantilla?.tipos_activo || [];
+  const idSolicitanteEfectivo = usuarioSeleccionado?.id_usuario ?? usuarioActual?.id_usuario ?? null;
+  const pideActivo = tiposActivoServicio.length > 0;
+  useEffect(() => {
+    if (!pideActivo || !idSolicitanteEfectivo) {
+      setActivosDisponibles([]);
+      return;
+    }
+    let vigente = true;
+    fetch(`/api/tickets/activos?usuario=${idSolicitanteEfectivo}`)
+      .then((r) => r.json())
+      .then((d) => vigente && setActivosDisponibles(Array.isArray(d.activos) ? d.activos : []))
+      .catch(() => vigente && setActivosDisponibles([]));
+    return () => {
+      vigente = false;
+    };
+  }, [pideActivo, idSolicitanteEfectivo]);
+
+  const activosDelServicio = activosDisponibles.filter((a) => tiposActivoServicio.includes(a.tipo_activo));
+  // Si solo hay un equipo posible (p. ej. la única laptop del usuario), se elige solo.
+  useEffect(() => {
+    if (activosDelServicio.length === 1 && !codigoActivo) {
+      elegirActivo(activosDelServicio[0].codigo_patrimonial);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activosDelServicio.length, idServicio]);
+
+  function elegirActivo(codigo: string) {
+    setCodigoActivo(codigo);
+    const activo = activosDisponibles.find((a) => a.codigo_patrimonial === codigo);
+    if (activo?.id_ci) setIdCi(String(activo.id_ci));
+  }
+  const activoElegido = activosDisponibles.find((a) => a.codigo_patrimonial === codigoActivo) || null;
 
   // Búsqueda de usuarios con debounce para personal de soporte
   async function buscarUsuariosEnApi(termino: string) {
@@ -325,6 +389,8 @@ function ContenidoCrearTicket({
   // Se evalúa con el perfil ACTIVO: un usuario multirol que entra como Solicitante
   // no debe ver opciones de personal técnico.
   const esPersonalTI = idPerfilActivo !== null && [1, 2, 4, 5, 8].includes(idPerfilActivo);
+  // El Solicitante ve un formulario sencillo: sin la etiqueta de mesa de ayuda ni la banda oscura con su nivel de prioridad.
+  const formularioSimple = idPerfilActivo === 3;
 
   // Campos del administrador visibles según la prioridad del usuario
   const esIncidente = idTipo === 1;
@@ -536,6 +602,11 @@ function ContenidoCrearTicket({
       : { valido: !fechaLimiteObligatoria };
   const valBeneficiario = modoRegistro === "otro" && esPersonalTI ? usuarioSeleccionado !== null : true;
   const valCategoria = Boolean(idCategoria);
+  // La descripción de la plantilla es una guía: hay que completarla.
+  const descripcionSinCompletar =
+    Boolean(plantillaAplicada.current.descripcion) && descripcion.trim() === plantillaAplicada.current.descripcion.trim();
+  // Si el servicio pide un equipo y hay equipos posibles, hay que indicarlo.
+  const faltaActivo = activosDelServicio.length > 0 && !codigoActivo;
 
   // Campos dinámicos requeridos faltantes
   const camposDinamicosFaltantes = [
@@ -550,6 +621,8 @@ function ContenidoCrearTicket({
   const formularioTicketValido =
     valTitulo.valido &&
     valDescripcion.valido &&
+    !descripcionSinCompletar &&
+    !faltaActivo &&
     valCategoria &&
     valJustificacion.valido &&
     valFechaDeseada.valido &&
@@ -618,6 +691,16 @@ function ContenidoCrearTicket({
     const vDesc = validarTexto(descripcion, 15, 3000, "La descripción del ticket", true);
     if (!vDesc.valido) {
       setError(vDesc.mensaje!);
+      return;
+    }
+
+    if (descripcionSinCompletar) {
+      setError("Completa la descripción: la plantilla del servicio indica qué datos escribir después de cada «:».");
+      return;
+    }
+
+    if (faltaActivo) {
+      setError("Indica el equipo afectado.");
       return;
     }
 
@@ -691,6 +774,11 @@ function ContenidoCrearTicket({
         const ciObj = (catalogos?.cis || []).find((c) => String(c.id_ci) === String(idCi));
         payloadCamposAdicionales["elemento_cmdb"] = ciObj ? `[${ciObj.codigo_ci}] ${ciObj.nombre}` : idCi;
       }
+      // Mismas claves que ya usan los tickets registrados
+      if (activoElegido) {
+        payloadCamposAdicionales["activo_afectado"] = activoElegido.codigo_patrimonial;
+        payloadCamposAdicionales["equipo"] = [activoElegido.marca, activoElegido.modelo].filter(Boolean).join(" ");
+      }
       if (enNombreDeOtroValor) {
         payloadCamposAdicionales["en_nombre_de_otro_valor"] = enNombreDeOtroValor;
       }
@@ -762,16 +850,22 @@ function ContenidoCrearTicket({
       {/* Encabezado */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
         <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, backgroundColor: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", padding: "2px 8px", borderRadius: 4 }}>
-              Mesa de Ayuda &amp; Intake ITIL v4
-            </span>
-          </div>
+          {!formularioSimple && (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, backgroundColor: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", padding: "2px 8px", borderRadius: 4 }}>
+                Mesa de Ayuda &amp; Intake ITIL v4
+              </span>
+            </div>
+          )}
           <h1 className="titulo-pagina">
             {tipoFijo === 1 ? "Registrar incidente" : tipoFijo === 2 ? "Registrar solicitud de servicio" : "Crear Ticket en Mesa de Servicio"}
           </h1>
           <p className="descripcion-pagina">
-            {tipoFijo
+            {formularioSimple
+              ? tipoFijo === 1
+                ? "Cuéntanos qué está fallando y la mesa de ayuda lo atenderá."
+                : "Elige el servicio que necesitas y completa los datos."
+              : tipoFijo
               ? "Completa el formulario oficial del módulo correspondiente."
               : "Selecciona el tipo de proceso para habilitar el formulario oficial correspondiente."}
           </p>
@@ -795,38 +889,40 @@ function ContenidoCrearTicket({
       {/* FORMULARIO OFICIAL CORRESPONDIENTE (ESTRUCTURA IDÉNTICA A LA VISTA PREVIA)*/}
       {/* ========================================================================= */}
       <div style={{ border: "1px solid #cbd5e1", borderRadius: 10, overflow: "hidden", backgroundColor: "#ffffff", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
-        {/* Cabecera del Formulario Oficial */}
-        <div
-          style={{
-            backgroundColor: "#0f172a",
-            color: "#ffffff",
-            padding: "16px 22px",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <div>
-            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
-              {esIncidente ? "Reportar Nuevo Incidente Técnico" : "Registrar Nueva Solicitud de Servicio"}
-            </h2>
-            <span style={{ fontSize: 12, color: "#94a3b8" }}>
-              Formulario oficial configurado para {infoPrioridad.nombre}
-            </span>
-          </div>
-          <span
+        {/* Cabecera del Formulario Oficial (no se muestra al Solicitante) */}
+        {!formularioSimple && (
+          <div
             style={{
-              fontSize: 11,
-              fontWeight: 700,
-              padding: "4px 10px",
-              borderRadius: 6,
-              backgroundColor: infoPrioridad.bg,
-              color: infoPrioridad.color,
+              backgroundColor: "#0f172a",
+              color: "#ffffff",
+              padding: "16px 22px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
             }}
           >
-            {infoPrioridad.nombre}
-          </span>
-        </div>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+                {esIncidente ? "Reportar Nuevo Incidente Técnico" : "Registrar Nueva Solicitud de Servicio"}
+              </h2>
+              <span style={{ fontSize: 12, color: "#94a3b8" }}>
+                Formulario oficial configurado para {infoPrioridad.nombre}
+              </span>
+            </div>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                padding: "4px 10px",
+                borderRadius: 6,
+                backgroundColor: infoPrioridad.bg,
+                color: infoPrioridad.color,
+              }}
+            >
+              {infoPrioridad.nombre}
+            </span>
+          </div>
+        )}
 
         {error && (
           <div style={{ margin: 20, marginBottom: 0, padding: 14, backgroundColor: "#fee2e2", border: "1px solid #fca5a5", borderRadius: 8, color: "#991b1b", fontSize: 13, fontWeight: 600 }}>
@@ -1028,6 +1124,41 @@ function ContenidoCrearTicket({
             </span>
           </div>
 
+          {/* Equipo afectado: lo pide la plantilla del servicio (impresoras, laptops, etc.) */}
+          {pideActivo && (
+            <div>
+              <label style={{ fontSize: 12.5, fontWeight: 700, color: "#0f172a", display: "block", marginBottom: 4 }}>
+                Equipo afectado {activosDelServicio.length > 0 ? "*" : ""}
+              </label>
+              {activosDelServicio.length > 0 ? (
+                <select
+                  className="input-base"
+                  style={{ backgroundColor: "white", fontSize: 12.5, width: "100%" }}
+                  value={codigoActivo}
+                  onChange={(e) => elegirActivo(e.target.value)}
+                  required
+                >
+                  <option value="">Seleccione el equipo...</option>
+                  {activosDelServicio.map((a) => (
+                    <option key={a.id_activo} value={a.codigo_patrimonial}>
+                      {a.codigo_patrimonial} · {[a.marca, a.modelo].filter(Boolean).join(" ")}
+                      {a.ubicacion ? ` · ${a.ubicacion}` : ""}
+                      {a.es_propio ? "" : " (compartido)"}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <AlertaCampo
+                  info={
+                    usuarioSeleccionado || usuarioActual
+                      ? "La persona solicitante no tiene equipos de este tipo registrados en el inventario. Indique el equipo en la descripción."
+                      : "Cargando equipos..."
+                  }
+                />
+              )}
+            </div>
+          )}
+
           {/* 2. Acuerdos de Nivel de Servicio (SLAs Dinámicos como Campos Formales No Editables) */}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
             <div>
@@ -1192,6 +1323,9 @@ function ContenidoCrearTicket({
             />
             {descripcion.length > 0 && descripcion.trim().length < 15 && (
               <AlertaCampo error={`La descripción debe tener al menos 15 caracteres (has ingresado ${descripcion.trim().length} de 15).`} />
+            )}
+            {descripcionSinCompletar && (
+              <AlertaCampo info="Completa los datos después de cada «:». La guía viene de la plantilla del servicio." />
             )}
             {descripcion.length === 0 && (
               <span style={{ fontSize: 11, color: "#64748b", marginTop: 3, display: "block" }}>

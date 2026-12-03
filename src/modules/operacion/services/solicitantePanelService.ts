@@ -1,4 +1,5 @@
 import { llamarFuncion, llamarFuncionFila } from "@/shared/lib/db";
+import { cerrarTicketsVencidos } from "@/modules/tickets/services/cierreTacitoService";
 
 /**
  * Servicio del panel del Solicitante (perfil 3).
@@ -7,6 +8,7 @@ import { llamarFuncion, llamarFuncionFila } from "@/shared/lib/db";
  */
 
 export async function obtenerPanelSolicitante(idUsuario: number) {
+  await cerrarTicketsVencidos();
   const kpis = await llamarFuncionFila<any>("fn_panel_solicitante_indicadores", [idUsuario]);
 
   const ticketsRecientes = await llamarFuncion<{

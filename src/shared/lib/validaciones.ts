@@ -342,7 +342,7 @@ export function validarArchivoAdjunto(
     };
   }
 
-  // Verificación profunda por firmas binarias (Magic Bytes - RN-27)
+  // Verificación profunda por firmas binarias (Magic Bytes - RN-28)
   if (datosBase64 && typeof datosBase64 === "string" && typeof Buffer !== "undefined") {
     try {
       // Extraer datos base64 eliminando eventuales prefijos Data URL
@@ -363,7 +363,7 @@ export function validarArchivoAdjunto(
       if (buffer[0] === 0x4d && buffer[1] === 0x5a) {
         return {
           valido: false,
-          mensaje: `Violación de Seguridad (RN-27): Se detectó una firma de ejecutable binario Windows (MZ) en "${nombreArchivo}". Archivo bloqueado.`,
+          mensaje: `Violación de Seguridad (RN-28): Se detectó una firma de ejecutable binario Windows (MZ) en "${nombreArchivo}". Archivo bloqueado.`,
         };
       }
 
@@ -371,7 +371,7 @@ export function validarArchivoAdjunto(
       if (buffer[0] === 0x7f && buffer[1] === 0x45 && buffer[2] === 0x4c && buffer[3] === 0x46) {
         return {
           valido: false,
-          mensaje: `Violación de Seguridad (RN-27): Se detectó una firma de binario ejecutable ELF en "${nombreArchivo}". Archivo bloqueado.`,
+          mensaje: `Violación de Seguridad (RN-28): Se detectó una firma de binario ejecutable ELF en "${nombreArchivo}". Archivo bloqueado.`,
         };
       }
 
@@ -379,7 +379,7 @@ export function validarArchivoAdjunto(
       if (buffer[0] === 0xca && buffer[1] === 0xfe && buffer[2] === 0xba && buffer[3] === 0xbe) {
         return {
           valido: false,
-          mensaje: `Violación de Seguridad (RN-27): Se detectó bytecode ejecutable Java en "${nombreArchivo}". Archivo bloqueado.`,
+          mensaje: `Violación de Seguridad (RN-28): Se detectó bytecode ejecutable Java en "${nombreArchivo}". Archivo bloqueado.`,
         };
       }
 
@@ -387,7 +387,7 @@ export function validarArchivoAdjunto(
       if (buffer[0] === 0x23 && buffer[1] === 0x21) {
         return {
           valido: false,
-          mensaje: `Violación de Seguridad (RN-27): Se detectó un script ejecutable en "${nombreArchivo}". Archivo bloqueado.`,
+          mensaje: `Violación de Seguridad (RN-28): Se detectó un script ejecutable en "${nombreArchivo}". Archivo bloqueado.`,
         };
       }
 
@@ -398,7 +398,7 @@ export function validarArchivoAdjunto(
         if (!esPdf) {
           return {
             valido: false,
-            mensaje: `Violación de Seguridad (RN-27): El archivo "${nombreArchivo}" no posee la firma válida de un documento PDF legítimo (%PDF).`,
+            mensaje: `Violación de Seguridad (RN-28): El archivo "${nombreArchivo}" no posee la firma válida de un documento PDF legítimo (%PDF).`,
           };
         }
       } else if (ext === ".png") {
@@ -411,7 +411,7 @@ export function validarArchivoAdjunto(
         if (!esPng) {
           return {
             valido: false,
-            mensaje: `Violación de Seguridad (RN-27): El archivo "${nombreArchivo}" no posee la firma válida de una imagen PNG legítima.`,
+            mensaje: `Violación de Seguridad (RN-28): El archivo "${nombreArchivo}" no posee la firma válida de una imagen PNG legítima.`,
           };
         }
       } else if (ext === ".jpg" || ext === ".jpeg") {
@@ -420,7 +420,7 @@ export function validarArchivoAdjunto(
         if (!esJpg) {
           return {
             valido: false,
-            mensaje: `Violación de Seguridad (RN-27): El archivo "${nombreArchivo}" no posee la firma válida de una imagen JPEG/JPG legítima.`,
+            mensaje: `Violación de Seguridad (RN-28): El archivo "${nombreArchivo}" no posee la firma válida de una imagen JPEG/JPG legítima.`,
           };
         }
       } else if (ext === ".webp") {
@@ -430,7 +430,7 @@ export function validarArchivoAdjunto(
         if (!esRiff || !esWebp) {
           return {
             valido: false,
-            mensaje: `Violación de Seguridad (RN-27): El archivo "${nombreArchivo}" no posee la firma válida de una imagen WEBP legítima.`,
+            mensaje: `Violación de Seguridad (RN-28): El archivo "${nombreArchivo}" no posee la firma válida de una imagen WEBP legítima.`,
           };
         }
       }

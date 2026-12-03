@@ -2,14 +2,17 @@ import { llamarFuncionFila } from "@/shared/lib/db";
 import { ErrorDominio } from "@/shared/lib/errores";
 
 /**
- * Límite máximo de tickets activos simultáneos por técnico según regla de negocio RN-16.
+ * Tope de tickets activos cuando la ficha del técnico no tiene uno propio.
+ * Es el mismo valor que usa la ficha al dar de alta un técnico.
  */
-export const MAXIMO_TICKETS_ACTIVOS_POR_TECNICO = 5;
+export const CAPACIDAD_POR_DEFECTO = 8;
 
 /**
- * Valida el control de saturación de capacidad del especialista técnico (RN-16).
- * Bloquea la asignación o toma de ticket si el técnico ya cuenta con 5 o más tickets activos
- * (en estados no terminales: Abierto, Asignado, En Proceso, En Espera).
+ * Valida que se pueda asignar trabajo a un técnico (asignación del Supervisor o
+ * toma del propio técnico):
+ * - no tiene una ausencia registrada para hoy ni está marcado de vacaciones o licencia;
+ * - no alcanzó el tope de tickets activos de su ficha (Abierto, Asignado,
+ *   En proceso, En espera).
  *
  * @param idTecnico ID del usuario técnico
  * @param idTicketExcluir ID del ticket actual si es una reasignación o actualización
@@ -22,14 +25,29 @@ export async function validarCargaTecnico(
     return { cargaActual: 0, disponible: true };
   }
 
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+  const ausencia = await llamarFuncionFila<{ id_ausencia: number; motivo: string }>("fn_ausencia_cruzada", [idTecnico, hoy, hoy, null]);
+  if (ausencia) {
+    throw new ErrorDominio(
+      `El técnico tiene una ausencia registrada para hoy (${ausencia.motivo}). Asigna el ticket a su reemplazo o a otro técnico disponible.`,
+      422
+    );
+  }
+
+  const ficha = await llamarFuncionFila<{ capacidad_maxima_tickets: number | null; estado_operativo: string | null }>("fn_tecnico_fila", [idTecnico]);
+  if (ficha?.estado_operativo === "VACACIONES") {
+    throw new ErrorDominio("El técnico está de vacaciones o con licencia. Asigna el ticket a otro técnico disponible.", 422);
+  }
+  const capacidad = Number(ficha?.capacidad_maxima_tickets) > 0 ? Number(ficha?.capacidad_maxima_tickets) : CAPACIDAD_POR_DEFECTO;
+
   const idExcluirNum = Number(idTicketExcluir);
   const excluir = idTicketExcluir && !isNaN(idExcluirNum) ? idExcluirNum : null;
   const res = await llamarFuncionFila<{ total: string }>("fn_tecnico_carga", [idTecnico, excluir]);
 
   const cargaActual = parseInt(res?.total || "0", 10);
-  if (cargaActual >= MAXIMO_TICKETS_ACTIVOS_POR_TECNICO) {
+  if (cargaActual >= capacidad) {
     throw new ErrorDominio(
-      `Control de Saturación de Capacidad (RN-16): El especialista técnico ya cuenta con ${cargaActual} tickets activos asignados (límite máximo permitido: ${MAXIMO_TICKETS_ACTIVOS_POR_TECNICO}). Debe resolver, cerrar o liberar casos antes de asumir nuevas asignaciones.`,
+      `El técnico ya tiene ${cargaActual} tickets activos y su tope es ${capacidad}. Debe resolver o liberar casos antes de recibir otro.`,
       422
     );
   }

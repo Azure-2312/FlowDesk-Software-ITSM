@@ -2,11 +2,13 @@ import { llamarFuncion, llamarFuncionFila, llamarProcedimiento } from "@/shared/
 import { CAPACIDADES, sesionTieneCapacidad } from "@/shared/lib/capacidades";
 import { ErrorDominio } from "@/shared/lib/errores";
 import { validarCargaTecnico } from "./tecnicoCargaService";
+import { cerrarTicketsVencidos } from "./cierreTacitoService";
 import { resolverFlujoEstados, resolverReglasVistaTicket } from "../reglasVistaTicket";
-import { Ticket, ComentarioTicket, ActualizarTicketPayload, TicketAprobacion, AdjuntoTicket } from "@/types";
+import { Ticket, ComentarioTicket, ActualizarTicketPayload, TicketAprobacion, AdjuntoTicket, ServicioFlujoPaso } from "@/types";
 import { calcularSla, ticketEnAtencion, ticketEsperaAprobacion } from "@/shared/lib/reglas-ticket";
 
 export async function obtenerDetalleTicket(sesion: any, idTicket: number) {
+  await cerrarTicketsVencidos();
   const ticket = await llamarFuncionFila<Ticket>("fn_ticket_detalle", [idTicket]);
 
   if (!ticket) {
@@ -85,6 +87,11 @@ export async function obtenerDetalleTicket(sesion: any, idTicket: number) {
   // Obtener historial de aprobaciones jerárquicas
   const aprobaciones = await llamarFuncion<TicketAprobacion>("fn_ticket_aprobaciones", [idTicket]);
   ticket.aprobaciones = aprobaciones;
+
+  // Pasos del flujo del servicio (solo solicitudes): la ficha muestra en cuál está
+  if (Number(ticket.id_tipo_ticket) === 2 && ticket.id_servicio) {
+    ticket.pasos_flujo = await llamarFuncion<ServicioFlujoPaso>("fn_servicio_pasos", [ticket.id_servicio]);
+  }
 
   // Obtener evidencias técnicas y archivos adjuntos
   const adjuntos = await llamarFuncion<AdjuntoTicket>("fn_ticket_adjuntos", [idTicket]);
@@ -207,6 +214,25 @@ export async function actualizarTicket(sesion: any, idTicket: number, body: Actu
 
   if (body.id_paso_actual !== undefined && actual.id_tipo_ticket !== 2) {
     throw new ErrorDominio("El paso de workflow solo aplica a solicitudes.");
+  }
+  if (body.id_paso_actual !== undefined) {
+    // El paso se mueve mientras la solicitud está en atención y ya no espera al jefe,
+    // y solo a un paso del flujo de su propio servicio.
+    if (!ticketEnAtencion(actual) || ticketEsperaAprobacion(actual)) {
+      throw new ErrorDominio("Solo se cambia el paso de una solicitud aprobada y en atención.");
+    }
+    const pasos = await llamarFuncion<ServicioFlujoPaso>("fn_servicio_pasos", [actual.id_servicio]);
+    const destino = pasos.find((p) => p.id_paso === Number(body.id_paso_actual));
+    if (!destino) {
+      throw new ErrorDominio("El paso no pertenece al flujo del servicio de esta solicitud.");
+    }
+    if (destino.id_paso === actual.id_paso_actual) {
+      throw new ErrorDominio("La solicitud ya está en ese paso.");
+    }
+    if (!body.nota_cambio?.trim()) {
+      body.nota_cambio = `Paso del flujo: ${destino.orden}. ${destino.nombre_paso}.`;
+      body.es_nota_interna = false;
+    }
   }
   if (body.id_problema !== undefined && actual.id_tipo_ticket !== 1) {
     throw new ErrorDominio("Solo los incidentes pueden vincularse a un problema.");

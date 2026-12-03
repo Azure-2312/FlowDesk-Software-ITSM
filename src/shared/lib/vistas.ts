@@ -406,10 +406,40 @@ export const REGISTRO_VISTAS: Record<string, PantallaConVistas> = {
     vistaPorDefecto: "explorar",
     vistas: [
       { codigo: "explorar", etiqueta: "Explorar catálogo" },
-      { codigo: "administrar-incidentes", etiqueta: "Servicios de incidentes" },
-      { codigo: "administrar-solicitudes", etiqueta: "Servicios de solicitudes" },
-      { codigo: "crear", etiqueta: "Crear servicio" },
-      { codigo: "categorias", etiqueta: "Categorías" },
+    ],
+  },
+
+  // #21279 Servicios del catálogo (crear y editar servicios)
+  "/plataforma/servicios/configuracion/servicios": {
+    idOpcion: 21279,
+    urlBase: "/plataforma/servicios/configuracion/servicios",
+    nombre: "Servicios del catálogo",
+    vistaPorDefecto: "incidentes",
+    vistas: [
+      { codigo: "incidentes", etiqueta: "Servicios de incidentes" },
+      { codigo: "solicitudes", etiqueta: "Servicios de solicitudes" },
+      { codigo: "nuevo", etiqueta: "Crear servicio" },
+    ],
+  },
+
+  // #21280 Categorías del catálogo
+  "/plataforma/servicios/configuracion/categorias": {
+    idOpcion: 21280,
+    urlBase: "/plataforma/servicios/configuracion/categorias",
+    nombre: "Categorías del catálogo",
+    vistaPorDefecto: "categorias",
+    vistas: [{ codigo: "categorias", etiqueta: "Categorías" }],
+  },
+
+  // #21281 Asignaciones del catálogo
+  "/plataforma/servicios/configuracion/asignaciones": {
+    idOpcion: 21281,
+    urlBase: "/plataforma/servicios/configuracion/asignaciones",
+    nombre: "Asignaciones",
+    vistaPorDefecto: "categorias-tipo",
+    vistas: [
+      { codigo: "categorias-tipo", etiqueta: "Categorías por tipo de ticket" },
+      { codigo: "servicios-categoria", etiqueta: "Servicios por categoría" },
     ],
   },
 

@@ -38,6 +38,8 @@ export interface DatosProblema {
   causa_raiz?: string;
   solucion_temporal?: string;
   es_error_conocido?: boolean;
+  id_categoria?: unknown;
+  origen?: string;
 }
 
 export async function crearProblema(body: DatosProblema, sesion: SesionProblema) {
@@ -128,6 +130,17 @@ export async function crearProblema(body: DatosProblema, sesion: SesionProblema)
     ], 2);
 
   const idProblema = row?.id_problema;
+
+  // Categoría y origen (catálogos de Problemas → Configuración)
+  const idCategoria = Number(body.id_categoria);
+  const origen = typeof body.origen === "string" && /^[a-z0-9_]{2,60}$/.test(body.origen) ? body.origen : null;
+  if (idProblema && ((Number.isInteger(idCategoria) && idCategoria > 0) || origen)) {
+    await llamarProcedimiento("sp_problema_clasificar", [
+      idProblema,
+      Number.isInteger(idCategoria) && idCategoria > 0 ? idCategoria : null,
+      origen,
+    ]);
+  }
 
   // Si viene originado de un ticket, asociarlo
   if (idProblema && id_ticket_origen) {

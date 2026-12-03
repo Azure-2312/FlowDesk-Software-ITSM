@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/aprobaciones
  * Consulta las solicitudes pendientes de visto bueno institucional para el usuario en sesión.
- * Cumple con RN-32 (SoD Autoexclusión) y RN-33 (Jurisdicción Departamental).
+ * Cumple con RN-04 (SoD Autoexclusión) y RN-14 (Jurisdicción Departamental).
  */
 export async function GET(req: NextRequest) {
   const token = req.cookies.get(COOKIE_SESION)?.value;
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
   const vista = req.nextUrl.searchParams.get("vista") || "pendientes";
 
   try {
-    // RN-33: el Gestor de Área (perfil 5) solo ve las solicitudes de su departamento.
+    // RN-14: el Gestor de Área (perfil 5) solo ve las solicitudes de su departamento.
     const tickets = await llamarFuncion("fn_aprobacion_listar", [sesion.id_usuario, idPerfil === 5, vista === "historial"]);
 
     return NextResponse.json({
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
 /**
  * POST /api/aprobaciones
  * Registra formalmente el dictamen de APROBADO o RECHAZADO sobre una solicitud de servicio.
- * Aplica validación estricta de Segregación de Funciones (RN-32 SoD) y Jurisdicción (RN-33).
+ * Aplica validación estricta de Segregación de Funciones (RN-04 SoD) y Jurisdicción (RN-14).
  */
 export async function POST(req: NextRequest) {
   const token = req.cookies.get(COOKIE_SESION)?.value;
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // RN-21: Sustento Obligatorio ante Denegación de Solicitudes
+    // RN-22: Sustento Obligatorio ante Denegación de Solicitudes
     if (decision === "RECHAZADO" && comentario.length < 5) {
       return NextResponse.json(
         { error: "Debe registrar un sustento formal para la denegación (mínimo 5 caracteres)." },
@@ -122,18 +122,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. BLINDAJE SoD - Autoexclusión Estricta (RN-32 / ISO 27001 / ITIL 4)
+    // 2. BLINDAJE SoD - Autoexclusión Estricta (RN-04 / ISO 27001 / ITIL 4)
     if (actual.id_usuario_solicitante === sesion.id_usuario) {
       return NextResponse.json(
         {
-          error: "Violación de Segregación de Funciones (SoD / ISO 27001 - RN-32): El solicitante titular no puede dictaminar su propio requerimiento.",
+          error: "Violación de Segregación de Funciones (SoD / ISO 27001 - RN-04): El solicitante titular no puede dictaminar su propio requerimiento.",
           codigo: "SOD_AUTOEXCLUSION_VIOLADA",
         },
         { status: 403 }
       );
     }
 
-    // 3. BLINDAJE SoD - Delimitación Departamental (RN-33)
+    // 3. BLINDAJE SoD - Delimitación Departamental (RN-14)
     const idPerfil = sesion.perfilActivo?.id_perfil || 0;
     if (idPerfil === 5) {
       const gestor = await llamarFuncionFila<{ id_departamento_empresa: number | null }>("fn_usuario_area", [sesion.id_usuario, false]);
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
       if (!gestor?.id_departamento_empresa || gestor.id_departamento_empresa !== actual.id_departamento_empresa) {
         return NextResponse.json(
           {
-            error: "Violación de Jurisdicción Departamental (RN-33): Como Gestor de Área, solo puedes dictaminar requerimientos correspondientes a tu propio departamento.",
+            error: "Violación de Jurisdicción Departamental (RN-14): Como Gestor de Área, solo puedes dictaminar requerimientos correspondientes a tu propio departamento.",
             codigo: "JURISDICCION_DEPARTAMENTAL_INVALIDA",
           },
           { status: 403 }

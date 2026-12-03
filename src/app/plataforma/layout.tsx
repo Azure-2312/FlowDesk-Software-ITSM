@@ -14,7 +14,6 @@ import MenuLateral from "@/shared/components/layout/MenuLateral";
 import BarraLateral from "@/shared/components/layout/BarraLateral";
 import BotonLogout from "@/shared/components/layout/BotonLogout";
 import SelectorPerfil from "@/shared/components/layout/SelectorPerfil";
-import CampanaNotificaciones from "@/shared/components/layout/CampanaNotificaciones";
 import { PermisosProvider } from "@/shared/components/layout/PermisosProvider";
 
 // ----------------------------------------------------------------------------
@@ -113,7 +112,6 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
               </span>
             </Link>
             <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
-              <CampanaNotificaciones />
               <BotonLogout compacto={true} />
             </div>
           </div>

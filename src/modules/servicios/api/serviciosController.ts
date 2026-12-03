@@ -34,9 +34,9 @@ export async function POST(req: NextRequest) {
   const token = req.cookies.get(COOKIE_SESION)?.value;
   const sesion = token ? verificarTokenSesion(token) : null;
   if (!sesion) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
-  if (!sesionTieneCapacidad(sesion, CAPACIDADES.SERVICIOS_CONFIGURAR)) {
+  if (!sesionTieneCapacidad(sesion, CAPACIDADES.SERVICIOS_CATALOGO_GESTIONAR)) {
     return NextResponse.json(
-      { error: "Solo los administradores tienen permiso para crear servicios" },
+      { error: "Tu perfil no puede crear servicios del catálogo" },
       { status: 403 }
     );
   }
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const token = req.cookies.get(COOKIE_SESION)?.value;
   const sesion = token ? verificarTokenSesion(token) : null;
-  if (!sesion || !sesionTieneCapacidad(sesion, CAPACIDADES.SERVICIOS_CONFIGURAR)) {
+  if (!sesion || !sesionTieneCapacidad(sesion, CAPACIDADES.SERVICIOS_CATALOGO_GESTIONAR)) {
     return NextResponse.json(
       { error: "Solo el Administrador puede asignar servicios a categorías." },
       { status: 403 }

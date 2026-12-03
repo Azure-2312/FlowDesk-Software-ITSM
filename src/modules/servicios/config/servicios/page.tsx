@@ -145,6 +145,8 @@ function IconoCategoria({ nombre, codigo }: { nombre: string; codigo?: string })
   );
 }
 
+const URL_SERVICIOS = "/plataforma/servicios/configuracion/servicios";
+
 export function VistaCatalogoServicios({
   tipoForzado,
   vistaForzada,
@@ -157,6 +159,8 @@ export function VistaCatalogoServicios({
   const tipoParam = searchParams.get("tipo");
   const vistaParam = searchParams.get("vista");
   const tipoActual = tipoForzado !== undefined ? tipoForzado : (tipoParam === "2" ? 2 : 1);
+  // Pantalla propia de "Crear servicio": al guardar o cancelar vuelve a la lista de su tipo.
+  const esPantallaCrear = vistaForzada === "nuevo" || vistaParam === "crear";
 
   const [servicios, setServicios] = useState<ServicioCatalogo[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -403,8 +407,8 @@ export function VistaCatalogoServicios({
       }
 
       setMensajeExito(`Servicio [${datos.servicio?.codigo_servicio}] registrado exitosamente.`);
-      if (vistaParam === "crear") {
-        router.push(`/plataforma/servicios/configuracion?tipo=${nuevoTipo}`);
+      if (esPantallaCrear) {
+        router.push(`${URL_SERVICIOS}?vista=${nuevoTipo === 2 ? "solicitudes" : "incidentes"}`);
       } else {
         setVista("tabla");
         await cargarServicios();
@@ -670,8 +674,8 @@ export function VistaCatalogoServicios({
               <button className="boton-enlace"
                 type="button"
                 onClick={() => {
-                  if (vistaParam === "crear") {
-                    router.push(`/plataforma/servicios/configuracion?tipo=${nuevoTipo}`);
+                  if (esPantallaCrear) {
+                    router.push(`${URL_SERVICIOS}?vista=${nuevoTipo === 2 ? "solicitudes" : "incidentes"}`);
                   } else {
                     setVista("tabla");
                   }
@@ -681,7 +685,7 @@ export function VistaCatalogoServicios({
                 Volver al Catálogo de Servicios
               </button>
               <h1 className="titulo-pagina">
-                {vistaParam === "crear" ? "Crear Nuevo Servicio en el Catálogo (Formulario Oficial)" : "Registrar Nuevo Servicio en el Catálogo (ITIL v4)"}
+                {esPantallaCrear ? "Crear Nuevo Servicio en el Catálogo (Formulario Oficial)" : "Registrar Nuevo Servicio en el Catálogo (ITIL v4)"}
               </h1>
               <p className="descripcion-pagina">
                 Defina los acuerdos de nivel de servicio (SLA), entregables oficiales, costos referenciales y requisitos de aprobación.
@@ -926,8 +930,8 @@ export function VistaCatalogoServicios({
                 type="button"
                 className="boton-secundario"
                 onClick={() => {
-                  if (vistaParam === "crear") {
-                    router.push(`/plataforma/servicios/configuracion?tipo=${nuevoTipo}`);
+                  if (esPantallaCrear) {
+                    router.push(`${URL_SERVICIOS}?vista=${nuevoTipo === 2 ? "solicitudes" : "incidentes"}`);
                   } else {
                     setVista("tabla");
                   }
@@ -1590,7 +1594,7 @@ export function VistaCatalogoServicios({
                   </p>
                   <div style={{ display: "flex", justifyContent: "center", gap: 12 }}>
                     <Link
-                      href="/plataforma/servicios/configuracion?vista=crear"
+                      href={`${URL_SERVICIOS}?vista=nuevo`}
                       className="boton-primario"
                     >
                       Ir a registrar servicio
@@ -1985,7 +1989,7 @@ export function VistaCatalogoServicios({
                   </p>
                   <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
                     <Link
-                      href="/plataforma/servicios/configuracion?vista=crear"
+                      href={`${URL_SERVICIOS}?vista=nuevo`}
                       className="boton-secundario"
                     >
                       Ir a registrar servicio

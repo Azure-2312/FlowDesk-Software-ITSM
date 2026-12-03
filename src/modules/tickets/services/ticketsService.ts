@@ -10,6 +10,7 @@ import { Ticket, CrearTicketPayload } from "@/types";
 import { validarTexto, validarArchivoAdjunto } from "@/shared/lib/validaciones";
 import { validarCargaTecnico } from "./tecnicoCargaService";
 import { ErrorDominio } from "@/shared/lib/errores";
+import { cerrarTicketsVencidos } from "./cierreTacitoService";
 import { calcularSla } from "@/shared/lib/reglas-ticket";
 
 export interface ContextoTickets {
@@ -36,6 +37,7 @@ export interface FiltrosTickets {
 // 1. CONSULTAS DE BANDEJAS: Listado de tickets filtrado por perfil y estado
 // ----------------------------------------------------------------------------
 export async function listarTickets(contexto: ContextoTickets, filtros: FiltrosTickets) {
+  await cerrarTicketsVencidos();
   const { idUsuario, idPerfil } = contexto;
   const {
     vista,
@@ -84,6 +86,25 @@ export async function listarTickets(contexto: ContextoTickets, filtros: FiltrosT
 // ----------------------------------------------------------------------------
 // 2. REGISTRO DE TICKETS: Transacción ACID, numeración correlativa y cálculo SLA
 // ----------------------------------------------------------------------------
+/**
+ * Un usuario que no es de soporte puede registrar a nombre de otro solo si su
+ * nivel de prioridad alcanza el del campo "en_nombre_de_otro" del formulario
+ * (Configuración del formulario de incidentes o de solicitudes). 1 = VIP … 5 = Estándar.
+ */
+async function puedeRegistrarParaOtro(idUsuario: number, idTipoTicket: number): Promise<boolean> {
+  const entidad = idTipoTicket === 1 ? "incidente" : "solicitud";
+  const fila = await llamarFuncionFila<{ valor: any }>("fn_configuracion_valor", ["formularios_solicitante_config"]);
+  const valor = fila?.valor && typeof fila.valor === "object" ? fila.valor : {};
+  const planos: any[] = Array.isArray(valor[entidad]) ? valor[entidad] : [];
+  const deSecciones: any[] = Array.isArray(valor[`secciones_${entidad}`])
+    ? valor[`secciones_${entidad}`].flatMap((sec: any) => (Array.isArray(sec?.campos) ? sec.campos : []))
+    : [];
+  const campo = [...deSecciones, ...planos].find((c) => (c?.codigo || c?.id) === "en_nombre_de_otro");
+  if (!campo || campo.habilitado === false || campo.visible === false) return false;
+  const nivel = await llamarFuncionFila<{ nivel_prioridad: number }>("fn_usuario_nivel_prioridad", [idUsuario]);
+  return Number(nivel?.nivel_prioridad || 5) <= Number(campo.prioridad_minima ?? 5);
+}
+
 export async function crearTicket(sesion: any, body: CrearTicketPayload) {
   const {
     titulo,
@@ -178,9 +199,15 @@ export async function crearTicket(sesion: any, body: CrearTicketPayload) {
   // 4. Determinar solicitante real si se registra a nombre de otro por personal autorizado
   const idPerfilActual = sesion.perfilActivo?.id_perfil || 0;
   const esPersonalSoporte = [1, 2, 4, 8].includes(idPerfilActual);
-  const idSolicitante = (body.id_usuario_solicitante && esPersonalSoporte)
-    ? Number(body.id_usuario_solicitante)
-    : sesion.id_usuario;
+  const idPedido = body.id_usuario_solicitante ? Number(body.id_usuario_solicitante) : null;
+  let idSolicitante = sesion.id_usuario;
+  if (idPedido && idPedido !== sesion.id_usuario) {
+    // Antes se ignoraba en silencio y el ticket quedaba a nombre de quien lo registraba.
+    if (!esPersonalSoporte && !(await puedeRegistrarParaOtro(sesion.id_usuario, Number(id_tipo_ticket)))) {
+      throw new ErrorDominio("Tu nivel de prioridad no permite registrar tickets a nombre de otra persona.", 403);
+    }
+    idSolicitante = idPedido;
+  }
 
   const idAsignadoInicial = (body.autoasignar_tecnico && [1, 2, 4].includes(idPerfilActual))
     ? sesion.id_usuario

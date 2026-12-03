@@ -57,12 +57,20 @@ const SQL_COLUMNAS_FUNCION = `
     FROM pg_proc p
    WHERE p.pronamespace = 'public'::regnamespace AND p.prokind = 'f' AND p.proname = $1`;
 
-// Se consulta una vez por función y se guarda mientras el proceso vive.
+// Se consulta una vez por función y se guarda unos minutos. Si una migración
+// agrega columnas a una función, la aplicación las toma sin reiniciar (antes se
+// guardaba mientras el proceso vivía y las columnas nuevas no llegaban nunca).
+const VIGENCIA_COLUMNAS_MS = 2 * 60 * 1000;
 const columnasPorFuncion = new Map<string, Promise<string>>();
+const leidasEn = new Map<string, number>();
 
 function columnasDe(nombre: string): Promise<string> {
   let columnas = columnasPorFuncion.get(nombre);
+  if (columnas && Date.now() - (leidasEn.get(nombre) ?? 0) > VIGENCIA_COLUMNAS_MS) {
+    columnas = undefined;
+  }
   if (!columnas) {
+    leidasEn.set(nombre, Date.now());
     columnas = pool.query<{ columnas: string }>(SQL_COLUMNAS_FUNCION, [nombre]).then((r) => {
       if (!r.rows[0]) throw new Error(`La función ${nombre} no existe en la base`);
       return r.rows[0].columnas;

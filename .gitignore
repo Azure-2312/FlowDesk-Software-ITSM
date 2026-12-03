@@ -30,7 +30,6 @@ yarn-error.log*
 .DS_Store
 Thumbs.db
 
-# respaldos de base de datos y salidas compiladas (no versionar)
-docs/reestructuracion/respaldo/
+# salidas compiladas (no versionar)
 scripts/dist/
 *.dump

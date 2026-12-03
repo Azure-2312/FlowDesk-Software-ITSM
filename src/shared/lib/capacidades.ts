@@ -84,6 +84,8 @@ export const CAPACIDADES = {
 
   // Servicios y SLA
   SERVICIOS_CONFIGURAR: "servicios:configurar",
+  // Crear y editar servicios y categorías del catálogo y asignarlos (sin SLA ni matriz)
+  SERVICIOS_CATALOGO_GESTIONAR: "servicios:catalogo",
 
   // Operacion de servicios
   // Proveedores
@@ -102,8 +104,6 @@ export const CAPACIDADES = {
   ADMIN_ORGANIZACION: "admin:organizacion",
   ADMIN_MENU: "admin:menu",
   ADMIN_CONFIGURACION: "admin:configuracion",
-  ADMIN_NOTIFICACIONES: "admin:notificaciones",
-  ADMIN_MANTENIMIENTO: "admin:mantenimiento",
   ADMIN_REPORTES: "admin:reportes",
   ADMIN_TECNICOS: "admin:tecnicos",
   ORGANIZACION_VER: "organizacion:ver",
@@ -158,6 +158,7 @@ export const CAPACIDADES_POR_PERFIL: Record<number, readonly Capacidad[]> = {
     CAPACIDADES.CMDB_VER,
     CAPACIDADES.CMDB_GESTIONAR,
     CAPACIDADES.CONOCIMIENTO_VER,
+    CAPACIDADES.SERVICIOS_CATALOGO_GESTIONAR,
   ],
 
   // Solicitante: crea y sigue sus propios tickets.

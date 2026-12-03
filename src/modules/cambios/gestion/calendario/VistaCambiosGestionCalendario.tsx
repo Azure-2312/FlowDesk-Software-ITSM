@@ -76,7 +76,7 @@ export default function PaginaCalendarioCambios() {
           lineHeight: 1.6,
         }}
       >
-        <strong>Cruces entre cambios:</strong> se marcan los cambios cuyas ventanas se solapan en un mismo elemento de configuración (CI) o que son de alto impacto. Feriados y periodos sin cambios los tiene en cuenta quien programa.
+        <strong>Cruces entre cambios:</strong> se marcan los cambios cuyas ventanas se solapan en un mismo elemento de configuración (CI) o que son de alto impacto.
       </div>
 
       {cargando ? (
@@ -91,38 +91,6 @@ export default function PaginaCalendarioCambios() {
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {/* Periodo de Congelamiento Institucional de Cierre de Año */}
-          <div
-            style={{
-              backgroundColor: "#fef2f2",
-              border: "1px solid #fecaca",
-              borderRadius: 8,
-              padding: "16px 20px",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: 12,
-            }}
-          >
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-                <strong style={{ fontSize: 14, color: "#991b1b" }}>
-                  20 de Diciembre al 02 de Enero (Anual)
-                </strong>
-                <span
-                  className="badge-itil"
-                  style={{ backgroundColor: "#fee2e2", color: "#991b1b", border: "1px solid #fca5a5" }}
-                >
-                  Change Freeze Oficial
-                </span>
-              </div>
-              <div style={{ fontSize: 13, color: "#7f1d1d" }}>
-                Congelamiento obligatorio de cambios para resguardar la facturación y cierre contable del ejercicio. Únicamente se autorizan cambios de Emergencia (ECAB).
-              </div>
-            </div>
-          </div>
-
           {/* Lista de Cambios Programados desde Base de Datos */}
           {cambios.map((c) => {
             const tieneColision = detectarColision(c);

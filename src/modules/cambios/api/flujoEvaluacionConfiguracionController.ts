@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   try {
     const usuario = await getUsuarioSesionConfig(req);
     const { searchParams } = new URL(req.url);
-    const pestana = searchParams.get("pestana") || "estados";
+    const pestana = searchParams.get("pestana") || "comites";
 
     const data = await obtenerConfiguracionFlujoEvaluacion(usuario?.id_usuario, pestana);
     return NextResponse.json(data);

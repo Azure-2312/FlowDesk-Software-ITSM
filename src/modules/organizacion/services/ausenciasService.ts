@@ -86,21 +86,6 @@ async function validarReemplazoDisponible(
   }
 }
 
-async function validarTurnosEnRango(
-  idTecnico: number,
-  fechaDesde: string,
-  fechaHasta: string
-) {
-  const turno = await llamarFuncionFila<{ id_turno: number; fecha: string; turno: string }>("fn_turno_en_rango", [idTecnico, fechaDesde, fechaHasta]);
-
-  if (turno) {
-    throw new ErrorDominio(
-      `El técnico tiene turnos asignados en ese rango (${turno.fecha} · ${turno.turno}). Elimina o reasigna los turnos antes de registrar la ausencia.`,
-      409
-    );
-  }
-}
-
 export async function listarAusencias(sesion: Sesion) {
   const ausencias = await llamarFuncion<any>("fn_ausencia_listar", [esPerfilSupervisor(sesion) ? sesion.id_usuario : null]);
 
@@ -123,7 +108,6 @@ export async function crearAusencia(body: any, sesion: Sesion) {
   await exigirTecnicoActivo(idTecnico);
   await exigirTecnicoDelSupervisor(idTecnico, sesion);
   await validarSolapamiento(idTecnico, fecha_desde, fecha_hasta);
-  await validarTurnosEnRango(idTecnico, fecha_desde, fecha_hasta);
   const idReemplazo = await validarReemplazo(
     idTecnico,
     id_usuario_reemplazo,
@@ -177,7 +161,6 @@ export async function actualizarAusencia(body: any, sesion: Sesion) {
   await exigirTecnicoActivo(idTecnico);
   validarRangoFechas(fecha_desde, fecha_hasta);
   await validarSolapamiento(idTecnico, fecha_desde, fecha_hasta, idAusencia);
-  await validarTurnosEnRango(idTecnico, fecha_desde, fecha_hasta);
 
   const idReemplazo =
     id_usuario_reemplazo === undefined

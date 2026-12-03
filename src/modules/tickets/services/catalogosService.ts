@@ -74,3 +74,27 @@ export async function listarCatalogosTickets(sesion: any) {
     cis,
   };
 }
+
+export interface ActivoParaTicket {
+  id_activo: number;
+  codigo_patrimonial: string;
+  tipo_activo: string;
+  marca: string | null;
+  modelo: string | null;
+  ubicacion: string | null;
+  es_propio: boolean;
+  id_ci: number | null;
+}
+
+/**
+ * Equipos que se pueden indicar como "Activo afectado" al registrar un ticket:
+ * los que el solicitante tiene en custodia y los compartidos (impresoras, red).
+ * Solo el personal de soporte que registra a nombre de otro puede consultar los
+ * equipos de otro usuario; los demás ven siempre los suyos.
+ */
+export async function listarActivosParaTicket(sesion: any, idUsuarioPedido: number | null) {
+  const idPerfil = sesion.perfilActivo?.id_perfil || 0;
+  const puedeVerOtro = [1, 2, 4, 8].includes(idPerfil);
+  const idUsuario = puedeVerOtro && idUsuarioPedido ? idUsuarioPedido : sesion.id_usuario;
+  return llamarFuncion<ActivoParaTicket>("fn_ticket_activos_usuario", [idUsuario]);
+}
