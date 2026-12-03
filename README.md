@@ -211,8 +211,7 @@ FlowDesk/
     ├── HISTORIAS_DE_USUARIO.md   # Backlog consolidado de 41 historias de usuario atómicas (39 HECHO, 2 PRODUCT BACKLOG)
     ├── TRAZABILIDAD.md           # Matriz bidireccional Funcionalidad ↔ HU ↔ RF ↔ RN
     ├── BITACORA_DAILY_SCRUM.xlsx # Bitácora de seguimiento de 12 días en 5 hojas
-    ├── Historia de Usuario trello.txt # Formato texto plano para Trello
-    └── ASIGNACION_*.md           # Planes individuales por integrante (Miguel, Lourdes, Alexis, Junior, Nain)
+    └── Historia de Usuario trello.txt # Formato texto plano para Trello
 ```
 
 ---

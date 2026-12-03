@@ -1138,11 +1138,8 @@ La documentación integral de FlowDesk ITSM se estructura en un conjunto de docu
 | **Requerimientos y Reglas** | [REQUERIMIENTOS.md](./REQUERIMIENTOS.md) | Especificación v5.0 (2026-12-03): Requerimientos Funcionales (RF-01 a RF-62), No Funcionales (RNF-01 a RNF-08) y Reglas de Negocio (RN-01 a RN-60), incluidas las integraciones con la SUNAT (Nubefact) y el Equipo 10. |
 | **Historias de Usuario** | [HISTORIAS_DE_USUARIO.md](./HISTORIAS_DE_USUARIO.md) | 81 historias de usuario v7.0, todas HECHO, agrupadas por dominio y por el requerimiento del que derivan, con criterios Given-When-Then. |
 | **Matriz de Trazabilidad** | [TRAZABILIDAD.md](./TRAZABILIDAD.md) | Matriz de impacto y cobertura bidireccional entre funcionalidades, requerimientos, reglas, rutas de pantalla y pruebas. |
-| **Plan de Equipo y Scrum** | [PLAN_EQUIPO_Y_SCRUM.md](./PLAN_EQUIPO_Y_SCRUM.md) | Metodología ágil del equipo de 5 ingenieros, propiedad balanceada de los 17 módulos y estrategia de ramas en Git. |
-| **Catálogo de Servicios y Datos** | [CATALOGO_SERVICIOS_DATOS.md](./CATALOGO_SERVICIOS_DATOS.md) | Definición formal de los 30 servicios de referencia (14 solicitudes y 16 incidentes), SLAs y categorías maestras. |
 | **Bitácora Daily Scrum** | [BITACORA_DAILY_SCRUM.xlsx](./BITACORA_DAILY_SCRUM.xlsx) | Libro de cálculo Excel con las respuestas diarias de los 5 integrantes durante los 12 días del Sprint 2 (12/10 al 23/10). |
 | **Historias para Trello** | [Historia de Usuario trello.txt](./Historia%20de%20Usuario%20trello.txt) | Exportación en texto plano de las 81 historias de usuario (columna HECHO) para el tablero Trello. |
-| **Asignaciones Individuales** | [ASIGNACION_MIGUEL.md](./ASIGNACION_MIGUEL.md) | Especificaciones de alcance y archivos asignados a cada ingeniero ([Miguel](./ASIGNACION_MIGUEL.md), [Lourdes](./ASIGNACION_LOURDES.md), [Alexis / Darhien](./ASIGNACION_ALEXIS.md), [Junior](./ASIGNACION_JUNIOR.md), [Nain](./ASIGNACION_NAIN.md)). |
 
 ---
 
